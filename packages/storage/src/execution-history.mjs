@@ -32,6 +32,7 @@ export function executionHistoryHandlers(db, prepare) {
         CASE WHEN json_type(data,'$.provider')='text' THEN substr(json_extract(data,'$.provider'),1,4000) END AS provider,
         CASE WHEN json_type(data,'$.model')='text' THEN substr(json_extract(data,'$.model'),1,4000) END AS model,
         CASE WHEN json_type(data,'$.operation')='text' THEN substr(json_extract(data,'$.operation'),1,4000) END AS operation,
+        CASE WHEN json_type(data,'$.continuationId')='text' THEN substr(json_extract(data,'$.continuationId'),1,36) END AS continuationId,
         CASE WHEN json_type(data,'$.status')='text' THEN substr(json_extract(data,'$.status'),1,80) END AS status,
         CASE WHEN json_type(data,'$.error')='text' THEN substr(json_extract(data,'$.error'),1,4000) END AS error,
         substr(CAST(json_extract(data,'$.usage') AS TEXT),1,2000) AS usageText

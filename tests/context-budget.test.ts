@@ -315,6 +315,10 @@ describe("continuation source preservation", () => {
       provider,
       async (after) => rows.filter((row) => row.seq > after),
       new AbortController().signal,
+      { focus: "保留迁移步骤" },
+    );
+    expect(received.every((input) => input.includes("保留迁移步骤"))).toBe(
+      true,
     );
     expect(received.length).toBeGreaterThan(1);
     expect(received.join("")).toContain("开始");

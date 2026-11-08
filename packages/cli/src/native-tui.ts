@@ -225,15 +225,10 @@ export async function nativeTui(
     let view: import("../../tui/src/index.ts").HikaroView;
     let session = await runtime.session(id);
     let disposed = false;
-    let agent: Awaited<ReturnType<typeof runtime.agent>>;
+    let agent = await runtime.agent(session);
     let promptWork: Promise<void> | undefined;
-    try {
-      agent = await runtime.agent(session);
-    } catch (error) {
-      throw error;
-    }
     const { DraftSaver } = await import("../../../packages/tui/src/drafts.ts");
-    let draftSessionId = session.id;
+    const draftSessionId = session.id;
     const drafts = new DraftSaver(
       (id, text) => runtime.store.saveDraft(id, text),
       (error) => view.setError(`Draft autosave failed: ${String(error)}`),
@@ -327,7 +322,7 @@ export async function nativeTui(
         // Fence slow /questions reads before any part of the visible session changes.
         if (view.active) localQuestions.invalidate();
         if (await runtime.store.session(draftSessionId))
-          drafts.update(draftSessionId, view.editor.getExpandedText());
+          drafts.update(draftSessionId, view.canonicalDraft());
         await drafts.flush();
         session = next;
         await runtime.store.rememberSession(next.id);
@@ -343,13 +338,7 @@ export async function nativeTui(
         updateStatus();
         const page = await history("latest");
         view.showMessages(page.messages, page);
-        const savedDraft = await drafts.restore(draftSessionId, next.id, (id) =>
-          runtime.store.draft(id),
-        );
-        if (savedDraft !== undefined) {
-          draftSessionId = next.id;
-          view.editor.setText(savedDraft);
-        }
+        await drafts.flush();
         if (view.active) await localQuestions.select(next.id);
       } finally {
         sessionTransitions--;
@@ -405,7 +394,6 @@ export async function nativeTui(
           : runtime.preparePrompt(session, text, signal),
       onPrompt: async (text, images, files) => {
         const queued = agent.busy;
-        drafts.update(session.id, "");
         await drafts.flush();
         if (text.startsWith("!")) {
           await agent.executeTool("shell", parseManualCommand(text), text);
@@ -442,10 +430,8 @@ export async function nativeTui(
       onSteer: async (text, expectedRunId) => {
         if (!expectedRunId)
           throw Error("No active run to intervene in; draft retained");
-        const steeringId = await agent.steer(text, undefined, expectedRunId);
-        drafts.update(session.id, "");
         await drafts.flush();
-        return steeringId;
+        return agent.steer(text, undefined, expectedRunId);
       },
       onCancelRun: (runId) => agent.cancelRun(runId),
       onHistory: history,
@@ -825,7 +811,9 @@ export async function nativeTui(
             return;
           }
           case "compact":
-            await bind(await runtime.compact(session));
+            await bind(
+              await runtime.compact(session, undefined, { focus: arg }),
+            );
             return;
           case "fork":
             await bind(await runtime.fork(session));
@@ -1031,7 +1019,7 @@ export async function nativeTui(
           runtime.childTasks(session.id),
         ),
       flush: async () => {
-        drafts.update(draftSessionId, view.editor.getExpandedText());
+        drafts.update(draftSessionId, view.canonicalDraft());
         await drafts.flush();
       },
       close: async () => {

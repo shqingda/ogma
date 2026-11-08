@@ -32,6 +32,10 @@ it("searches titles and IDs across pages within a workspace, treating wildcards 
   ]);
   expect(await store.sessions(0, 50, "/a", "no match")).toEqual([]);
   await expect(store.sessions(-1, 50, "/a")).rejects.toThrow(/pagination/i);
+  await store.createSession("/a", `Follow-up to ${target.id}`);
+  expect(
+    (await store.sessions(0, 1, undefined, target.id.toUpperCase()))[0]?.id,
+  ).toBe(target.id);
 });
 
 it("keeps Unicode case-insensitive title matching from the original picker", async () => {

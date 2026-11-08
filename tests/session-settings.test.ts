@@ -9,7 +9,10 @@ import {
   readdir,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import { cliBin } from "./helpers/cli.ts";
 import { Runtime } from "../packages/runtime/src/index.ts";
 import { selectInitialSession } from "../packages/cli/src/startup.ts";
 import { openModelControl } from "../packages/tui/src/model-settings.ts";
@@ -179,12 +182,19 @@ it("interactive startup never restores a live model implicitly in demo mode", as
     approve: async () => false,
   });
   runtimes.push(demo);
+  demo.plugins.providers.set("demo", async () => {
+    throw Error("A plugin must not replace the built-in offline model");
+  });
   const offline = await selectInitialSession(
     demo,
     { demo: true },
     defaultTuiPreferences,
   );
   expect(offline.modelSelection?.provider).toBe("demo");
+  const offlineProvider = await demo.provider();
+  expect(
+    (await demo.providerCatalog().capabilities(offline.modelSelection!)).images,
+  ).toBe(offlineProvider.supportsImages);
   await expect(
     selectInitialSession(
       demo,
@@ -192,6 +202,14 @@ it("interactive startup never restores a live model implicitly in demo mode", as
       defaultTuiPreferences,
     ),
   ).rejects.toThrow("live-model session");
+  const endpoint = {
+    ...offline.modelSelection!,
+    baseUrl: "http://127.0.0.1:8080/v1",
+    endpointCapabilities: { contextWindow: 64000 },
+  };
+  await demo.saveDefaultSelection(endpoint);
+  expect((await demo.session()).modelSelection).toEqual(endpoint);
+  expect((await demo.provider()).contextWindow).toBe(64000);
 });
 
 it("interactive startup applies explicit model flags to the restored session", async () => {
@@ -620,12 +638,53 @@ it("defaults startup to resume and migrates the old serialized startup default",
   expect((await loadTuiPreferences(home)).resumeOnStart).toBe(false);
 });
 
-it("restores the last opened session instead of the newest background session", async () => {
-  const { runtime } = await fixture();
-  const opened = await runtime.session();
-  await runtime.store.rememberSession(opened.id);
+it("continues the last explicitly opened one-shot session after a background session is created", async () => {
+  const { runtime, home, cwd } = await fixture();
+  const opened = await runtime.store.createSession(cwd, undefined, undefined, {
+    provider: "demo",
+    model: "offline",
+    settings: {},
+  });
+  const submit = (...args: string[]) =>
+    execFileSync(
+      process.execPath,
+      [cliBin(), "--demo", "--home", home, "--cwd", cwd, ...args],
+      { timeout: 5000 },
+    );
+  const other = await runtime.session();
+  await runtime.store.rememberSession(other.id);
+  submit("--session", opened.id, "-p", "First");
   await runtime.session();
   expect((await runtime.session(undefined, true)).id).toBe(opened.id);
+  submit("--continue", "-p", "Follow-up");
+  expect(
+    (await runtime.store.messages(opened.id))
+      .filter((m) => m.role === "user")
+      .map((m) => m.text),
+  ).toEqual(["First", "Follow-up"]);
+});
+
+it("can immediately continue a one-shot session interrupted while streaming", async () => {
+  const { runtime, home, cwd } = await fixture();
+  const args = [cliBin(), "--demo", "--home", home, "--cwd", cwd];
+  const interrupted = promisify(execFile)(
+    process.execPath,
+    [...args, "-p", "long reply ".repeat(200)],
+    { timeout: 5000 },
+  );
+  interrupted.child.stdout!.once("data", () =>
+    interrupted.child.kill("SIGINT"),
+  );
+  await expect(interrupted).rejects.toMatchObject({ code: 130 });
+  const session = await runtime.store.lastSession(cwd);
+  expect((await runtime.store.latestRunEvent(session!.id))?.data.status).toBe(
+    "cancelled",
+  );
+  const reply = execFileSync(process.execPath, [...args, "-c", "-p", "next"], {
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  expect(reply).toContain("You wrote: next");
 });
 
 it("can delete the last session and start a fresh blank session", async () => {
@@ -659,8 +718,8 @@ it("persists drafts independently and retains them through session renaming", as
   }
 });
 
-it("exports all message pages without including hidden thinking by default", async () => {
-  const { runtime } = await fixture();
+it("lists and exports saved sessions from the CLI without loading plugins or changing the selected session", async () => {
+  const { runtime, home, cwd } = await fixture();
   const session = await runtime.session();
   for (let n = 0; n < 101; n++)
     await runtime.store.append(session.id, "message", {
@@ -671,7 +730,73 @@ it("exports all message pages without including hidden thinking by default", asy
         timestamp: n,
       },
     });
-  const text = await readFile(await runtime.exportSession(session.id), "utf8");
+  const other = await runtime.session();
+  await runtime.store.renameSession(other.id, "Release\n\x1b[31mNotes\x1b[0m");
+  const elsewhere = await runtime.store.createSession(
+    join(cwd, "other"),
+    "Release elsewhere",
+  );
+  await runtime.store.rememberSession(session.id);
+  await writeFile(
+    join(home, "config.json"),
+    JSON.stringify({
+      plugins: [{ path: "missing-plugin.mjs", trusted: true }],
+    }),
+  );
+  const cli = async (command: string, ...args: string[]) => {
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      cliBin(),
+      command,
+      "--home",
+      home,
+      "--cwd",
+      cwd,
+      ...args,
+    ]);
+    return stdout;
+  };
+  expect(await cli("sessions", "release")).toBe(`${other.id}\tRelease Notes\n`);
+  expect(JSON.parse(await cli("sessions", "release", "--json"))).toEqual({
+    items: [
+      {
+        id: other.id,
+        title: "Release\n\x1b[31mNotes\x1b[0m",
+        createdAt: other.createdAt,
+      },
+    ],
+    nextOffset: null,
+  });
+  expect(
+    JSON.parse(await cli("sessions", "unmatched-title", "--json")),
+  ).toEqual({ items: [], nextOffset: null });
+  const all = JSON.parse(
+    await cli("sessions", "release", "--all", "--json"),
+  );
+  expect(all.items).toHaveLength(2);
+  expect(all.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: other.id, cwd }),
+      expect.objectContaining({ id: elsewhere.id, cwd: join(cwd, "other") }),
+    ]),
+  );
+  expect(all.nextOffset).toBeNull();
+  expect(await cli("sessions", "elsewhere", "--all")).toBe(
+    `${elsewhere.id}\t${join(cwd, "other")}\tRelease elsewhere\n`,
+  );
+  const wrongWorkspace = `Session belongs to a different workspace: ${JSON.stringify(elsewhere.cwd)}. Select it with --cwd.`;
+  await expect(runtime.session(elsewhere.id)).rejects.toThrow(wrongWorkspace);
+  await expect(cli("--export", "--session", elsewhere.id)).rejects.toThrow(
+    wrongWorkspace,
+  );
+  const exportText = async (...args: string[]) => {
+    const path = (await cli("--export", ...args)).trimEnd();
+    expect(isAbsolute(path)).toBe(true);
+    return readFile(path, "utf8");
+  };
+  expect(await exportText("--session", other.id)).toContain(
+    `Session: ${other.id}`,
+  );
+  const text = await exportText();
   expect(text).toContain("Export row 0");
   expect(text).toContain("Export row 100");
   expect(text).not.toContain("Hidden thinking");
@@ -686,7 +811,11 @@ it("exports image bytes in portable relative files without provider secrets", as
       role: "user",
       text: "A picture",
       timestamp: 1,
-      images: [{ mimeType: "image/png", data: pixels.toString("base64") }],
+      images: [
+        { mimeType: "image/png", data: pixels.toString("base64") },
+        { mimeType: "image/png" },
+        { mimeType: "image/jpeg", data: "A".repeat(65536) + "!!!!" },
+      ],
       providerData: { secret: "PRIVATE-PROVIDER-DATA" },
     },
   });
@@ -695,8 +824,17 @@ it("exports image bytes in portable relative files without provider secrets", as
   const relative = text.match(/!\[Image 1\]\(([^)]+)\)/)![1]!;
   expect(relative.startsWith("/")).toBe(false);
   expect(await readFile(join(dirname(path), relative))).toEqual(pixels);
+  expect(await readdir(path + ".assets")).toEqual([basename(relative)]);
+  expect(text).toContain("[Image 2 unavailable");
+  expect(text).toContain("[Image 3 unavailable");
   expect(text).not.toContain("PRIVATE-PROVIDER-DATA");
   expect(text).not.toContain(pixels.toString("base64"));
+  vi.spyOn(runtime.store, "messageContent").mockRejectedValueOnce(
+    Error("Storage worker exited"),
+  );
+  await expect(runtime.exportSession(session.id)).rejects.toThrow(
+    "Storage worker exited",
+  );
 });
 
 it("paginates sessions and exposes rename in the session picker", async () => {

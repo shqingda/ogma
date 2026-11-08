@@ -95,7 +95,7 @@ try {
     "hikaro " + require("./package.json").version,
   );
   const result = await exec(
-    bin,
+    join(prefix, "node_modules/.bin/hk"),
     [
       "--demo",
       "--new",
@@ -201,8 +201,8 @@ try {
       "npm install --engine-strict",
       "installed forge complete Node implementation matches official release",
       "installed forge accepts valid signatures, rejects malformed/noncanonical DER, and accepts PEM Buffer inputs",
-      "installed bin version",
-      "installed bin demo prompt",
+      "installed hikaro version",
+      "installed hk alias demo prompt",
       "packaged native file helper read",
       "packaged process helper observes owned PTY identity",
       "installed node-pty TUI startup and clean exit",

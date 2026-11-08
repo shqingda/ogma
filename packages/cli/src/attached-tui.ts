@@ -676,7 +676,7 @@ async function createAttachedSession(
     offRaw();
     workflows?.close();
     try {
-      if (sessionId) drafts.update(sessionId, view.editor.getExpandedText());
+      if (sessionId) drafts.update(sessionId, view.canonicalDraft());
       await drafts.flush();
       // Explicitly release idle scopes; a closed socket alone retains its host slot.
       // Busy/unknown scopes stay recoverable, with pending approvals at the host.
@@ -696,7 +696,6 @@ async function createAttachedSession(
       await transport.close();
     }
   };
-  let submittedDraft = "";
   view = new HikaroView(tui, {
     active: false,
     cwd: transport.endpoint.cwd,
@@ -755,7 +754,6 @@ async function createAttachedSession(
     preparePrompt: async (text, signal) => {
       if (!client.state.canAct || loading)
         throw Error("Host is disconnected or synchronizing; draft stays local");
-      submittedDraft = text;
       if (text.startsWith("!")) return { text };
       return preparePrompt(text, {
         cwd: transport.endpoint.cwd,
@@ -776,32 +774,27 @@ async function createAttachedSession(
       });
     },
     onPrompt: async (text, images, files) => {
-      try {
-        const queued = client.state.busy;
-        if (text.startsWith("!")) {
-          const result = await client.request("tool.manual", {
-            sessionId: client.state.session?.id,
-            ...parseManualCommand(text),
-          });
-          await refresh();
-          view.notice(
-            result && typeof result === "object" && "duplicate" in result
-              ? "Command already received; inspect history and receipts."
-              : (result as { isError?: boolean }).isError
-                ? "Manual command failed. Inspect output and status above."
-                : "Manual command finished. Inspect output and status above.",
-          );
-          return;
-        }
-        await backend.prompt(text, images, undefined, files);
-        if (queued)
-          view.notice(
-            "Message queued on host. Open Activity to manage pending messages.",
-          );
-      } catch (e) {
-        if (!view.editor.getExpandedText()) view.editor.setText(submittedDraft);
-        throw e;
+      const queued = client.state.busy;
+      if (text.startsWith("!")) {
+        const result = await client.request("tool.manual", {
+          sessionId: client.state.session?.id,
+          ...parseManualCommand(text),
+        });
+        await refresh();
+        view.notice(
+          result && typeof result === "object" && "duplicate" in result
+            ? "Command already received; inspect history and receipts."
+            : (result as { isError?: boolean }).isError
+              ? "Manual command failed. Inspect output and status above."
+              : "Manual command finished. Inspect output and status above.",
+        );
+        return;
       }
+      await backend.prompt(text, images, undefined, files);
+      if (queued)
+        view.notice(
+          "Message queued on host. Open Activity to manage pending messages.",
+        );
     },
     onHistory: history,
     onReadMessage: async (message, offset, limit) => {
@@ -961,7 +954,7 @@ async function createAttachedSession(
           await client.request("session.rename", { title: rest });
           return;
         case "/compact":
-          await client.request("session.compact");
+          await client.request("session.compact", rest ? { focus: rest } : {});
           return;
         case "/fork": {
           const original = sessionId!;
@@ -1099,7 +1092,7 @@ async function createAttachedSession(
         }
       },
       flush: async () => {
-        if (sessionId) drafts.update(sessionId, view.editor.getExpandedText());
+        if (sessionId) drafts.update(sessionId, view.canonicalDraft());
         await drafts.flush();
       },
       close,

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -70,6 +70,7 @@ describe("transactional context checkpoints", () => {
     stores.push(reopened);
     const restored = await reopened.contextHistory(session.id);
     expect(restored.checkpoint).toEqual(checkpoint);
+    expect(await reopened.contextCheckpoint(session.id)).toEqual(checkpoint);
     expect(restored.messages.map((m) => m.text)).toEqual([
       "Continue the current task",
     ]);
@@ -239,6 +240,7 @@ describe("automatic compaction", () => {
       summary?: (
         input: Parameters<ProviderAdapter["stream"]>[0],
       ) => Promise<string> | string;
+      truncated?: boolean;
       reply?: (
         input: Parameters<ProviderAdapter["stream"]>[0],
         call: number,
@@ -276,6 +278,7 @@ describe("automatic compaction", () => {
         else requests.push(input);
         yield {
           type: "done",
+          truncated: summarizing && options.truncated,
           message: summarizing
             ? message(
                 "assistant",
@@ -384,34 +387,52 @@ describe("automatic compaction", () => {
     });
   });
 
-  it("does not activate an empty summary or fall back to silently dropping source", async () => {
-    const { store, session, agent, requests } = await agentFixture({
-      summary: () => "",
-    });
-    await expect(agent.prompt("Continue")).rejects.toThrow(
-      /summary was empty/i,
-    );
-    expect(requests).toHaveLength(0);
-    expect((await store.contextHistory(session.id)).checkpoint).toBeUndefined();
-    expect(
-      (await store.messages(session.id)).filter((m) => m.role === "assistant"),
-    ).toHaveLength(1);
-  });
+  it.each([
+    { summary: "", truncated: false, error: /summary was empty/i },
+    { summary: "Partial notes", truncated: true, error: /output limit/i },
+  ])(
+    "rejects an incomplete summary (truncated: $truncated) and keeps the source",
+    async ({ summary, truncated, error }) => {
+      const { store, session, agent, requests } = await agentFixture({
+        summary: () => summary,
+        truncated,
+      });
+      await expect(agent.prompt("Continue")).rejects.toThrow(error);
+      expect(agent.usage).toEqual({ input: 10, output: 5, cost: 0.01 });
+      expect(requests).toHaveLength(0);
+      expect(
+        (await store.contextHistory(session.id)).checkpoint,
+      ).toBeUndefined();
+      expect(
+        (await store.messages(session.id)).filter(
+          (m) => m.role === "assistant",
+        ),
+      ).toHaveLength(1);
+    },
+  );
 
-  it("does not activate a summary returned after cancellation", async () => {
-    let cancel = () => {};
+  it("cancels while the summary provider is still blocked and ignores its late result", async () => {
+    let started!: () => void, release!: (text: string) => void;
+    const entered = new Promise<void>((resolve) => (started = resolve));
+    const response = new Promise<string>((resolve) => (release = resolve));
     const { store, session, agent, requests } = await agentFixture({
       summary: () => {
-        cancel();
-        return "Late summary";
+        started();
+        return response;
       },
     });
-    cancel = () => agent.cancel();
-    await expect(agent.prompt("Continue")).rejects.toMatchObject({
-      name: "AbortError",
-    });
+    const outcome = agent.prompt("Continue").catch((error) => error);
+    await entered;
+    agent.cancel();
+    try {
+      await vi.waitFor(() => expect(agent.busy).toBe(false));
+      expect(await outcome).toMatchObject({ name: "AbortError" });
+    } finally {
+      release("Late summary");
+    }
     expect(requests).toHaveLength(0);
     expect((await store.contextHistory(session.id)).checkpoint).toBeUndefined();
+    expect(agent.usage).toEqual({ input: 0, output: 0, cost: 0 });
   });
 
   it("does not spend the final shared model call on a summary that cannot continue", async () => {

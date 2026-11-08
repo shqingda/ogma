@@ -12,8 +12,9 @@ import type {
 import type { Chunk } from "../../tools/src/indexer.ts";
 import type { Job } from "../../core/src/jobs.ts";
 import { Worker } from "node:worker_threads";
+import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import type {
   EventStore,
   Session,
@@ -68,14 +69,17 @@ export class SQLiteStore implements EventStore {
         fail(new Error(`Storage worker exited (${code})`));
     });
   }
-  static async open(path: string) {
-    if (path !== ":memory:")
+  static async open(path: string, { readOnly = false } = {}) {
+    if (readOnly) path = resolve(path);
+    else if (path !== ":memory:")
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    return new SQLiteStore(
+    const store = new SQLiteStore(
       new Worker(new URL("./worker.mjs", import.meta.url), {
-        workerData: { path },
+        workerData: { path, readOnly },
       }),
     );
+    if (readOnly) await once(store.worker, "message");
+    return store;
   }
   private request<T>(
     method: string,
@@ -279,12 +283,21 @@ export class SQLiteStore implements EventStore {
     scope: string,
     sessionId: string,
     local: boolean,
+    expected?: { sessionId: string; signal?: AbortSignal },
   ) {
-    return this.request<"owner" | "view" | "control" | null>("attachView", {
-      workspace,
-      scope,
-      sessionId,
-      local,
+    return this.cancellableWrite<"owner" | "view" | "control" | "stale" | null>(
+      "attachView",
+      {
+        workspace,
+        scope,
+        sessionId,
+        local,
+        expectedSessionId: expected?.sessionId,
+      },
+      expected?.signal,
+    ).catch((error) => {
+      if (expected?.signal?.aborted) return "stale" as const;
+      throw error;
     });
   }
   saveClientView(workspace: string, scope: string, sessionId: string) {
@@ -306,6 +319,20 @@ export class SQLiteStore implements EventStore {
   continueSession(id: string, childId: string, summary: string) {
     return this.request<Session>("deriveSession", { id, childId, summary });
   }
+  publishContinuation(
+    parentId: string,
+    childId: string,
+    summary: string,
+    runEnd: Record<string, unknown>,
+    lease: SessionLease,
+    signal: AbortSignal,
+  ) {
+    return this.cancellableWrite<{ session: Session; event: AgentEvent }>(
+      "deriveSession",
+      { id: parentId, childId, summary, publication: { runEnd, lease } },
+      signal,
+    );
+  }
   session(id: string) {
     return this.request<Session | undefined>("session", { id });
   }
@@ -317,6 +344,9 @@ export class SQLiteStore implements EventStore {
   }
   lastSession(cwd: string) {
     return this.request<Session | undefined>("lastSession", { cwd });
+  }
+  async sessionToResume(cwd: string) {
+    return (await this.lastSession(cwd)) ?? (await this.sessions(0, 1, cwd))[0];
   }
   renameSession(id: string, title: string) {
     return this.request<Session>("renameSession", { id, title });
@@ -417,6 +447,11 @@ export class SQLiteStore implements EventStore {
   messages(sessionId: string, limit = 200) {
     return this.request<Message[]>("messages", { sessionId, limit });
   }
+  contextCheckpoint(sessionId: string) {
+    return this.request<ContextCheckpoint | null>("contextCheckpoint", {
+      sessionId,
+    });
+  }
   contextHistory(sessionId: string, options: { after?: number } = {}) {
     return this.request<ContextHistory>("contextHistory", {
       sessionId,
@@ -432,10 +467,21 @@ export class SQLiteStore implements EventStore {
       { sessionId, ...options },
     );
   }
-  async commitContextCheckpoint(
+  commitContextCheckpoint(
     sessionId: string,
     checkpoint: ContextCheckpointInput,
     lease: SessionLease,
+    signal?: AbortSignal,
+  ) {
+    return this.cancellableWrite<ContextCheckpoint>(
+      "commitContextCheckpoint",
+      { sessionId, ...checkpoint, lease },
+      signal,
+    );
+  }
+  private async cancellableWrite<T>(
+    method: string,
+    args: Record<string, unknown>,
     signal?: AbortSignal,
   ) {
     signal?.throwIfAborted();
@@ -449,10 +495,8 @@ export class SQLiteStore implements EventStore {
     };
     signal?.addEventListener("abort", abort, { once: true });
     try {
-      return await this.request<ContextCheckpoint>("commitContextCheckpoint", {
-        sessionId,
-        ...checkpoint,
-        lease,
+      return await this.request<T>(method, {
+        ...args,
         cancellation: cancellation?.buffer,
       });
     } catch (error) {

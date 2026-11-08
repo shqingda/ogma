@@ -36,7 +36,7 @@ export type Message = {
 export type ProviderEvent =
   | { type: "text"; text: string }
   | { type: "thinking"; text: string }
-  | { type: "done"; message: Message; usage: Usage };
+  | { type: "done"; message: Message; usage: Usage; truncated?: boolean };
 export interface ProviderAdapter {
   id: string;
   model: string;

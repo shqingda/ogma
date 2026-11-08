@@ -30,10 +30,13 @@ export class FileAutocompleteProvider extends CombinedAutocompleteProvider {
     options: { signal: AbortSignal; force?: boolean },
   ): Promise<AutocompleteSuggestions | null> {
     const before = (lines[line] ?? "").slice(0, col);
-    const match = before.match(/(?:^|\s)(@"[^"\n]*|@[^\s"'`]*)$/);
+    // shortcut: Escaped quotes need Tab until Pi's automatic trigger recognizes them.
+    const match = before.match(/(?:^|\s)(@"(?:\\.|[^"\\\n])*|@[^\s"'`]*)$/);
     if (!match) return super.getSuggestions(lines, line, col, options);
     const prefix = match[1]!;
-    const query = prefix.slice(prefix.startsWith('@"') ? 2 : 1);
+    const query = prefix
+      .slice(prefix.startsWith('@"') ? 2 : 1)
+      .replace(/\\(.)/g, "$1");
     const slash = query.lastIndexOf("/");
     const base = slash < 0 ? "" : query.slice(0, slash + 1);
     const needle = query.slice(slash + 1);
@@ -45,7 +48,17 @@ export class FileAutocompleteProvider extends CombinedAutocompleteProvider {
     const paths = await new Promise<string[]>((done) => {
       execFile(
         "rg",
-        ["--files", "--hidden", "-0", "-g", "!.git", "--", "."],
+        [
+          "--no-config",
+          "--files",
+          "--hidden",
+          "--no-require-git",
+          "-0",
+          "-g",
+          "!.git",
+          "--",
+          ".",
+        ],
         {
           cwd: directory,
           signal: options.signal,
@@ -74,8 +87,8 @@ export class FileAutocompleteProvider extends CombinedAutocompleteProvider {
         if (options.signal.aborted) return null;
       }
       const path = raw.replace(/^\.\//, "");
-      // Control characters and quoting escapes cannot round-trip through the editor.
-      if (/[\x00-\x1f\x7f"\\]/.test(path)) continue;
+      // Attachment references reject control characters.
+      if (/[\x00-\x1f\x7f]/.test(path)) continue;
       candidates.add(path);
       for (let i = path.indexOf("/"); i >= 0; i = path.indexOf("/", i + 1))
         candidates.add(path.slice(0, i + 1));
@@ -101,8 +114,10 @@ export class FileAutocompleteProvider extends CombinedAutocompleteProvider {
       const full = base + path;
       return {
         value:
-          /\s/.test(full) || prefix.startsWith('@"')
-            ? `@"${full}"`
+          /[\s'"\\]/.test(full) ||
+          full.startsWith("@") ||
+          prefix.startsWith('@"')
+            ? `@${JSON.stringify(full)}`
             : `@${full}`,
         label: path,
         description: base ? full : undefined,

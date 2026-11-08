@@ -53,7 +53,7 @@ export function codingPlugin(options: {
       host.registerTool({
         name: "read_file",
         description:
-          "Read a text file with numbered lines. Use offset and limit for large files.",
+          "Read a UTF-8 text file with numbered lines. Use offset and limit for large files. Invalid UTF-8 is rejected; output truncation is reported explicitly.",
         schema: z.object({
           path: z.string(),
           offset: z.number().int().min(1).default(1),
@@ -68,20 +68,24 @@ export function codingPlugin(options: {
             options.reviewReads?.(),
           );
           const lines = (await readTextFile(p, ctx.signal)).split("\n");
+          const text = lines
+            .slice(offset - 1, offset - 1 + limit)
+            .map((s, i) => `${offset + i}: ${s}`)
+            .join("\n");
+          const truncated = text.length > 60_000;
           return {
-            text: lines
-              .slice(offset - 1, offset - 1 + limit)
-              .map((s, i) => `${offset + i}: ${s}`)
-              .join("\n")
-              .slice(0, 60_000),
-            data: { path: p, totalLines: lines.length },
+            text: truncated
+              ? "[File output truncated; read smaller line ranges. Very long lines may still be truncated.]\n" +
+                text.slice(0, 60_000)
+              : text,
+            data: { path: p, totalLines: lines.length, truncated },
           };
         },
       });
       host.registerTool({
         name: "write_file",
         description:
-          "Create or replace a text file. Existing files require expected content to prevent overwriting concurrent edits.",
+          "Create or replace a UTF-8 text file. Existing files require expected content to prevent overwriting concurrent edits. Non-UTF-8 files are rejected without changes.",
         schema: z.object({
           path: z.string(),
           content: z.string().max(1_000_000),
@@ -103,7 +107,7 @@ export function codingPlugin(options: {
       });
       host.registerTool({
         name: "edit_file",
-        description: "Replace one exact, unique text match in a file.",
+        description: "Replace one exact, unique text match in a UTF-8 file.",
         schema: z.object({
           path: z.string(),
           oldText: z.string().min(1),
@@ -128,24 +132,43 @@ export function codingPlugin(options: {
         description: "List project files with ripgrep; respects ignore files.",
         schema: z.object({ glob: z.string().optional() }),
         async execute({ glob }, ctx) {
-          return runProcess(
+          const result = await runProcess(
             "rg",
-            ["--no-config", "--files", ...(glob ? ["-g", glob] : [])],
+            [
+              "--no-config",
+              "--no-require-git",
+              "--files",
+              ...(glob ? ["-g", glob] : []),
+            ],
             ctx,
             { env: cleanProcessEnv() },
           );
+          ctx.signal.throwIfAborted();
+          if (
+            !result.text &&
+            (result.data as { exitCode?: number })?.exitCode === 1
+          )
+            result.isError = false;
+          return result;
         },
       });
       host.registerTool({
         name: "search",
-        description: "Search project text with ripgrep; respects ignore files.",
+        description:
+          "Search project text with ripgrep; respects ignore files. Returns at most 30 matching lines per file and 48000 characters overall; narrow the pattern or glob for more focused results.",
         schema: z.object({ pattern: z.string(), glob: z.string().optional() }),
         async execute({ pattern, glob }, ctx) {
           // Enumerate names only, authorize each resource, then scan content.
           // A user glob must never override the file-reading permission policy.
           const files = await runProcess(
             "rg",
-            ["--no-config", "--files", "-0", ...(glob ? ["-g", glob] : [])],
+            [
+              "--no-config",
+              "--no-require-git",
+              "--files",
+              "-0",
+              ...(glob ? ["-g", glob] : []),
+            ],
             ctx,
             { limit: 1_000_000, env: cleanProcessEnv() },
           );
@@ -154,8 +177,10 @@ export function codingPlugin(options: {
             (files.data as { exitCode?: number })?.exitCode !== 1
           )
             return files;
-          if (files.text.includes("[Output truncated"))
-            throw Error("Search file list exceeds capacity; narrow the glob.");
+          if (files.text && !files.text.endsWith("\0"))
+            throw Error(
+              "Search file list is incomplete; narrow the glob and retry.",
+            );
           const paths: string[] = [];
           for (const path of files.text.split("\0").filter(Boolean))
             paths.push(
@@ -212,6 +237,9 @@ export function codingPlugin(options: {
             }
             if (text.length >= 48000) break;
           }
+          if (text.length >= 48000)
+            text +=
+              "\n[Search output limit reached; narrow the pattern or glob.]";
           return { text, isError: false };
         },
       });

@@ -6,6 +6,17 @@ import type {
 } from "../../core/src/types.ts";
 import * as z from "zod";
 export type { ModelSettings } from "../../core/src/types.ts";
+export function isBuiltinDemo(
+  selection:
+    { provider?: string; model?: string; baseUrl?: string } | undefined,
+) {
+  return (
+    selection?.provider === "demo" &&
+    selection.model === "offline" &&
+    !selection.baseUrl
+  );
+}
+
 export const reasoningLevels = [
   "off",
   "minimal",

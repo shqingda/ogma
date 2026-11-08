@@ -34,12 +34,21 @@ async function fixture() {
   return { root, path, signal: AbortSignal.timeout(10000) };
 }
 
-it("preserves byte framing for Unicode, newlines, NULs and multiple pipe chunks", async () => {
-  const { path, signal } = await fixture();
+it("preserves byte framing and refuses lossy text updates", async () => {
+  const { root, path, signal } = await fixture();
   const text = "中🙂\n\0".repeat(40000);
   await replaceTextFile(path, signal, () => text);
   expect(await readFileBytes(path, signal)).toEqual(Buffer.from(text));
   expect(await readTextFile(path, signal)).toBe(text);
+  const binary = Buffer.from([0xff, 0x61, 0x62]);
+  await writeFile(path, binary);
+  await expect(readTextFile(path, signal)).rejects.toThrow("UTF-8");
+  expect(await readFileBytes(path, signal)).toEqual(binary);
+  await expect(
+    replaceTextFile(path, signal, (current) => current + "changed"),
+  ).rejects.toThrow("UTF-8");
+  expect(await readFile(path)).toEqual(binary);
+  expect(await readdir(root)).toEqual(["source.txt"]);
 });
 
 it("refuses final-component symlinks without reading or changing their target", async () => {

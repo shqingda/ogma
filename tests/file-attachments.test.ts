@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, writeFile, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,6 +65,16 @@ it("saves generic bytes with the user turn, excludes them from model/UI payloads
     expect(
       await readFile(await runtime.exportSession(session.id), "utf8"),
     ).toContain("File 1 unavailable");
+    const exports = join(home, "exports");
+    const before = (await readdir(exports)).sort();
+    const read = runtime.store.messageContent.bind(runtime.store);
+    vi.spyOn(runtime.store, "messageContent")
+      .mockImplementationOnce(read)
+      .mockRejectedValueOnce(Error("Simulated database read failure"));
+    await expect(runtime.exportSession(session.id)).rejects.toThrow(
+      "Simulated database read failure",
+    );
+    expect((await readdir(exports)).sort()).toEqual(before);
   } finally {
     await runtime.close();
   }

@@ -161,8 +161,7 @@ export async function verifyReleaseRecovery({ bin, spawn, home, workspace }) {
       "Running tasks, queued messages and recent runs",
       attached.send("/tasks\r"),
     );
-    await attached.text("Add to message", attached.send("\r"));
-    await attached.text("Apply recovered steering", attached.send("\t"));
+    await attached.text("Apply recovered steering", attached.send("\r"));
     await attached.text(
       "This permits the recovered message",
       attached.send("2"),

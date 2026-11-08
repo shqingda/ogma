@@ -22,6 +22,9 @@ import {
 import { sanitize } from "./text.ts";
 import { errorMessage } from "../../core/src/util.ts";
 
+const singleLine = (text: string) =>
+  sanitize(text.replace(/[\t\r\n\u2028\u2029]+/g, " "));
+
 export type ObjectAction = {
   id: string;
   title: string;
@@ -94,12 +97,12 @@ export class ObjectPage extends VStack {
       render: (width) => {
         this.search.focused = this.focused && this.searching;
         return [
-          bold(truncateToWidth(` ${source.title}`, width)),
+          bold(truncateToWidth(` ${singleLine(source.title)}`, width)),
           ...(tui.terminal.rows >= 18 || this.failure
             ? [
                 muted(
                   truncateToWidth(
-                    ` ${this.message === "Loading…" || this.failure ? this.message : source.description}`,
+                    ` ${this.message === "Loading…" || this.failure ? this.message : singleLine(source.description)}`,
                     width,
                   ),
                 ),
@@ -138,7 +141,7 @@ export class ObjectPage extends VStack {
           .entries()) {
           this.renderedRows.push({ row: lines.length, index: start + offset });
           const value = truncateToWidth(
-            sanitize(
+            singleLine(
               ` ${start + offset === this.index ? "›" : " "} ${item.group ? item.group + " · " : ""}${item.title}`,
             ),
             width,
@@ -148,7 +151,10 @@ export class ObjectPage extends VStack {
         if (!lines.length)
           lines.push(
             (this.failure ? errorText : muted)(
-              truncateToWidth(` ${this.message || "No matching items"}`, width),
+              truncateToWidth(
+                ` ${this.items.length && !this.failure && this.message !== "Loading…" ? "No matching items" : this.message}`,
+                width,
+              ),
             ),
           );
         return lines;
@@ -184,6 +190,8 @@ export class ObjectPage extends VStack {
             id: "search",
             title: "Search /",
             run: () => {
+              this.closeDetails();
+              this.detail = undefined;
               this.searching = true;
               this.tui.setFocus(this);
               this.tui.requestRender();
@@ -194,7 +202,7 @@ export class ObjectPage extends VStack {
         ];
         for (const action of buttons) {
           const label = truncateToWidth(
-            `[${action.title}]`,
+            `[${singleLine(action.title)}]`,
             Math.max(1, width - 2),
           );
           const length = visibleWidth(label);
@@ -315,13 +323,12 @@ export class ObjectPage extends VStack {
       .toLowerCase()
       .split(/\s+/)
       .filter(Boolean);
-    this.matches = this.items.filter((item) =>
-      words.every((word) =>
-        `${item.title} ${item.description ?? ""} ${item.group ?? ""}`
-          .toLowerCase()
-          .includes(word),
-      ),
-    );
+    this.matches = this.items.filter((item) => {
+      const text = singleLine(
+        `${item.id} ${item.title} ${item.description ?? ""} ${item.group ?? ""}`,
+      ).toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
     this.index = Math.max(
       0,
       this.matches.findIndex((item) => item.id === this.chosen),
@@ -356,7 +363,7 @@ export class ObjectPage extends VStack {
     } catch (error) {
       if (controller.signal.aborted || this.disposed) return;
       this.failure = true;
-      this.message = errorMessage(error);
+      this.message = singleLine(errorMessage(error));
     }
     this.tui.requestRender();
   }
@@ -413,7 +420,8 @@ export class ObjectPage extends VStack {
     this.tui.requestRender();
   }
   private async run(action: ObjectAction) {
-    if (this.acting || this.disposed) return;
+    if (this.acting || this.disposed || !this.currentActions().includes(action))
+      return;
     this.acting = true;
     let failure: unknown;
     try {
@@ -427,7 +435,7 @@ export class ObjectPage extends VStack {
         await this.refresh();
       }
       if (!this.disposed && failure) {
-        this.message = sanitize(String(failure));
+        this.message = singleLine(String(failure));
         this.failure = true;
         this.tui.requestRender();
       }
@@ -465,8 +473,14 @@ export class ObjectPage extends VStack {
         : this.move(10);
     else if (matchesKey(data, "home")) {
       this.actionIndex = 0;
-      this.detailScroll.scrollToStart();
-    } else if (matchesKey(data, "tab"))
+      this.reading
+        ? this.detailScroll.scrollToStart()
+        : this.move(-this.matches.length);
+    } else if (matchesKey(data, "end"))
+      this.reading
+        ? this.detailScroll.scrollToEnd()
+        : this.move(this.matches.length);
+    else if (matchesKey(data, "tab"))
       this.actionIndex =
         (this.actionIndex + 1) % Math.max(1, this.currentActions().length);
     else if (matchesKey(data, "enter")) {

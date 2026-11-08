@@ -34,6 +34,19 @@ it("atomically elects one host and persists scoped session access and view recov
     await expect(
       a.setSessionAccess("/other", session.id, "client", "control"),
     ).rejects.toThrow(/workspace/);
+    const newer = await a.createSession("/workspace");
+    const child = await a.createSession("/workspace");
+    const selection = a.attachView("/workspace", "client", newer.id, true);
+    const continuation = a.attachView(
+      "/workspace",
+      "client",
+      child.id,
+      true,
+      { sessionId: session.id },
+    );
+    await selection;
+    expect(await continuation).toBe("stale");
+    expect(await b.clientView("/workspace", "client")).toBe(newer.id);
     await b.revokeScope("/workspace", "client");
     expect(await a.sessionRole("/workspace", session.id, "client")).toBeNull();
     expect(await a.clientView("/workspace", "client")).toBeNull();

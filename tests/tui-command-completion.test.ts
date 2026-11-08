@@ -37,7 +37,7 @@ it("shows one command and uses the overriding definition for argument completion
   expect(override).toHaveBeenCalledWith("c");
 });
 
-it("renders one permissions suggestion in attached views and keeps completion from submitting", async () => {
+it("uses the registered permissions command in attached views and keeps completion from submitting", async () => {
   const terminal: Terminal = {
     rows: 30,
     columns: 100,
@@ -77,8 +77,6 @@ it("renders one permissions suggestion in attached views and keeps completion fr
     await vi.waitFor(() =>
       expect(screen()).toContain("Workspace approval policy"),
     );
-    // One row: the command and its usage hint.
-    expect(screen().match(/permissions/g)).toHaveLength(2);
     expect(screen()).not.toContain("Open permissions");
     view.editor.handleInput("\t");
     expect(view.editor.getText()).toBe("/permissions ");

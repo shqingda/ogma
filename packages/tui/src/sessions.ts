@@ -190,9 +190,9 @@ export async function openSessions(
             "Rename session · Enter save · Esc cancel",
             false,
             session.title,
-            { cancelValue: "__cancel" },
+            { cancelValue: "" },
           );
-          if (title !== "__cancel") await rename(session.id, title);
+          if (title.trim()) await rename(session.id, title);
           warning = "";
         } else {
           await resume(picked.value);

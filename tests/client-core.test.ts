@@ -44,13 +44,17 @@ function event(
     event: { sessionId, seq, type, data, timestamp: 1 },
   };
 }
-it("negotiates run-bound steering and refuses it on an older host", () => {
+it("refuses unsupported command options after reconnecting to an older host", () => {
   const { client } = ready();
   expect(client.supportsRunBoundSteering).toBe(true);
   const epoch = client.beginConnection();
   expect(client.supportsRunBoundSteering).toBe(false);
   client.command("old-hello", "hello");
-  const { runBoundSteering: _feature, ...oldCapabilities } = rpcCapabilities();
+  const {
+    runBoundSteering: _steer,
+    compactFocus: _focus,
+    ...oldCapabilities
+  } = rpcCapabilities();
   response(client, epoch, "old-hello", oldCapabilities);
   client.command("old-snapshot", "session.current");
   response(client, epoch, "old-snapshot", snapshot());
@@ -61,6 +65,12 @@ it("negotiates run-bound steering and refuses it on an older host", () => {
       text: "intervene",
     }),
   ).toThrow(/run-bound steering/i);
+  expect(() =>
+    client.command("focused", "session.compact", { focus: "paths" }),
+  ).toThrow(/update the host/i);
+  expect(client.command("plain", "session.compact").method).toBe(
+    "session.compact",
+  );
   expect(client.command("legacy", "steer", { text: "legacy" }).method).toBe(
     "steer",
   );

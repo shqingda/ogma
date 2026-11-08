@@ -1,4 +1,4 @@
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { realpath } from "node:fs/promises";
 import { constants } from "node:os";
 import {
@@ -21,20 +21,23 @@ export function sessionArtifactPath(
   sessionId: string,
   path: unknown,
 ) {
+  const root = resolve(home);
   if (
     typeof path !== "string" ||
     path.length > 4096 ||
+    // Reject traversal and trailing separators before using the file extension.
+    join(dirname(path), basename(path)) !== path ||
     ![
-      join(home, "artifacts", sessionId),
-      join(home, "outputs", sessionId),
-    ].includes(dirname(path)) ||
+      join(root, "artifacts", sessionId),
+      join(root, "outputs", sessionId),
+    ].includes(dirname(resolve(path))) ||
     !/^(?:[a-f0-9]{64}\.json|[a-f0-9-]{36}\.log)$/.test(basename(path))
   )
     throw new SessionArtifactError(
       "rejected",
       "Artifact is not an authorized session output",
     );
-  return path;
+  return resolve(path);
 }
 
 /** Canonicalize only the trusted home. The helper rejects every remaining symlink. */
@@ -45,10 +48,14 @@ export async function readSessionArtifact(
   signal: AbortSignal,
   limit = maxSessionArtifactBytes,
 ) {
-  const path = sessionArtifactPath(home, sessionId, reference);
+  const root = resolve(home);
+  const withinHome = relative(
+    root,
+    sessionArtifactPath(root, sessionId, reference),
+  );
   // Canonicalize the trusted home only. Every remaining directory and the
   // file itself still pass the helper's no-symlink walk.
-  const securePath = join(await realpath(home), relative(home, path));
+  const securePath = join(await realpath(root), withinHome);
   signal.throwIfAborted();
   try {
     return await readFileBytes(securePath, signal, limit);

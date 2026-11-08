@@ -717,6 +717,10 @@ describe("workbench Plan and Context", () => {
       'Please read @"src/auth module.ts" and `@not-a-file`',
     );
     const rpc = remote({
+      "context.checkpoint": () => ({
+        throughSeq: 42,
+        summary: "Keep the public API.",
+      }),
       "resources.list": (p) =>
         p.offset
           ? {
@@ -752,6 +756,10 @@ describe("workbench Plan and Context", () => {
         .map((item) => item.id),
     ).toEqual(['attachment:"src/auth module.ts"']);
     expect(items.some((item) => item.title === "read")).toBe(true);
+    const checkpoint = items.find((item) => item.id === "checkpoint")!;
+    expect((await source.detail(checkpoint, signal())).text).toBe(
+      "Session history through event 42\n\nKeep the public API.",
+    );
     const attachment = await source.detail(
       items.find((item) => item.group === "Draft attachment")!,
       signal(),

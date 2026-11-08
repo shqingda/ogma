@@ -1,5 +1,5 @@
 // Explicit subscription-login acceptance. Never included in the default test suite.
-// Run: node --import tsx scripts/check-live-model.mjs
+// Run: pnpm check:live or pnpm check:live-summary
 import { Runtime } from "../packages/runtime/src/index.ts";
 import { createPiProvider } from "../packages/provider-pi/src/index.ts";
 import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
@@ -19,14 +19,21 @@ import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 const exec = promisify(execFile);
 const root = resolve(import.meta.dirname, "..");
+const summaryCheck = process.argv[2] === "--summary";
+assert.ok(
+  process.argv.length === 2 || (summaryCheck && process.argv.length === 3),
+  "Use check-live-model.mjs [--summary]",
+);
 const credentials = new KeychainCredentials(join(homedir(), ".hikaro"));
 const credential = await credentials.read("xai", {
   signal: AbortSignal.timeout(15000),
 });
-assert.ok(
-  credential?.type === "oauth",
-  "请先运行 pnpm start，在 /login 中选择 xAI → Sign in with SuperGrok or X Premium，完成订阅登录后再运行验收。无需 API Key。",
-);
+if (credential?.type !== "oauth") {
+  console.error(
+    "请先运行 pnpm start，在 /login 中选择 xAI → Sign in with SuperGrok or X Premium，完成订阅登录后再运行验收。",
+  );
+  process.exit(1);
+}
 const catalog = new ProviderCatalog(join(homedir(), ".hikaro"), credentials);
 const collection = await catalog.collection();
 await mkdir(join(root, "artifacts"), { recursive: true });
@@ -37,21 +44,15 @@ const cwd = join(directory, "workspace");
 const home = join(directory, "data");
 await mkdir(cwd);
 const packageSource = '{"private":true,"type":"commonjs"}\n';
-await writeFile(join(cwd, "package.json"), packageSource);
-await writeFile(join(cwd, "sum.cjs"), "exports.sum = (a, b) => a - b;\n");
-await writeFile(
-  join(cwd, "sum.test.cjs"),
-  "const {test}=require('node:test'); const assert=require('node:assert/strict'); const {sum}=require('./sum.cjs'); test('sum',()=>{assert.equal(sum(2,3),5);assert.equal(sum(-2,3),1)});\n",
-);
-await exec("git", ["init", "-q"], { cwd });
-await exec("git", ["add", "sum.cjs", "sum.test.cjs", "package.json"], { cwd });
-const testSource = await readFile(join(cwd, "sum.test.cjs"), "utf8");
+const testSource = summaryCheck ? undefined : await prepareCodingTask();
 const report = {
   status: "running",
   provider: "xai",
   model: "grok-4.7",
   authentication: "existing subscription OAuth via normal credential store",
-  scope: "source Runtime and provider integration; not packaged CLI acceptance",
+  scope: summaryCheck
+    ? "real-model summary of an isolated synthetic migration audit and continuation recall"
+    : "source Runtime and provider integration; not packaged CLI acceptance",
   directory,
   startedAt: new Date().toISOString(),
 };
@@ -71,23 +72,66 @@ try {
       createPiProvider({
         provider: "xai",
         model: "grok-4.7",
+        contextWindow: summaryCheck ? 8192 : undefined,
         credentials,
         collection,
       }),
     );
-    const session = await runtime.session();
-    const agent = await runtime.agent(session);
-    const timeout = setTimeout(() => agent.cancel(), 120000);
-    try {
-      await agent.prompt(
-        "Release acceptance in this disposable workspace. Use read_file to read sum.cjs and sum.test.cjs, then edit_file or write_file to fix sum.cjs so it adds correctly. Do not modify the tests. Use shell to run exactly node --test sum.test.cjs and use git_diff to inspect the change. Finish with a brief description of what changed and the actual test result. Do not read outside this workspace, use network tools, install packages or delegate.",
-      );
-    } finally {
-      clearTimeout(timeout);
-    }
+    if (summaryCheck) {
+      const { checkLiveSummary } = await import("./live-summary.mjs");
+      await checkLiveSummary(runtime, report);
+    } else await checkCodingTask(runtime);
   } finally {
     await runtime.close();
   }
+  if (!summaryCheck) await verifyCodingTask();
+  report.status = "passed";
+} catch (error) {
+  report.status = "failed";
+  // exec errors can contain child environment/provider payloads: never serialize them.
+  report.error = {
+    name: error.name,
+    code: error.code,
+    timedOut: error.killed === true,
+  };
+  process.exitCode = 1;
+} finally {
+  report.finishedAt = new Date().toISOString();
+  await writeFile(
+    join(directory, "report.json"),
+    JSON.stringify(report, null, 2) + "\n",
+  );
+  console.log(JSON.stringify(report));
+}
+
+async function prepareCodingTask() {
+  await writeFile(join(cwd, "package.json"), packageSource);
+  await writeFile(join(cwd, "sum.cjs"), "exports.sum = (a, b) => a - b;\n");
+  await writeFile(
+    join(cwd, "sum.test.cjs"),
+    "const {test}=require('node:test'); const assert=require('node:assert/strict'); const {sum}=require('./sum.cjs'); test('sum',()=>{assert.equal(sum(2,3),5);assert.equal(sum(-2,3),1)});\n",
+  );
+  await exec("git", ["init", "-q"], { cwd });
+  await exec("git", ["add", "sum.cjs", "sum.test.cjs", "package.json"], {
+    cwd,
+  });
+  return readFile(join(cwd, "sum.test.cjs"), "utf8");
+}
+
+async function checkCodingTask(runtime) {
+  const session = await runtime.session();
+  const agent = await runtime.agent(session);
+  const timeout = setTimeout(() => agent.cancel(), 120000);
+  try {
+    await agent.prompt(
+      "Release acceptance in this disposable workspace. Use read_file to read sum.cjs and sum.test.cjs, then edit_file or write_file to fix sum.cjs so it adds correctly. Do not modify the tests. Use shell to run exactly node --test sum.test.cjs and use git_diff to inspect the change. Finish with a brief description of what changed and the actual test result. Do not read outside this workspace, use network tools, install packages or delegate.",
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function verifyCodingTask() {
   assert.equal(await readFile(join(cwd, "sum.test.cjs"), "utf8"), testSource);
   assert.equal(
     await readFile(join(cwd, "package.json"), "utf8"),
@@ -156,7 +200,6 @@ try {
       events.filter((e) => e.type === "run.end").at(-1)?.data.status,
       "completed",
     );
-    report.status = "passed";
     report.diff = (
       await exec("git", ["diff", "--", "sum.cjs"], { cwd })
     ).stdout;
@@ -164,20 +207,4 @@ try {
   } finally {
     db.close();
   }
-} catch (error) {
-  report.status = "failed";
-  // exec errors can contain child environment/provider payloads: never serialize them.
-  report.error = {
-    name: error.name,
-    code: error.code,
-    timedOut: error.killed === true,
-  };
-  process.exitCode = 1;
-} finally {
-  report.finishedAt = new Date().toISOString();
-  await writeFile(
-    join(directory, "report.json"),
-    JSON.stringify(report, null, 2) + "\n",
-  );
-  console.log(JSON.stringify(report));
 }

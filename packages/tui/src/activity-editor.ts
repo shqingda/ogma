@@ -3,12 +3,15 @@ import {
   CURSOR_MARKER,
   FAKE_CURSOR_START,
   FAKE_CURSOR_END,
+  getKeybindings,
   truncateToWidth,
   visibleWidth,
   type TUI,
   type TuiMouseEvent,
 } from "./primitives.ts";
 import type { ImageChip } from "./image-chips.ts";
+import type { KillRing } from "@earendil-works/pi-tui/dist/kill-ring.js";
+import type { UndoStack } from "@earendil-works/pi-tui/dist/undo-stack.js";
 import { accent, imageChip, muted, working, editorTheme } from "./theme.ts";
 
 /** Rows the composer adds around its body: label line, bottom rule and hint. */
@@ -71,6 +74,7 @@ export class ActivityEditor extends Editor {
   private animated = false;
   private chips: ImageChip[] = [];
   private rendered: string[] = [];
+  handlingHistoryKey = false;
   onOpenImage?: (chip: ImageChip) => void;
 
   constructor(
@@ -95,6 +99,56 @@ export class ActivityEditor extends Editor {
     if (this.hint === next) return;
     this.hint = next;
     this.tui.requestRender();
+  }
+
+  setTemporaryText(text: string) {
+    // Pi's undo snapshot preserves the cursor and expanded paste contents together.
+    const editor = this as unknown as {
+      pushUndoSnapshot(): void;
+      undo(): void;
+      cancelAutocomplete(): void;
+      killRing: KillRing;
+      history: string[];
+      historyIndex: number;
+      historyDraft: unknown;
+      undoStack: UndoStack<unknown>;
+    };
+    editor.pushUndoSnapshot();
+    const saved = {
+      undoStack: editor.undoStack,
+      killRing: editor.killRing,
+      history: editor.history,
+      historyIndex: editor.historyIndex,
+      historyDraft: editor.historyDraft,
+    };
+    const EmptyKillRing = editor.killRing.constructor as new () => KillRing;
+    const EmptyUndoStack = editor.undoStack
+      .constructor as new () => UndoStack<unknown>;
+    editor.history = [];
+    editor.killRing = new EmptyKillRing();
+    editor.undoStack = new EmptyUndoStack();
+    this.setText(text);
+    editor.undoStack.clear();
+    return () => {
+      editor.cancelAutocomplete();
+      editor.undoStack = saved.undoStack;
+      editor.undo();
+      Object.assign(editor, saved);
+    };
+  }
+
+  override handleInput(data: string) {
+    const keys = getKeybindings();
+    this.handlingHistoryKey =
+      keys.matches(data, "tui.editor.cursorUp") ||
+      keys.matches(data, "tui.editor.cursorDown") ||
+      keys.matches(data, "tui.editor.historyPrevious") ||
+      keys.matches(data, "tui.editor.historyNext");
+    try {
+      super.handleInput(data);
+    } finally {
+      this.handlingHistoryKey = false;
+    }
   }
 
   setLabel(text: string) {

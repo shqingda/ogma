@@ -25,7 +25,7 @@ export async function exportToolArtifacts(options: {
   sessionId: string;
   through: number;
   assets: string;
-  file: Pick<FileHandle, "write">;
+  file: Pick<FileHandle, "writeFile">;
   signal: AbortSignal;
 }) {
   const { store, home, sessionId, through, assets, file, signal } = options;
@@ -44,7 +44,7 @@ export async function exportToolArtifacts(options: {
         : undefined;
     const previous = key === undefined ? undefined : seen.get(key);
     if (previous !== undefined && (!previous.nestedOnly || parent)) {
-      await file.write(
+      await file.writeFile(
         `- Resource ${previous.number}: repeated reference${parent ? ` (dependency of resource ${parent})` : ""}; see its earlier entry.\n\n`,
       );
       return;
@@ -52,7 +52,7 @@ export async function exportToolArtifacts(options: {
     const number = previous?.number ?? ++resourceNumber;
     const label = `Resource ${number}${parent ? ` (dependency of resource ${parent})` : ""}`;
     const unavailable = (reason: string) =>
-      file.write(`- ${label}: Not packaged — ${reason}.\n\n`);
+      file.writeFile(`- ${label}: Not packaged — ${reason}.\n\n`);
     if (previous === undefined && candidates >= maxCandidates) {
       await unavailable(
         "100 candidate limit reached; JSON dependencies not inspected",
@@ -159,7 +159,7 @@ export async function exportToolArtifacts(options: {
     await writeFile(join(assets, name), bytes, { flag: "wx", mode: 0o600 });
     writtenBytes += bytes.length;
     const digest = sha256Hex(bytes);
-    await file.write(
+    await file.writeFile(
       `- ${label}: [${name}](${basename(assets)}/${name}) — ${bytes.length} bytes; SHA-256 ${digest}${json ? "; user-visible text/error fields only" : ""}.\n\n`,
     );
     for (const dependency of dependencies) await resource(dependency, number);
@@ -176,11 +176,11 @@ export async function exportToolArtifacts(options: {
     for (const item of page.items) {
       if (!started) {
         started = true;
-        await file.write(
+        await file.writeFile(
           "## Saved tool artifacts\n\nResources below were read at export time. JSON files contain only visible text/error fields. Copy the .assets folder with this Markdown.\n\n",
         );
       }
-      await file.write(
+      await file.writeFile(
         `Event ${item.seq}${item.name ? ` · ${line(item.name)}` : ""}\n\n`,
       );
       for (const reference of item.references)

@@ -13,6 +13,7 @@ import {
   type Component,
 } from "./primitives.ts";
 import { accent, muted } from "./theme.ts";
+import { sanitize } from "./text.ts";
 
 type Pixels = {
   width: number;
@@ -174,6 +175,7 @@ export class ImagePreview implements Component {
   private status = "Loading…";
   private lines: string[] = [];
   private box?: string;
+  private drawVersion = 0;
 
   constructor(
     private readonly label: string,
@@ -210,16 +212,20 @@ export class ImagePreview implements Component {
     const key = `${inner}x${imageRows}`;
     if (picture && this.box !== key) {
       this.box = key;
+      const version = ++this.drawVersion;
+      this.lines = [];
+      this.status = "Loading…";
       const drawn = picture.draw(inner, imageRows);
       if (Array.isArray(drawn)) this.lines = drawn;
       else
         void drawn.then(
           (lines) => {
-            if (this.box !== key) return;
+            if (this.drawVersion !== version) return;
             this.lines = lines;
             this.requestRender();
           },
           (error: unknown) => {
+            if (this.drawVersion !== version) return;
             this.status =
               error instanceof Error ? error.message : String(error);
             this.requestRender();
@@ -245,7 +251,7 @@ export class ImagePreview implements Component {
     );
     const titleWidth = visibleWidth(title);
     const left = Math.max(1, Math.floor((width - 2 - titleWidth) / 2));
-    const keys = " Esc close · O open in Preview ";
+    const keys = truncateToWidth(" Esc close · O open in Preview ", inner, "…");
     const bottomLeft = Math.max(1, width - 3 - visibleWidth(keys));
     const body = this.lines.length
       ? this.lines.map((line) =>
@@ -253,7 +259,19 @@ export class ImagePreview implements Component {
             ? border("│ ") + line + border(" │")
             : row(center(line)),
         )
-      : [row(center(muted(this.status)))];
+      : [
+          row(
+            center(
+              muted(
+                truncateToWidth(
+                  sanitize(this.status).replace(/\s+/g, " "),
+                  inner,
+                  "…",
+                ),
+              ),
+            ),
+          ),
+        ];
     return [
       border("╭" + "─".repeat(left)) +
         accent(title) +

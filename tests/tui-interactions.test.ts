@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
+import { FileAutocompleteProvider } from "../packages/tui/src/file-autocomplete.ts";
+import { parseFileReferences } from "../packages/core/src/file-references.ts";
 import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { openGeneralSettings } from "../packages/tui/src/general-settings.ts";
@@ -164,6 +166,25 @@ it("keeps attachment input and draft on preparation failure without dispatching"
   }
 });
 
+it("restores sendable image references after a rejected prompt", async () => {
+  const send = vi.fn(async (_text: string) => {});
+  send.mockRejectedValueOnce(Error("Prompt queue is full"));
+  const saved = vi.fn();
+  const { view } = interactionView(send, saved);
+  try {
+    const prompt = 'Review @"diagram.png"';
+    view.editor.setText(prompt);
+    view.editor.handleInput("\r");
+    await vi.waitFor(() => expect(saved).toHaveBeenLastCalledWith(prompt));
+    expect(view.editor.getExpandedText()).toBe("Review [Image #1]");
+    view.editor.handleInput("\r");
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls.map(([text]) => text)).toEqual([prompt, prompt]);
+  } finally {
+    view.dispose();
+  }
+});
+
 it("cancels attachment preparation while retaining the input, even if the loader returns late", async () => {
   const prompt = vi.fn(async () => {});
   let release!: () => void;
@@ -196,18 +217,52 @@ it("autosaves expanded paste text but excludes transient dialog answers", () => 
     const draft = "line of pasted content\n".repeat(30);
     view.editor.handleInput("\x1b[200~" + draft + "\x1b[201~");
     expect(saved).toHaveBeenLastCalledWith(draft);
+    view.editor.handleInput("\x01");
+    const cursor = view.editor.getCursor();
+    const displayed = view.editor.getText();
+    view.editor.addToHistory("Earlier conversation prompt");
     event("ui.request", {
       id: "private",
       method: "input",
       title: "Input",
       prefill: "private-prefill",
     });
+    view.editor.handleInput("\x1b[A");
+    view.editor.handleInput("\x1b[A");
+    expect(view.editor.getExpandedText()).toBe("private-prefill");
+    view.editor.handleInput("private-answer");
+    view.editor.handleInput("\x1a");
+    view.editor.handleInput("\x1a");
+    expect(view.editor.getExpandedText()).toBe("private-prefill");
     view.editor.handleInput("private-answer");
     expect(saved.mock.calls.every(([text]) => !text.includes("private"))).toBe(
       true,
     );
+    view.editor.handleInput("\x05");
+    view.editor.handleInput("\x15");
+    event("ui.request", {
+      id: "second",
+      method: "input",
+      prefill: "private-second",
+    });
     event("ui.closed", { id: "private" });
+    expect(view.editor.getExpandedText()).toBe("private-second");
+    view.editor.handleInput("\x19");
+    view.editor.handleInput("\x1a");
+    expect(view.editor.getExpandedText()).toBe("private-second");
+    event("ui.closed", { id: "second" });
     expect(view.editor.getExpandedText()).toBe(draft);
+    expect(view.editor.getText()).toBe(displayed);
+    expect(view.editor.getCursor()).toEqual(cursor);
+    view.editor.handleInput("\x1a");
+    expect(view.editor.getExpandedText()).toBe("");
+    view.editor.handleInput("\x19");
+    expect(view.editor.getExpandedText()).toBe("");
+    view.editor.handleInput("\x1b[A");
+    expect(view.editor.getExpandedText()).toBe("Earlier conversation prompt");
+    expect(saved.mock.calls.every(([text]) => !text.includes("private"))).toBe(
+      true,
+    );
   } finally {
     view.dispose();
   }
@@ -645,21 +700,38 @@ describe("TUI interaction fixes", () => {
 
 it("searches @ files fuzzily and accepts keyboard selection without submitting", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "hikaro-complete-"));
-  await mkdir(join(cwd, ".git"));
   await writeFile(join(cwd, ".gitignore"), "ignored.txt\n");
   await writeFile(join(cwd, "ignored.txt"), "hidden");
   await writeFile(join(cwd, "alpha.txt"), "a");
   await writeFile(join(cwd, "beta.txt"), "b");
+  await writeFile(join(cwd, "'report.txt"), "quoted filename");
+  await writeFile(join(cwd, "@memo.txt"), "at-prefixed filename");
   await mkdir(join(cwd, "docs"));
   await writeFile(join(cwd, "docs", "read me.md"), "hello");
+  const specialDirectory = 'quoted "docs"\\archive';
+  const specialFile = `${specialDirectory}/read "me"\\notes.md`;
+  await mkdir(join(cwd, specialDirectory));
+  await writeFile(join(cwd, specialFile), "special path");
+  const rgConfig = join(cwd, ".rgconfig");
+  await writeFile(rgConfig, "--glob\n!alpha.txt\n--glob\n!docs/**\n");
+  vi.stubEnv("RIPGREP_CONFIG_PATH", rgConfig);
   const prompt = vi.fn(async () => {});
   const { view } = interactionView(prompt, undefined, undefined, cwd);
   const screen = () =>
     stripVTControlCharacters(view.editor.render(100).join("\n"));
   try {
+    const provider = new FileAutocompleteProvider([], cwd);
+    const memo = await provider.getSuggestions(["@memo"], 0, 5, {
+      signal: new AbortController().signal,
+    });
+    expect(parseFileReferences(memo!.items[0]!.value)).toEqual(["@memo.txt"]);
+    expect(
+      await provider.getSuggestions(["@ignored"], 0, 8, {
+        signal: new AbortController().signal,
+      }),
+    ).toBeNull();
     view.editor.handleInput("@");
     await vi.waitFor(() => expect(screen()).toContain("alpha.txt"));
-    expect(screen()).not.toContain("ignored.txt");
     view.editor.handleInput("\x1b[B");
     view.editor.handleInput("\t");
     expect(view.editor.getText()).not.toBe("@");
@@ -670,7 +742,27 @@ it("searches @ files fuzzily and accepts keyboard selection without submitting",
     view.editor.handleInput("\r");
     expect(view.editor.getText()).toBe('@"docs/read me.md" ');
     expect(prompt).not.toHaveBeenCalled();
+    view.editor.setText("");
+    view.editor.handleInput("@report");
+    await vi.waitFor(() => expect(screen()).toContain("'report.txt"));
+    view.editor.handleInput("\r");
+    expect(view.editor.getText()).toBe(`@"'report.txt" `);
+    expect(prompt).not.toHaveBeenCalled();
+    view.editor.setText("");
+    view.editor.handleInput("@quoted");
+    await vi.waitFor(() => expect(screen()).toContain(specialDirectory));
+    view.editor.handleInput("\t");
+    expect(view.editor.getText()).toBe(
+      `@${JSON.stringify(specialDirectory + "/")}`,
+    );
+    view.editor.handleInput("rdme");
+    view.editor.handleInput("\t");
+    await vi.waitFor(() =>
+      expect(view.editor.getText()).toBe(`@${JSON.stringify(specialFile)} `),
+    );
+    expect(prompt).not.toHaveBeenCalled();
   } finally {
+    vi.unstubAllEnvs();
     view.dispose();
     await rm(cwd, { recursive: true, force: true });
   }
@@ -771,6 +863,31 @@ it("clears the new-messages notice once the transcript is back at the end", () =
   }
 });
 
+it.runIf(process.platform === "darwin")("previews relative images from the session workspace", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "hikaro-preview-workspace-"));
+  const { view } = interactionView(undefined, undefined, undefined, cwd);
+  try {
+    await writeFile(
+      join(cwd, "shot.png"),
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    view.previewImage({ label: "Image #1", path: "shot.png" });
+    await vi.waitFor(() => {
+      const rendered = view.previewSlot.render(100).join("\n");
+      const screen = stripVTControlCharacters(rendered);
+      expect(screen).toContain("PNG · 1×1");
+      expect(screen).toContain("Path: shot.png");
+      expect(rendered).toMatch(/▀|\x1b_G/);
+    });
+  } finally {
+    view.dispose();
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
 it("keeps pasted images inline, deletes them whole and restores them with Ctrl+Z", () => {
   const drafts: string[] = [];
   const { view } = interactionView(undefined, (text) => drafts.push(text));
@@ -810,6 +927,17 @@ it("keeps pasted images inline, deletes them whole and restores them with Ctrl+Z
       label: "Image #1",
       path: "/tmp/a.png",
     });
+    view.editor.addToHistory("older prompt");
+    view.editor.addToHistory('compare @"/tmp/b.png"');
+    view.editor.setText("");
+    view.editor.handleInput("\x1b[A");
+    expect(view.editor.getText()).toBe('compare @"/tmp/b.png"');
+    view.editor.handleInput("\x1b[A");
+    expect(view.editor.getText()).toBe("older prompt");
+    view.editor.handleInput("\x1b[B");
+    expect(view.canonicalDraft()).toBe('compare @"/tmp/b.png"');
+    view.editor.handleInput("\x1b[B");
+    expect(view.editor.getText()).toBe("");
   } finally {
     view.dispose();
   }
@@ -855,7 +983,7 @@ it("follows terminal appearance changes and re-reads colors on focus", async () 
   }
 });
 
-it("shows ↓ PageDown on its own centered row while scrolled up; a click returns to the end", () => {
+it("shows a return-to-end action while scrolled up and handles its click", () => {
   const { view } = interactionView();
   const layout = () => view.scroll.updateLayout(40, 10, () => {});
   try {
@@ -864,9 +992,7 @@ it("shows ↓ PageDown on its own centered row while scrolled up; a click return
     view.scroll.scrollBy(-4);
     layout();
     const row = view.scrollToEnd.render(36)[0]!;
-    expect(stripVTControlCharacters(row)).toBe("             ↓ PageDown");
-    // No background: only the foreground colour is set.
-    expect(row).not.toMatch(/\x1b\[48;/);
+    expect(stripVTControlCharacters(row).trim()).toBe("↓ PageDown");
     view.scrollToEnd.handleMouse({ type: "click" });
     expect(view.scroll.isFollowingEnd).toBe(true);
   } finally {

@@ -16,20 +16,6 @@ export class DraftSaver {
     }, 300);
     this.timer.unref();
   }
-  /** Undefined preserves the live editor when only the current model/settings change. */
-  async restore(
-    currentId: string,
-    nextId: string,
-    read: (id: string) => Promise<string>,
-  ): Promise<string | undefined> {
-    if (currentId === nextId) {
-      await this.flush();
-      return;
-    }
-    const text = await read(nextId);
-    await this.flush();
-    return text;
-  }
   async flush(): Promise<void> {
     clearTimeout(this.timer);
     this.timer = undefined;

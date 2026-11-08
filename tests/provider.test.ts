@@ -46,7 +46,7 @@ it("streams through the real Pi OpenAI-compatible adapter without an agent loop 
       `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { content: "你好" }, finish_reason: null }] })}\n\n`,
     );
     res.write(
-      `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 } })}\n\n`,
+      `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "length" }], usage: { prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 } })}\n\n`,
     );
     res.end("data: [DONE]\n\n");
   });
@@ -74,7 +74,11 @@ it("streams through the real Pi OpenAI-compatible adapter without an agent loop 
         .join(""),
     ).toBe("Hello 你好");
     const done = events.find((e) => e.type === "done");
-    expect(done?.type === "done" && done.message.text).toBe("Hello 你好");
+    expect(done).toMatchObject({
+      message: { text: "Hello 你好" },
+      truncated: true,
+      usage: { input: 3, output: 4 },
+    });
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
   }

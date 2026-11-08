@@ -137,7 +137,7 @@ it("cancels a run waiting for steering management without another provider call"
   }
 });
 
-it("lets a running tool finish, skips the rest of its batch and applies steering next", async () => {
+it.each(["before", "during"])("steers %s the first tool", async (timing) => {
   const store = await SQLiteStore.open(":memory:");
   let finishTool!: () => void;
   let toolStarted!: () => void;
@@ -195,16 +195,20 @@ it("lets a running tool finish, skips the rest of its batch and applies steering
               : { role: "assistant" as const, text: "ok", timestamp: 1 },
           usage: { input: 1, output: 1, cost: 0 },
         };
+        if (inputs.length === 1 && timing === "before")
+          await agent.steer("change course");
       },
     },
   });
   try {
     const run = agent.prompt("start");
-    await started;
-    await agent.steer("change course");
+    if (timing === "during") {
+      await started;
+      await agent.steer("change course");
+    }
     finishTool();
     await run;
-    expect(ran).toEqual(["slow"]);
+    expect(ran).toEqual(timing === "during" ? ["slow"] : []);
     expect(aborted).toBe(false);
     const second = inputs[1]!;
     const assistant = second.find((m) => m.role === "assistant")!;
@@ -214,7 +218,9 @@ it("lets a running tool finish, skips the rest of its batch and applies steering
         .filter((m) => m.role === "tool")
         .map((m) => [m.callId, m.text, !!m.isError]),
     ).toEqual([
-      ["a", "slow done", false],
+      timing === "during"
+        ? ["a", "slow done", false]
+        : ["a", "Skipped: the user sent a new instruction", true],
       ["b", "Skipped: the user sent a new instruction", true],
     ]);
     expect(second.at(-1)).toMatchObject({

@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import {
   ActionRegistry,
   WorkbenchFrame,
@@ -237,6 +239,7 @@ export class HikaroView {
   private dialogs: Dialog[] = [];
   private dialogTimer?: ReturnType<typeof setTimeout>;
   private dialogSavedText = "";
+  private restoreDialogEditor?: () => void;
   private unsubscribe?: () => void;
   private removeInput: () => void;
   private detail = false;
@@ -353,15 +356,13 @@ export class HikaroView {
       });
     this.editor.onChange = () => {
       if (this.syncingImages || this.dialog || this.disposed) return;
-      this.syncImageChips();
+      // Replacing recalled text with chips would exit Pi's history navigation.
+      if (!this.editor.handlingHistoryKey) this.syncImageChips();
       options.onDraftChange?.(this.canonicalDraft());
     };
     this.attachments = new AttachmentStrip(
       () => this.editor.getExpandedText(),
-      (text) => {
-        this.editor.setText(text);
-        options.onDraftChange?.(text);
-      },
+      (text) => this.editor.setText(text),
       (path) => {
         void this.openWorkspaceObject(
           "Context",
@@ -555,7 +556,8 @@ export class HikaroView {
       }
       if (!text.trim()) return;
       this.setError("");
-      this.editor.addToHistory(text);
+      const submitted = textWithImageReferences(text, this.imageChips);
+      this.editor.addToHistory(submitted);
       this.editor.setText("");
       if (text === "/follow") {
         const followUp = !this.preferences.followUp;
@@ -635,7 +637,7 @@ export class HikaroView {
         ? options.onCommand(text).then((result) => {
             if (result) this.notice(result);
           })
-        : this.submitPrompt(text, mode);
+        : this.submitPrompt(submitted, mode);
       void work.catch((error) => {
         if (error instanceof Error && error.name === "AbortError") return;
         this.setError(`Error: ${errorMessage(error)}`);
@@ -1064,7 +1066,6 @@ export class HikaroView {
           this.editor.setText(
             `${this.editor.getExpandedText()}${this.editor.getExpandedText() ? "\n\n" : ""}${message.summary}\n${text}`,
           );
-          this.options.onDraftChange?.(this.editor.getExpandedText());
           close();
           return;
         } else if (choice.value === "copy") {
@@ -1190,7 +1191,7 @@ export class HikaroView {
     runId?: string | null;
   }) {
     this.busy = snapshot.busy;
-    this.runId = snapshot.runId ?? this.runId;
+    this.runId = snapshot.runId ?? undefined;
     this.phase = snapshot.busy ? "Working" : "Ready";
     this.activity = "Working";
     this.liveText = snapshot.stream.slice(-STREAM_PREVIEW_CHARS);
@@ -1739,7 +1740,9 @@ export class HikaroView {
       return;
     this.dialog = this.dialogs.shift()!;
     this.dialogSavedText = this.editor.getExpandedText();
-    this.editor.setText(this.dialog.prefill ?? "");
+    this.restoreDialogEditor = this.editor.setTemporaryText(
+      this.dialog.prefill ?? "",
+    );
     this.notice(
       `${this.dialog.title ?? "Pi extension"}${this.dialog.message ? "\n" + this.dialog.message : ""}` +
         (this.dialog.options
@@ -1763,7 +1766,8 @@ export class HikaroView {
   private closeDialog() {
     clearTimeout(this.dialogTimer);
     this.dialogTimer = undefined;
-    if (this.dialog) this.editor.setText(this.dialogSavedText);
+    this.restoreDialogEditor?.();
+    this.restoreDialogEditor = undefined;
     this.dialog = undefined;
   }
   private async answerDialog(text: string | undefined) {
@@ -1796,6 +1800,9 @@ export class HikaroView {
   }
   /** Show an image chip inside the terminal; Esc closes, O opens the system viewer. */
   previewImage(chip: ImageChip) {
+    const path = chip.path.startsWith("~/")
+      ? join(homedir(), chip.path.slice(2))
+      : resolve(this.options.cwd, chip.path);
     const close = () => {
       this.imagePreview = undefined;
       this.previewSlot.clear();
@@ -1803,7 +1810,7 @@ export class HikaroView {
     };
     const component = new ImagePreview(
       chip.label,
-      chip.path,
+      path,
       () => {
         const width = this.tui.terminal.columns;
         return Math.max(
@@ -1818,11 +1825,11 @@ export class HikaroView {
       () => this.tui.requestRender(),
       close,
       () =>
-        void openImage(chip.path).catch((error) =>
+        void openImage(path).catch((error) =>
           this.setError(String(error)),
         ),
       undefined,
-      chip.source,
+      chip.source ?? chip.path,
     );
     this.previewSlot.clear();
     this.previewSlot.addChild(component);
@@ -1845,14 +1852,16 @@ export class HikaroView {
       this.syncingImages = false;
     }
   }
-  private canonicalDraft() {
+  canonicalDraft() {
     return textWithImageReferences(
-      this.editor.getExpandedText(),
+      this.dialog ? this.dialogSavedText : this.editor.getExpandedText(),
       this.imageChips,
     );
   }
-  private async submitPrompt(text: string, mode: "auto" | "queue" = "auto") {
-    const submitted = textWithImageReferences(text, this.imageChips);
+  private async submitPrompt(
+    submitted: string,
+    mode: "auto" | "queue" = "auto",
+  ) {
     // Follow-up mode and Ctrl+X Enter queue a separate task; otherwise Enter steers.
     const intervene =
       mode !== "queue" &&
@@ -1863,7 +1872,7 @@ export class HikaroView {
     const runId = this.runId;
     const controller = new AbortController();
     this.preparingPrompt = controller;
-    this.editor.setText(text);
+    this.editor.setText(submitted);
     this.editor.disableSubmit = true;
     this.updateFooter();
     try {
@@ -1910,13 +1919,15 @@ export class HikaroView {
           prepared.files,
         );
     } catch (error) {
-      if (!this.editor.getExpandedText()) this.editor.setText(text);
+      if (!this.editor.getExpandedText()) this.editor.setText(submitted);
       if (!(error instanceof Error && error.name === "AbortError"))
         this.setError(`Error: ${errorMessage(error)}`);
       throw error;
     } finally {
-      if (this.preparingPrompt === controller) this.preparingPrompt = undefined;
-      this.editor.disableSubmit = false;
+      if (this.preparingPrompt === controller) {
+        this.preparingPrompt = undefined;
+        this.editor.disableSubmit = false;
+      }
       this.updateFooter();
     }
   }

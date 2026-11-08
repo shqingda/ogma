@@ -87,6 +87,21 @@ it("applies a matching intervention at the next turn and rejects another run", a
   expect(agent.pendingSteering()).toEqual([]);
 });
 
+it("includes steering received during request preparation in the first model call", async () => {
+  const { agent, inputs, first } = await fixture();
+  agent.options.maxTurns = agent.budget.modelCallsLeft = 1;
+  agent.options.toolPolicy = {
+    allowed: () => true,
+    instructions: () => "",
+    refresh: vi.fn<() => Promise<void>>().mockImplementationOnce(async () => {
+      await agent.steer("change course", "owner", agent.snapshot().runId!);
+    }),
+  };
+  first.resolve();
+  await agent.prompt("start");
+  expect(inputs).toEqual([["start", "change course"]]);
+});
+
 it("checks run identity after waiting for the queue serializer", async () => {
   const { agent, store, inputs, first, fail } = await fixture();
   const run = agent.prompt("start").catch((error: Error) => error.message);

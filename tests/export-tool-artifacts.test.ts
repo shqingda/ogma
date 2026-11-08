@@ -14,7 +14,7 @@ import {
   type FileHandle,
 } from "node:fs/promises";
 import { tmpdir, constants } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { Runtime } from "../packages/runtime/src/index.ts";
 import * as secureFiles from "../packages/tools/src/secure-files.ts";
 
@@ -89,9 +89,13 @@ it("exports only visible JSON fields and both known log references with portable
       data: { artifact: log, secret: "PRIVATE-INTERNAL" },
     }),
   );
-  await tool({ artifact: json, process: { artifact: secondLog } });
+  await tool({
+    artifact: json,
+    process: { artifact: relative(process.cwd(), secondLog) },
+  });
   await tool({ artifact: log });
   await tool({ artifact: json });
+  await tool({ artifact: json + "/" });
   await runtime.store.append(session.id, "message", {
     message: {
       role: "assistant",
@@ -332,14 +336,14 @@ it.each(["final inventory write", "final file close"] as const)(
     });
     const probe = await open(join(cwd, "handle-probe"), "w");
     const prototype = Object.getPrototypeOf(probe);
-    const originalWrite = prototype.write;
+    const originalWriteFile = prototype.writeFile;
     await probe.close();
     let cancelled = false;
-    vi.spyOn(prototype, "write").mockImplementation(async function (
+    vi.spyOn(prototype, "writeFile").mockImplementation(async function (
       this: FileHandle,
       ...args: unknown[]
     ) {
-      const result = await originalWrite.apply(this, args);
+      const result = await originalWriteFile.apply(this, args);
       if (
         typeof args[0] === "string" &&
         args[0].startsWith("- Resource 1: [tool-1.log]")

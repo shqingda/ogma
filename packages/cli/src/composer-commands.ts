@@ -25,7 +25,7 @@ export async function pasteClipboardImage(
   const path = await saveClipboardImage();
   if (!unchanged() || view.editor.getExpandedText() !== draft)
     return `Input changed; clipboard image saved at ${path}. Use /attach PATH to add it when ready.`;
-  view.editor.setText(attachmentReference(path) + " ");
+  view.editor.setText(attachmentReference(JSON.stringify(path)) + " ");
   return "Clipboard image attached. Add your question and press Enter. The private temporary file is retained for draft recovery.";
 }
 

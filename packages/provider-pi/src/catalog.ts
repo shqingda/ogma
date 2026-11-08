@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
+  isBuiltinDemo,
   modelCapabilities,
   modelSettingsSchema,
   endpointCapabilitiesSchema,
@@ -222,11 +223,11 @@ export class ProviderCatalog {
       );
     if (selection.endpointCapabilities)
       throw Error("Endpoint capabilities require a base URL");
-    if (provider === "demo" && model === "offline")
+    if (isBuiltinDemo(selection))
       return {
         contextWindow: 32000,
         maxOutputTokens: 8192,
-        images: false,
+        images: true,
         reasoning: ["off"] as const,
         speed: ["default"] as const,
         source: "catalog" as const,

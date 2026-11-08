@@ -38,9 +38,16 @@ it.each([false, true])(
         message: {
           role: "user",
           text:
-            "ORIGINAL-BEGIN\n" +
-            "ordinary line\n".repeat(1700) +
-            "FULLTEXT-NEEDLE",
+            ("ORIGINAL-BEGIN\n" + "ordinary line\n".repeat(1300)).slice(
+              0,
+              15999,
+            ) +
+            (
+              "FULLTEXT-NEEDLE · found here\n" + "later line\n".repeat(1800)
+            ).slice(0, 15999) +
+            "🌅THIRD-SECTION\n" +
+            "last lines\n".repeat(40) +
+            "ORIGINAL-END",
           timestamp: 1,
           images: [
             {
@@ -114,11 +121,13 @@ it.each([false, true])(
       };
       await wait("Enter send");
       await wait("Search: FULLTEXT-NEEDLE", send("/search FULLTEXT-NEEDLE\r"));
-      await wait("FULLTEXT-NEEDLE");
-      await wait("ORIGINAL-BEGIN", send("\r"));
-      await wait("Next section");
+      const opened = send("\r");
+      await wait("section 2", opened);
+      await wait("FULLTEXT-NEEDLE · found here", opened);
+      await wait("ORIGINAL-BEGIN", send("\x1b[B\r"));
       await wait("section 2", send("\x1b[B\r"));
-      await wait("FULLTEXT-NEEDLE", send("\x1b[F"));
+      await wait("🌅THIRD-SECTION", send("\x1b[B\x1b[B\r"));
+      await wait("ORIGINAL-END", send("\x1b[F"));
       await wait("Search: FULLTEXT-NEEDLE", send("\x1b"));
       await wait("Enter send", send("\x1b"));
       send("\x04");

@@ -210,7 +210,6 @@ async function withCriticalTui(
         home,
         "--cwd",
         cwd,
-        "--new",
         ...initial,
       ],
       {
@@ -435,10 +434,12 @@ describe("critical TUI workflows", () => {
       const source = await tui.session();
       const goal = "Preserve KEEP-CONSTRAINT and file src/feature.ts.";
       await tui.prompt(goal);
-      const after = tui.send("/compact\r");
+      const focus = "Prioritize migration risks";
+      const after = tui.send(`/compact ${focus}\r`);
       const request = await tui.nextRequest();
       const transcript = JSON.stringify(request.body.messages);
       expect(transcript).toContain("Create a faithful continuation summary");
+      expect(transcript).toContain(focus);
       expect(transcript).toContain("KEEP-CONSTRAINT");
       expect(transcript).toContain("src/feature.ts");
       const summary =

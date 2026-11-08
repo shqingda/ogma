@@ -4,6 +4,7 @@ import type {
   ProviderAdapter,
   ToolDefinition,
 } from "./types.ts";
+import { abortableStream } from "./util.ts";
 
 export function checkpointMessage(
   sessionId: string,
@@ -110,6 +111,7 @@ export function fitContext(
   const inputTokens = () =>
     systemTokens + toolTokens + messageTokenCount + imageTokens + noticeTokens;
   const originalInputTokens = inputTokens();
+  const originalImageTokens = imageTokens;
   for (let next = 1; next < messages.length && inputTokens() > budget; next++) {
     if (messages[next]!.role !== "user") continue;
     for (; start < next; start++) {
@@ -133,6 +135,7 @@ export function fitContext(
       contextWindow,
       inputTokens: inputTokens(),
       originalInputTokens,
+      originalImageTokens,
       systemTokens,
       toolTokens,
       messageTokens: messageTokenCount,
@@ -148,7 +151,7 @@ export async function summarizeHistory(
   provider: ProviderAdapter,
   page: (after: number) => Promise<Array<{ seq: number; message: Message }>>,
   signal: AbortSignal,
-  options: { initialSummary?: string; after?: number } = {},
+  options: { initialSummary?: string; after?: number; focus?: string } = {},
 ) {
   const summaryLimit = Math.max(
     128,
@@ -158,9 +161,11 @@ export async function summarizeHistory(
   let summary = options.initialSummary ?? "",
     buffer = "",
     after = options.after ?? 0;
+  const focus = options.focus?.trim();
+  const emphasis = focus ? `User-requested summary focus: ${focus}\n\n` : "";
   const input = () => ({
     role: "user" as const,
-    text: `Previous summary:\n${summary || "(none)"}\n\nNew transcript:\n${buffer}`,
+    text: `${emphasis}Previous summary:\n${summary || "(none)"}\n\nNew transcript:\n${buffer}`,
     timestamp: Date.now(),
   });
   const requestBudget = () =>
@@ -186,13 +191,19 @@ export async function summarizeHistory(
         "Summary request exceeds the context budget; choose a larger context window.",
       );
     let text = "";
-    for await (const event of provider.stream({
+    const stream = provider.stream({
       system,
       messages: [input()],
       tools: [],
       signal,
-    })) {
-      if (event.type === "done") text = event.message.text;
+    });
+    for await (const event of abortableStream(stream, signal)) {
+      if (event.type === "done") {
+        signal.throwIfAborted();
+        if (event.truncated)
+          throw Error("Context summary reached the model's output limit");
+        text = event.message.text;
+      }
     }
     signal.throwIfAborted();
     if (!text.trim()) throw Error("Context summary was empty");

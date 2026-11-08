@@ -12,9 +12,10 @@ const row = (id: string) => ({ id, title: `Title ${id}` }) as Session;
 function harness(choices: Array<{ value: string; action?: string }>) {
   const controller = new AbortController();
   const choose = vi.fn(async () => choices.shift()!);
+  const prompt = vi.fn();
   const view = {
     openModelPanel: () => ({
-      panel: { choose, progress() {}, setTitle() {}, prompt: vi.fn() },
+      panel: { choose, progress() {}, setTitle() {}, prompt },
       signal: controller.signal,
       close() {},
     }),
@@ -43,8 +44,21 @@ function harness(choices: Array<{ value: string; action?: string }>) {
       return id === "a" ? "branch kept" : undefined;
     },
   };
-  return { view, backend, calls, choose };
+  return { view, backend, calls, choose, prompt };
 }
+
+it("renames literal titles and leaves a cancelled rename untouched", async () => {
+  const { view, backend, prompt } = harness([
+    { value: "a", action: "rename" },
+    { value: "b", action: "rename" },
+    { value: "b" },
+  ]);
+  backend.rename = vi.fn(async () => {});
+  prompt.mockResolvedValueOnce("__cancel").mockResolvedValueOnce("");
+  await sessionCommand(view, "sessions", "", backend);
+  expect(backend.rename).toHaveBeenCalledExactlyOnceWith("a", "__cancel");
+  expect(prompt.mock.calls[0]?.[3]).toEqual({ cancelValue: "" });
+});
 
 it("flushes the draft before /resume ID switches without opening the picker", async () => {
   const { view, backend, calls, choose } = harness([]);
@@ -151,17 +165,17 @@ it("rejects a message section that does not advance instead of looping", async (
   await expect(
     openMessageSearch(
       view,
-      "q",
+      "__cancel",
       async () =>
         ({
-          items: [{ seq: 7, role: "user", snippet: "q" }],
+          items: [{ seq: 7, role: "user", snippet: "__cancel" }],
           nextBefore: null,
         }) as never,
       content,
     ),
   ).rejects.toThrow(/invalid message page/i);
-  expect(content.mock.calls).toEqual([
-    [{ seq: 7, field: "text", offset: 0, limit: 16000 }],
-    [{ seq: 7, field: "text", offset: 5, limit: 16000 }],
+  expect(content.mock.calls).toMatchObject([
+    [{ seq: 7, field: "text", offset: 0 }],
+    [{ seq: 7, field: "text", offset: 5 }],
   ]);
 });

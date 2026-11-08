@@ -1,5 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createServer, type IncomingHttpHeaders } from "node:http";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { SQLiteStore } from "../packages/storage/src/index.ts";
 import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import { createPiProvider } from "../packages/provider-pi/src/index.ts";
 import {
@@ -8,6 +14,7 @@ import {
   saveEndpointApiKey,
 } from "../packages/provider-pi/src/endpoint.ts";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+import { cliBin } from "./helpers/cli.ts";
 
 const servers: ReturnType<typeof createServer>[] = [];
 afterEach(async () => {
@@ -60,6 +67,44 @@ async function request(options: Parameters<typeof createPiProvider>[0]) {
     events.push(event);
   expect(events.some((event) => event.type === "done")).toBe(true);
 }
+
+it("refuses to continue an endpoint named demo/offline in a one-shot demo", async () => {
+  const target = await endpoint();
+  const home = await mkdtemp(join(tmpdir(), "hikaro-demo-"));
+  try {
+    const store = await SQLiteStore.open(join(home, "sessions.sqlite"));
+    try {
+      const session = await store.createSession(
+        process.cwd(),
+        "Prior run",
+        undefined,
+        {
+          provider: "demo",
+          model: "offline",
+          baseUrl: target.baseUrl,
+          settings: {},
+        },
+      );
+      await store.rememberSession(session.id);
+    } finally {
+      await store.close();
+    }
+    await expect(
+      promisify(execFile)(process.execPath, [
+        cliBin(),
+        "--home",
+        home,
+        "--demo",
+        "--continue",
+        "-p",
+        "Offline only",
+      ]),
+    ).rejects.toThrow("live-model session");
+    expect(target.requests).toHaveLength(0);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
 
 it("uses the saved API key bound to the exact compatible endpoint", async () => {
   const target = await endpoint();

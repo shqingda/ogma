@@ -33,7 +33,7 @@ export function releaseManifest(source, platform, arch) {
     engines: source.engines,
     os: [platform],
     cpu: [arch],
-    bin: { hikaro: "dist/hikaro.mjs" },
+    bin: { hikaro: "dist/hikaro.mjs", hk: "dist/hikaro.mjs" },
     files: ["dist", "postinstall.mjs", "README.md", "npm-shrinkwrap.json"],
     scripts: { postinstall: "node postinstall.mjs" },
     dependencies: source.dependencies,

@@ -225,22 +225,40 @@ it("isolates attached view preferences and rejects delayed configuration reads a
     });
     const client = {
       state: { canAct: true, busy: false, session: { id: "selected" } },
-      request: vi.fn(() => response),
+      request: vi.fn((method: string) =>
+        method === "session.export.file"
+          ? Promise.resolve({ path: "/export.md" })
+          : response,
+      ),
     } as unknown as import("../packages/client-core/src/connection.ts").ClientConnection;
     const view = {
       openModelPanel: vi.fn(),
+      notice: vi.fn(),
     } as unknown as import("../packages/tui/src/index.ts").HikaroView;
+    let workspacePreferences = { ...defaultTuiPreferences, showThinking: true };
     const menu = new AttachedNavigation(
       client,
       view,
       first,
-      defaultTuiPreferences,
+      workspacePreferences,
       async () => {
         throw Error("No authentication expected");
       },
       async () => {},
       async () => {},
+      {
+        open: vi.fn(),
+        create: vi.fn(),
+        preferences: () => workspacePreferences,
+      },
     );
+    // Another attached session hides thinking after this menu was opened.
+    workspacePreferences = { ...workspacePreferences, showThinking: false };
+    await menu.command("/export");
+    expect(client.request).toHaveBeenCalledWith("session.export.file", {
+      sessionId: "selected",
+      includeThinking: false,
+    });
     const command = menu.command("/context-window");
     const rejected = expect(command).rejects.toThrow(/Connection changed/);
     menu.disconnected();

@@ -198,6 +198,7 @@ export async function createPiProvider(options: {
           const m = event.message;
           yield {
             type: "done",
+            truncated: event.reason === "length",
             message: {
               role: "assistant",
               text: m.content

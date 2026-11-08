@@ -18,17 +18,10 @@ import {
   executionHistoryDetail,
   type ExecutionHistoryCursor,
 } from "./execution-history.ts";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
-import {
-  mkdir,
-  readFile,
-  writeFile,
-  rm,
-  open as openFile,
-  rename,
-} from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import {
   Agent,
   ToolRegistry,
@@ -48,7 +41,10 @@ import {
 } from "./planning.ts";
 import type { Tool, EndpointCapabilities } from "../../core/src/types.ts";
 import { normalizeEndpointUrl } from "../../provider-pi/src/endpoint.ts";
-import { validateCapabilitySettings } from "../../provider-pi/src/settings.ts";
+import {
+  isBuiltinDemo,
+  validateCapabilitySettings,
+} from "../../provider-pi/src/settings.ts";
 import { TerminalManager } from "../../tools/src/terminal.ts";
 import { ChangeJournal } from "../../tools/src/changes.ts";
 import { SQLiteStore } from "../../storage/src/index.ts";
@@ -842,8 +838,9 @@ export class Runtime {
       return {
         provider: "demo",
         model: "offline",
-        settings:
-          this.options.provider === "demo" ? { ...this.options.settings } : {},
+        settings: isBuiltinDemo(this.options)
+          ? { ...this.options.settings }
+          : {},
       };
     return {
       provider: this.options.provider ?? "anthropic",
@@ -863,16 +860,8 @@ export class Runtime {
   async provider(
     selection = this.defaultSelection(),
   ): Promise<ProviderAdapter> {
-    const custom =
-      !selection.baseUrl && this.plugins.providers.get(selection.provider);
-    if (custom) return custom();
-    const { createPiProvider, demoProvider } =
-      await import("../../provider-pi/src/index.ts");
-    if (
-      !selection.baseUrl &&
-      selection.provider === "demo" &&
-      selection.model === "offline"
-    ) {
+    if (isBuiltinDemo(selection)) {
+      const { demoProvider } = await import("../../provider-pi/src/index.ts");
       validateCapabilitySettings(
         await this.providerCatalog().capabilities(selection),
         selection.settings,
@@ -882,6 +871,10 @@ export class Runtime {
         contextWindow: selection.settings.contextWindow ?? 32000,
       };
     }
+    const custom =
+      !selection.baseUrl && this.plugins.providers.get(selection.provider);
+    if (custom) return custom();
+    const { createPiProvider } = await import("../../provider-pi/src/index.ts");
     return await createPiProvider({
       ...selection,
       collection: this.catalog ? await this.catalog.collection() : undefined,
@@ -938,14 +931,13 @@ export class Runtime {
       agent.options.provider = next;
       agent.options.session = updated;
     }
-    if (provider !== "demo") this.options.demo = false;
+    if (!isBuiltinDemo(selection)) this.options.demo = false;
     return updated;
   }
   async saveDefaultSelection(selection: ModelSelection) {
     await this.provider(selection); // Validate before replacing the saved defaults.
     await this.providerCatalog().saveDefault(selection);
-    this.options.demo =
-      selection.provider === "demo" && selection.model === "offline";
+    this.options.demo = isBuiltinDemo(selection);
     this.options.provider = selection.provider;
     this.options.model = selection.model;
     this.options.settings = { ...selection.settings };
@@ -1083,14 +1075,12 @@ export class Runtime {
       if (!found) throw Error("Session not found");
       if (found.cwd !== this.options.cwd)
         throw Error(
-          "Session belongs to a different workspace. Start Hikaro in that directory.",
+          `Session belongs to a different workspace: ${JSON.stringify(found.cwd)}. Select it with --cwd.`,
         );
       return found;
     }
     if (continueLatest) {
-      const previous = await this.store.lastSession(this.options.cwd);
-      if (previous) return previous;
-      const latest = (await this.store.sessions(0, 1, this.options.cwd))[0];
+      const latest = await this.store.sessionToResume(this.options.cwd);
       if (latest) return latest;
     }
     return this.store.createSession(
@@ -1100,9 +1090,9 @@ export class Runtime {
       this.defaultSelection(),
     );
   }
-  private async deriveSession(
+  private async deriveSession<T>(
     parent: Session,
-    summary?: string,
+    publish: (childId: string) => Promise<T>,
     signal?: AbortSignal,
   ) {
     const childId = randomUUID();
@@ -1117,9 +1107,7 @@ export class Runtime {
       }
       signal?.throwIfAborted();
       this.lifecycle.signal.throwIfAborted();
-      return await (summary === undefined
-        ? this.store.forkSession(parent.id, childId)
-        : this.store.continueSession(parent.id, childId, summary));
+      return await publish(childId);
     } catch (error) {
       try {
         // An interrupted worker reply may hide a committed child. Only remove
@@ -1134,7 +1122,9 @@ export class Runtime {
   }
   async fork(session: Session) {
     await this.session(session.id);
-    return this.deriveSession(session);
+    return this.deriveSession(session, (childId) =>
+      this.store.forkSession(session.id, childId),
+    );
   }
   async renameSession(id: string, title: string) {
     await this.session(id);
@@ -1164,133 +1154,14 @@ export class Runtime {
   }
   async exportSession(id: string, includeThinking = false) {
     const session = await this.session(id);
-    const folder = join(this.options.home!, "exports");
-    await mkdir(folder, { recursive: true, mode: 0o700 });
-    const path = join(folder, `${id}-${Date.now()}-${randomUUID()}.md`),
-      temp = path + ".tmp";
-    const assets = path + ".assets";
-    const file = await openFile(temp, "w", 0o600);
-    try {
-      await file.write(
-        `# ${session.title.replace(/[\r\n]/g, " ")}\n\nSession: ${id}\nWorkspace: ${session.cwd}\n\n`,
-      );
-      const end = await this.store.latestSeq(id);
-      let after = 0;
-      for (;;) {
-        const page = await this.store.messagePage(id, { after, limit: 100 });
-        const rows = page.items.filter((row) => row.seq <= end);
-        if (!rows.length) break;
-        for (const row of rows) {
-          const m = row.message;
-          await file.write(
-            `## ${m.role}${m.name ? " · " + m.name : ""}\n\n${includeThinking && m.thinking ? "### Thinking\n\n" + m.thinking + "\n\n" : ""}${m.text}\n\n`,
-          );
-          if (m.fileCount) {
-            const { exportFileAttachments } =
-              await import("./export-file-attachments.ts");
-            await exportFileAttachments(
-              this.store,
-              id,
-              row.seq,
-              m.fileCount,
-              assets,
-              file,
-              this.lifecycle.signal,
-            );
-          }
-          for (let index = 0; index < (m.imageCount ?? 0); index++) {
-            const first = await this.store.messageContent(
-              id,
-              row.seq,
-              "image",
-              0,
-              65536,
-              index,
-            );
-            const extension = (
-              {
-                "image/png": "png",
-                "image/jpeg": "jpg",
-                "image/webp": "webp",
-                "image/gif": "gif",
-              } as Record<string, string>
-            )[first.mimeType ?? ""];
-            if (!extension) {
-              await file.write(
-                `[Image ${index + 1} unavailable: unsupported media type]\n\n`,
-              );
-              continue;
-            }
-            await mkdir(assets, { recursive: true, mode: 0o700 });
-            const name = `${row.seq}-${index + 1}.${extension}`;
-            const image = await openFile(join(assets, name), "wx", 0o600);
-            try {
-              let part = first;
-              let offset = 0;
-              for (;;) {
-                if (
-                  part.encoding !== "base64" ||
-                  part.data.length % 4 ||
-                  !/^[A-Za-z0-9+/]*={0,2}$/.test(part.data) ||
-                  part.total !== first.total ||
-                  part.mimeType !== first.mimeType
-                )
-                  throw Error("Invalid stored image during export");
-                await image.write(Buffer.from(part.data, "base64"));
-                offset += part.data.length;
-                if (part.nextOffset === null) {
-                  if (offset !== first.total)
-                    throw Error("Incomplete stored image during export");
-                  break;
-                }
-                if (
-                  !part.data.length ||
-                  part.nextOffset !== offset ||
-                  part.data.includes("=")
-                )
-                  throw Error("Invalid image cursor during export");
-                part = await this.store.messageContent(
-                  id,
-                  row.seq,
-                  "image",
-                  offset,
-                  65536,
-                  index,
-                );
-              }
-            } finally {
-              await image.close();
-            }
-            await file.write(
-              `![Image ${index + 1}](${basename(assets)}/${name})\n\n`,
-            );
-          }
-        }
-        after = rows.at(-1)!.seq;
-        if (after >= end || !page.hasNewer) break;
-      }
-      const { exportToolArtifacts } =
-        await import("./export-tool-artifacts.ts");
-      await exportToolArtifacts({
-        store: this.store,
-        home: this.options.home!,
-        sessionId: id,
-        through: end,
-        assets,
-        file,
-        signal: this.lifecycle.signal,
-      });
-      await file.close();
-      // Publishing starts only after the final asynchronous write/close is complete.
-      this.lifecycle.signal.throwIfAborted();
-      await rename(temp, path);
-      return path;
-    } catch (e) {
-      await file.close().catch(() => {});
-      await rm(temp, { force: true });
-      await rm(assets, { recursive: true, force: true });
-      throw e;
-    }
+    const { writeSessionExport } = await import("./session-export.ts");
+    return writeSessionExport(
+      this.store,
+      this.options.home!,
+      session,
+      includeThinking,
+      this.lifecycle.signal,
+    );
   }
   async previewCleanup(id: string) {
     const session = await this.session(id);
@@ -1388,16 +1259,31 @@ export class Runtime {
   async compact(
     session: Session,
     signal?: AbortSignal,
-    origin?: { scope?: string; commandId?: string },
+    options?: { scope?: string; commandId?: string; focus?: string },
   ) {
     signal?.throwIfAborted();
     const agent = await this.agent(session);
     if (agent.busy) throw Error("Stop the active run first");
-    const summary = await this.withCancellation(agent, signal, () =>
-      agent.compact(origin),
+    const cancellation = signal
+      ? AbortSignal.any([signal, this.lifecycle.signal])
+      : this.lifecycle.signal;
+    return agent.compact(
+      { ...options, signal: cancellation },
+      (summary, runEnd, lease, activeSignal) =>
+        this.deriveSession(
+          session,
+          (childId) =>
+            this.store.publishContinuation(
+              session.id,
+              childId,
+              summary,
+              runEnd,
+              lease,
+              activeSignal,
+            ),
+          activeSignal,
+        ),
     );
-    signal?.throwIfAborted();
-    return this.deriveSession(session, summary, signal);
   }
   close(beforeStoreClose?: () => Promise<void>) {
     return (this.closing ??= this.shutdown(beforeStoreClose));

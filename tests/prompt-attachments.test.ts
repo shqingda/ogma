@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { spawnSync } from "node:child_process";
 import {
   mkdtemp,
   mkdir,
@@ -18,6 +19,7 @@ import {
 import { Runtime } from "../packages/runtime/src/index.ts";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 import { Agent, ToolRegistry } from "../packages/core/src/index.ts";
+import { cliBin } from "./helpers/cli.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -44,6 +46,34 @@ async function fixture() {
     approve: vi.fn(async () => false),
   };
 }
+
+it("runs a multiline workspace prompt file and rejects oversized piped input", async () => {
+  const { root, cwd } = await fixture();
+  const args = [
+    cliBin(),
+    "--demo",
+    "--home",
+    join(root, "data"),
+    "--cwd",
+    cwd,
+    "--prompt-file",
+  ];
+  const prompt = "Review this change.\n保留换行。";
+  await writeFile(join(cwd, "task.txt"), prompt);
+  const file = spawnSync(process.execPath, [...args, "task.txt"], {
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  expect(file.status).toBe(0);
+  expect(file.stdout).toContain(prompt);
+  const pipe = spawnSync(process.execPath, [...args, "-"], {
+    encoding: "utf8",
+    input: Buffer.alloc(128 * 1024 + 1, 65),
+    timeout: 5000,
+  });
+  expect(pipe.status).toBe(1);
+  expect(pipe.stderr).toContain("128 KiB");
+});
 
 it("parses only explicit references, including quoted and terminal-escaped paths", () => {
   expect(

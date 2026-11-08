@@ -53,34 +53,24 @@ function nextImageNumber(chips: ImageChip[]) {
   return max + 1;
 }
 
-/** Chips whose token is still in the composer text, in text order. */
-export function imagesInText(text: string, chips: ImageChip[]) {
-  return chips
-    .map((chip) => ({ chip, at: text.indexOf(imageToken(chip)) }))
-    .filter((item) => item.at >= 0)
-    .sort((a, b) => a.at - b.at)
-    .map((item) => item.chip);
-}
-
 /** Composer text with each `[Image #N]` token replaced by its attachment reference. */
 export function textWithImageReferences(text: string, chips: ImageChip[]) {
-  let next = text;
-  for (const chip of imagesInText(text, chips)) {
-    const token = imageToken(chip);
-    const at = next.indexOf(token);
-    const before = at > 0 && !/\s/.test(next[at - 1]!) ? " " : "";
-    const after =
-      at + token.length < next.length && !/\s/.test(next[at + token.length]!)
-        ? " "
-        : "";
-    next =
-      next.slice(0, at) +
-      before +
-      attachmentReference(chip.path) +
-      after +
-      next.slice(at + token.length);
+  if (!chips.length) return text;
+  const references = new Map(
+    chips.map((chip) => [imageToken(chip), chip.path]),
+  );
+  let next = "";
+  let end = 0;
+  for (const token of text.matchAll(/\[Image #\d+\]/g)) {
+    const path = references.get(token[0]);
+    if (!path) continue;
+    next += text.slice(end, token.index);
+    if (next && !/\s$/.test(next)) next += " ";
+    next += attachmentReference(JSON.stringify(path));
+    end = token.index + token[0].length;
+    if (end < text.length && !/\s/.test(text[end]!)) next += " ";
   }
-  return next;
+  return next + text.slice(end);
 }
 
 type DisplayChip = { label: string; path: string; index: number };
@@ -131,17 +121,22 @@ function imageSpans(text: string) {
   }
   for (const reference of references)
     if (imagePath.test(reference.path)) spans.push(reference);
-  const raw = /(?:^|\s)((?:\/|~\/)(?:\\.|[^\s])+?\.(?:png|jpe?g|gif|webp))/gi;
+  const raw = /(?:^|\s)((?:\/|~\/)(?:\\.|[^\s])+?\.(?:png|jpe?g|gif|webp))(?=\s|$)/gi;
   for (const match of text.matchAll(raw)) {
     const token = match[1]!;
     const start = match.index! + match[0].length - token.length;
     const end = start + token.length;
     if (spans.some((span) => start < span.end && end > span.start)) continue;
-    spans.push({
-      start,
-      end,
-      path: token.replace(/\\(.)/g, "$1"),
-    });
+    const path = token.replace(/\\(.)/g, "$1");
+    try {
+      // Apply the same code/quote boundaries as explicit attachment references.
+      const candidate = text.slice(0, start) + "@" + JSON.stringify(path);
+      if (!fileReferenceRanges(candidate).some((ref) => ref.start === start))
+        continue;
+    } catch {
+      continue;
+    }
+    spans.push({ start, end, path });
   }
   spans.sort((a, b) => a.start - b.start);
   return spans;

@@ -8,7 +8,7 @@
     "node": ">=26.12.1"
   },
   "scripts": {
-    "dev": "tsx packages/cli/src/index.ts",
+    "dev": "tsx packages/cli/src/launcher.ts",
     "build": "node scripts/build.mjs",
     "start": "node dist/hikaro.mjs",
     "typecheck": "tsc --noEmit",
@@ -28,6 +28,7 @@
     "bench:changes": "node --import tsx scripts/bench-change-history.mjs",
     "check:ime": "pnpm build && node scripts/check-ime.mjs",
     "check:live": "node --import tsx scripts/check-live-model.mjs",
+    "check:live-summary": "node --import tsx scripts/check-live-model.mjs --summary",
     "check:live-release": "node --import tsx scripts/check-live-release.mjs",
     "postinstall": "node scripts/prepare-native.mjs",
     "format": "prettier --write .",

@@ -143,9 +143,8 @@ it("rolls back several model edits to a chosen point from the TUI", async () => 
     await keys.object(
       "notes.txt",
       "notes.txt",
-      "Roll back this run (2 changes)",
+      "Roll back to here (2 changes)",
     );
-    await wait("Roll back to here", send("\t"));
     const confirm = send("5");
     await wait("Confirm rollback to here", confirm);
     await wait("1 created files will be removed", confirm);

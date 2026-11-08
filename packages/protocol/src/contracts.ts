@@ -11,6 +11,7 @@ export const rpcMethods = [
   "session.export.file",
   "model.capabilities",
   "context.usage",
+  "context.checkpoint",
   "providers.reload",
   "permissions.set",
   "resources.list",
@@ -76,6 +77,7 @@ export const rpcReadMethods: ReadonlySet<string> = new Set([
   "plugins.list",
   "model.capabilities",
   "context.usage",
+  "context.checkpoint",
   "resources.list",
   "changes.list",
   "changes.review.list",
@@ -108,7 +110,13 @@ export const rpcReadMethods: ReadonlySet<string> = new Set([
   "events.read",
 ]);
 export type MessageSearchPage = {
-  items: { seq: number; role: string; snippet: string }[];
+  items: {
+    seq: number;
+    role: string;
+    snippet: string;
+    /** First match in the original message, in UTF-16 code units. */
+    matchOffset?: number;
+  }[];
   nextBefore: number | null;
 };
 /** Draft CAS and device push settings have no action intent and are never automatically replayed. */
@@ -155,6 +163,7 @@ export function rpcCapabilities(sharedHost = false) {
     durableCommandReceipts: true as const,
     runBoundSteering: true as const,
     allProjectSessions: true as const,
+    compactFocus: true as const,
   };
 }
 const id = z.string().check(z.minLength(1)).check(z.maxLength(128));
@@ -185,6 +194,7 @@ export const HelloResult = z.object({
   runSnapshotIdentity: z.optional(z.boolean()),
   runBoundSteering: z.optional(z.boolean()),
   allProjectSessions: z.optional(z.boolean()),
+  compactFocus: z.optional(z.boolean()),
 });
 export const Permission = z.object({
   id,

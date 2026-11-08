@@ -1,5 +1,9 @@
 import { basename, relative } from "node:path";
-import type { Agent, Session } from "../../core/src/index.ts";
+import type {
+  Agent,
+  ContextCheckpoint,
+  Session,
+} from "../../core/src/index.ts";
 import { changeDiff } from "../../core/src/change-diff.ts";
 import type { ToolEvidence } from "../../core/src/change-evidence.ts";
 import type { Runtime } from "../../runtime/src/index.ts";
@@ -100,6 +104,7 @@ type Backend = {
     offset: number,
     signal: AbortSignal,
   ): Promise<{ items: ResourceEntry[]; hasMore: boolean }>;
+  checkpoint(signal: AbortSignal): Promise<ContextCheckpoint | null>;
   model(): string;
 };
 type WorkspaceSources = Record<
@@ -234,6 +239,7 @@ export function nativeWorkspaceSources(
         partSize,
       );
     },
+    checkpoint: () => runtime.store.contextCheckpoint(initial.id),
     resources: async (offset) =>
       (await configurationRequest(runtime, "resources.list", { offset })) as {
         items: ResourceEntry[];
@@ -467,6 +473,7 @@ export function attachedWorkspaceSources(
         },
         signal,
       ),
+    checkpoint: (signal) => request("context.checkpoint", {}, signal),
     resources: (offset, signal) =>
       request("resources.list", { offset }, signal),
     model: () => {
@@ -1234,6 +1241,12 @@ function workspaceSources(
         { id: "draft", title: "Draft and attachments", group: "Input" },
         { id: "model", title: "Model and context", group: "Model" },
       ];
+      if (backend.capable("context.checkpoint"))
+        result.push({
+          id: "checkpoint",
+          title: "Automatic summary",
+          group: "History",
+        });
       try {
         for (const path of new Set(
           parseFileReferences(view.editor.getExpandedText()),
@@ -1330,6 +1343,16 @@ function workspaceSources(
               },
             },
           ],
+        };
+      }
+      if (item.id === "checkpoint") {
+        const checkpoint = await backend.checkpoint(signal);
+        backend.current(signal);
+        return {
+          title: item.title,
+          text: checkpoint
+            ? `Session history through event ${checkpoint.throughSeq}\n\n${checkpoint.summary}`
+            : "This session has no automatic summary yet.",
         };
       }
       if (item.id === "model")

@@ -34,7 +34,10 @@ test("release package has explicit platform, executable and production-only depe
     "node-forge": "1.4.2",
   });
   assert.equal(result.devDependencies, undefined);
-  assert.deepEqual(result.bin, { hikaro: "dist/hikaro.mjs" });
+  assert.deepEqual(result.bin, {
+    hikaro: "dist/hikaro.mjs",
+    hk: "dist/hikaro.mjs",
+  });
   assert.equal(result.scripts.postinstall, "node postinstall.mjs");
   assert.equal(result.private, true);
   assert.ok(result.files.includes("npm-shrinkwrap.json"));

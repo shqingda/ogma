@@ -11,6 +11,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Runtime } from "../packages/runtime/src/index.ts";
+import * as tools from "../packages/tools/src/index.ts";
 import { canAutoApprove } from "../packages/runtime/src/permissions.ts";
 
 const runtimes: Runtime[] = [];
@@ -125,7 +126,17 @@ it("requires resource review before Git status can run a clean filter in auto mo
 
 it("search applies approval to the actual resource and still searches normal files", async () => {
   const { cwd, approve, invoke } = await fixture("auto");
-  await writeFile(join(cwd, "source.ts"), "NORMAL_MATCH");
+  expect(await invoke("list_files", {})).toMatchObject({
+    text: "",
+    isError: false,
+  });
+  await writeFile(join(cwd, "[Output truncated] source.ts"), "NORMAL_MATCH");
+  await writeFile(join(cwd, ".gitignore"), "generated.txt\n");
+  await writeFile(join(cwd, "generated.txt"), "IGNORED_MATCH");
+  expect((await invoke("list_files", {})).text).not.toContain("generated.txt");
+  expect(
+    (await invoke("search", { pattern: "IGNORED_MATCH" })).text,
+  ).not.toContain("IGNORED_MATCH");
   expect((await invoke("search", { pattern: "NORMAL_MATCH" })).text).toContain(
     "NORMAL_MATCH",
   );
@@ -136,19 +147,63 @@ it("search applies approval to the actual resource and still searches normal fil
     (await invoke("search", { pattern: "APPROVED_MATCH", glob: ".env" })).text,
   ).toContain("APPROVED_MATCH");
   expect(approve).toHaveBeenCalledTimes(1);
+  await writeFile(
+    join(cwd, "[Output truncated] source.ts"),
+    "NORMAL_MATCH" + "x".repeat(48000),
+  );
+  const limited = await invoke("search", { pattern: "NORMAL_MATCH" });
+  expect(limited.isError).toBe(false);
+  expect(limited.text).toContain("NORMAL_MATCH");
+  expect(limited.text).toContain("Search output limit reached");
+});
+
+it("reports truncated file reads and still allows reading later lines", async () => {
+  const { cwd, invoke } = await fixture("auto");
+  await writeFile(join(cwd, "long.txt"), "x".repeat(60001) + "\nLast line");
+  const first = await invoke("read_file", { path: "long.txt", limit: 1 });
+  expect(first.isError).not.toBe(true);
+  expect(first.data).toMatchObject({ totalLines: 2, truncated: true });
+  expect(first.text).toContain("File output truncated");
+  const last = await invoke("read_file", {
+    path: "long.txt",
+    offset: 2,
+    limit: 1,
+  });
+  expect(last.text).toBe("2: Last line");
+  expect(last.data).toMatchObject({ totalLines: 2, truncated: false });
 });
 
 it("indexing and cached search exclude sensitive resources and path aliases", async () => {
   const { cwd, runtime, invoke } = await fixture("auto", true);
   const text = "INDEX_FAKE_SECRET";
   await writeFile(join(cwd, "credentials.json"), text);
-  await writeFile(join(cwd, "ordinary.ts"), "SAFE_INDEX_MATCH");
-  await invoke("index_codebase", {});
+  await writeFile(join(cwd, "ordinary\nsource.ts"), "SAFE_INDEX_MATCH");
+  const binary = Buffer.from([0x42, 0x49, 0x4e, 0xff]);
+  await writeFile(join(cwd, "binary.dat"), binary);
+  await writeFile(join(cwd, ".gitignore"), "generated.txt\n");
+  await writeFile(join(cwd, "generated.txt"), "IGNORED_INDEX_MATCH");
+  expect((await invoke("index_codebase", {})).isError).not.toBe(true);
+  expect(
+    (await invoke("semantic_search", { query: "SAFE_INDEX_MATCH" })).text,
+  ).toContain("SAFE_INDEX_MATCH");
   expect((await invoke("semantic_search", { query: text })).text).not.toContain(
     text,
   );
   // A cache populated under an earlier policy must not bypass current authorization.
   const { createHash } = await import("node:crypto");
+  await runtime.store.indexReplace(cwd, "binary.dat", [
+    {
+      id: "old-binary",
+      workspace: cwd,
+      path: "binary.dat",
+      line: 1,
+      text: binary.toString("utf8"),
+      hash: createHash("sha256").update(binary.toString("utf8")).digest("hex"),
+    },
+  ]);
+  expect(
+    (await invoke("semantic_search", { query: "BIN" })).text,
+  ).not.toContain("binary.dat");
   await runtime.store.indexReplace(cwd, "credentials.json", [
     {
       id: "old",
@@ -162,4 +217,30 @@ it("indexing and cached search exclude sensitive resources and path aliases", as
   expect((await invoke("semantic_search", { query: text })).text).not.toContain(
     text,
   );
+  expect((await invoke("index_codebase", {})).isError).not.toBe(true);
+  expect(
+    (await runtime.store.indexFiles(cwd)).map((file) => file.path),
+  ).toEqual(["ordinary\nsource.ts"]);
+  const indexed = await runtime.store.indexFiles(cwd);
+  await writeFile(
+    join(cwd, "ordinary\nsource.ts"),
+    "Changed during partial scan",
+  );
+  const scan = vi.spyOn(tools, "runProcess").mockResolvedValueOnce({
+    text: "ordinary\nsource.ts\0partial-path\n[Output truncated]",
+    data: { exitCode: 0 },
+  });
+  try {
+    expect((await invoke("index_codebase", {})).text).toContain("file list");
+    expect(await runtime.store.indexFiles(cwd)).toEqual(indexed);
+  } finally {
+    scan.mockRestore();
+  }
+  await rm(join(cwd, "credentials.json"));
+  await rm(join(cwd, "binary.dat"));
+  await rm(join(cwd, "ordinary\nsource.ts"));
+  expect((await invoke("index_codebase", {})).text).toContain(
+    "Indexed 0 chunks",
+  );
+  expect(await runtime.store.indexFiles(cwd)).toEqual([]);
 });

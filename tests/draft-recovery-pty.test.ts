@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { spawn } from "node-pty";
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
@@ -71,7 +71,10 @@ it("recovers crash and Ctrl+D drafts with --continue and clears only after submi
     await vi.waitFor(() => expect(second.screen()).toContain(text), {
       timeout: 10000,
     });
-    const appended = " 即刻退出😀";
+    const png =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aA1sAAAAASUVORK5CYII=";
+    await writeFile(join(cwd, "draft.png"), Buffer.from(png, "base64"));
+    const appended = ' 即刻退出😀 @"draft.png"';
     // Exit in the same input batch, without waiting for the autosave timer.
     second.child.write("\x1b[200~" + appended + "\x1b[201~\x04");
     await vi.waitFor(() => expect(second.exited).toBe(true), { timeout: 5000 });
@@ -84,17 +87,22 @@ it("recovers crash and Ctrl+D drafts with --continue and clears only after submi
     ).toEqual([]);
     const third = start(true);
     children.push(third);
-    await vi.waitFor(() => expect(third.screen()).toContain(text + appended), {
+    await vi.waitFor(() => expect(third.screen()).toContain("[Image #1]"), {
       timeout: 10000,
     });
     third.child.write("\r");
     await vi.waitFor(
       async () => {
         expect(
-          (await store.messages(session.id))
-            .filter((message) => message.role === "user")
-            .map((message) => message.text),
-        ).toEqual([text + appended]);
+          (await store.messages(session.id)).filter(
+            (message) => message.role === "user",
+          ),
+        ).toMatchObject([
+          {
+            text: expect.stringContaining(text + appended),
+            images: [{ mimeType: "image/png", data: png }],
+          },
+        ]);
         expect(await store.draft(session.id)).toBe("");
       },
       { timeout: 5000 },

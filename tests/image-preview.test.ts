@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
+import { visibleWidth } from "../packages/tui/src/primitives.ts";
 import {
   ImagePreview,
   decodeBmp,
@@ -40,6 +41,43 @@ it("draws two pixel rows per terminal row from a bottom-up BMP", () => {
   expect(lines).toHaveLength(1);
   expect(stripVTControlCharacters(lines[0]!)).toBe("▀▀▀");
   expect(lines[0]).toContain("\x1b[38;2;255;0;0m\x1b[48;2;0;0;255m▀");
+});
+
+it("keeps preview errors within the box and ignores errors from an older size", async () => {
+  const failures: Array<(reason: Error) => void> = [];
+  const draw = vi.fn(
+    () =>
+      new Promise<string[]>((_resolve, reject) => {
+        failures.push(reject);
+      }),
+  );
+  const preview = new ImagePreview(
+    "Image #1",
+    "/tmp/shot.png",
+    () => 12,
+    () => {},
+    () => {},
+    () => {},
+    async () => ({ format: "PNG", width: 1, height: 1, bytes: 70, draw }),
+  );
+  await Promise.resolve();
+  preview.render(24);
+  preview.render(60);
+  preview.render(24);
+  failures[0]!(Error("Outdated failure"));
+  failures[1]!(Error("Another outdated failure"));
+  await Promise.resolve();
+  expect(preview.render(24).join("\n")).toContain("Loading…");
+  failures[2]!(Error("Cannot read image\n" + "long path ".repeat(20)));
+  await Promise.resolve();
+  const lines = preview.render(24);
+  expect(stripVTControlCharacters(lines.join("\n"))).toContain(
+    "Cannot read image",
+  );
+  for (const line of lines) {
+    expect(line).not.toContain("\n");
+    expect(visibleWidth(line)).toBe(24);
+  }
 });
 
 it("previews in a box with the image facts, opens externally on O and closes on Esc", async () => {

@@ -256,7 +256,13 @@ it("fences run cancellation after the durable claim and records the targeted run
 it("delivers compaction completion through scoped operation events", async () => {
   const rpc = await connection();
   const session = await rpc.request("session.create");
-  const accepted = await rpc.request("session.compact");
+  const focus = "Preserve the migration steps";
+  const accepted = await rpc.request("session.compact", "a", { focus });
+  expect(rpc.runtime.compact).toHaveBeenCalledWith(
+    session,
+    expect.any(AbortSignal),
+    expect.objectContaining({ focus }),
+  );
   const claim = rpc.runtime.store.acceptCommand.mock.calls.find(
     ([command]) => command.method === "session.compact",
   )![0];
@@ -342,7 +348,7 @@ it("cancels compaction while its agent is being initialized", async () => {
   expect(rpc.runtime.compact).not.toHaveBeenCalled();
 });
 
-it("does not select a continuation produced after cancellation", async () => {
+it("records a committed continuation without selecting it after cancellation", async () => {
   const rpc = await connection();
   const session = await rpc.request("session.create");
   const accepted = await rpc.request("session.compact");
@@ -350,13 +356,19 @@ it("does not select a continuation produced after cancellation", async () => {
   rpc.compact.resolve({ ...session, id: "continuation" });
   await setImmediate();
   expect((await rpc.request("session.current")).session.id).toBe(session.id);
-  expect(
-    rpc.messages.some(
-      (message) =>
-        message.type === "operation.failed" &&
-        message.operationId === accepted.operationId,
-    ),
-  ).toBe(true);
+  expect(rpc.runtime.store.finishCommand).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operationId: accepted.operationId,
+      status: "completed",
+      sessionId: "continuation",
+    }),
+  );
+  expect(rpc.messages).toContainEqual(
+    expect.objectContaining({
+      operationId: accepted.operationId,
+      type: "operation.completed",
+    }),
+  );
 });
 
 it("does not replace a newer selection after compaction completes", async () => {

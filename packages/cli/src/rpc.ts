@@ -205,24 +205,31 @@ export async function serveRpc(
     next: Session,
     expected?: { sessionId: string; signal: AbortSignal },
   ) => {
+    const selectionChanged = () =>
+      expected &&
+      (shuttingDown ||
+        scopes.get(scope) !== state ||
+        state.session?.id !== expected.sessionId);
+    if (expected?.signal.aborted || selectionChanged()) return next;
     requireLive(scope, state);
-    expected?.signal.throwIfAborted();
     if (state.session?.id === next.id && state.agent) {
       state.session = next;
       return next;
     }
     const agent = await runtime.agent(next);
+    if (expected?.signal.aborted || selectionChanged()) return next;
     const role = shared
       ? await runtime.store.attachView(
           runtime.options.cwd,
           scope,
           next.id,
           shared.localScope(scope),
+          expected,
         )
       : null;
+    // Once the view commit wins, keep the live selection in sync with it.
+    if (role === "stale" || selectionChanged()) return next;
     requireLive(scope, state);
-    expected?.signal.throwIfAborted();
-    if (expected && state.session?.id !== expected.sessionId) return next;
     state.unsubscribe?.();
     state.session = next;
     state.role = role ?? undefined;
@@ -707,6 +714,7 @@ export async function serveRpc(
         case "draft.save":
         case "models.list":
         case "model.capabilities":
+        case "context.checkpoint":
         case "context.usage":
         case "model.read":
         case "model.set":
@@ -745,6 +753,7 @@ export async function serveRpc(
           break;
         }
         case "session.compact": {
+          const focus = z.string().optional().parse(p.focus);
           const session = await selected();
           const agent = await runtime.agent(session);
           requireUncancelled();
@@ -765,58 +774,61 @@ export async function serveRpc(
           ownAgent(state.work, agent);
           track(
             runtime
-              .compact(session, controller.signal, { scope, commandId: id })
-              .then(async (next) => {
-                controller.signal.throwIfAborted();
-                if (shared)
-                  await runtime.store.setSessionAccess(
-                    runtime.options.cwd,
-                    next.id,
-                    scope,
-                    "owner",
-                  );
-                // A completed summary must not change a newer selection.
-                if (
-                  scopes.get(scope) === state &&
-                  state.session?.id === session.id
-                )
-                  await bind(scope, state, next, {
-                    sessionId: session.id,
-                    signal: controller.signal,
-                  });
-                await finish("completed", {
-                  sessionId: next.id,
-                  runId,
-                });
-                if (scopes.get(scope) === state)
-                  send({
-                    type: "operation.completed",
-                    scope,
-                    operationId,
-                    method: command.method,
-                    result: publicSession(next),
-                  });
+              .compact(session, controller.signal, {
+                scope,
+                commandId: id,
+                focus,
               })
-              .catch(async (error) => {
-                try {
-                  if (!settled)
-                    await finish("failed", {
-                      error: String(error).slice(0, 4096),
-                      runId,
+              .then(
+                async (next) => {
+                  // compact resolves only after the continuation is committed.
+                  await finish("completed", { sessionId: next.id, runId });
+                  try {
+                    if (shared && !controller.signal.aborted)
+                      await runtime.store.setSessionAccess(
+                        runtime.options.cwd,
+                        next.id,
+                        scope,
+                        "owner",
+                      );
+                    await bind(scope, state, next, {
+                      sessionId: session.id,
+                      signal: controller.signal,
                     });
-                } catch (storageError) {
-                  uncertain(storageError);
-                  return;
-                }
-                if (scopes.get(scope) === state)
-                  send({
-                    type: "operation.failed",
-                    scope,
-                    operationId,
-                    method: command.method,
-                    error: errorMessage(error),
+                  } catch (error) {
+                    if (scopes.get(scope) === state && !shuttingDown)
+                      send({
+                        type: "error",
+                        scope,
+                        commandId: id,
+                        error: `Compaction completed, but opening the continuation failed: ${errorMessage(error)}`,
+                      });
+                  }
+                  if (scopes.get(scope) === state && !shuttingDown)
+                    send({
+                      type: "operation.completed",
+                      scope,
+                      operationId,
+                      method: command.method,
+                      result: publicSession(next),
+                    });
+                },
+                async (error) => {
+                  await finish("failed", {
+                    error: String(error).slice(0, 4096),
+                    runId,
                   });
-              })
+                  if (scopes.get(scope) === state)
+                    send({
+                      type: "operation.failed",
+                      scope,
+                      operationId,
+                      method: command.method,
+                      error: errorMessage(error),
+                    });
+                },
+              )
+              .catch(uncertain)
               .finally(() => {
                 stopRunTracking();
                 state.work.operations.delete(controller);

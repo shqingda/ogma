@@ -12,31 +12,32 @@ import { parentPort, workerData } from "node:worker_threads";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { chmodSync } from "node:fs";
-const db = new DatabaseSync(workerData.path);
+const db = new DatabaseSync(workerData.path, { readOnly: workerData.readOnly });
 const prepare = createStatementCache(db);
 // SQLite's built-in lower() only folds ASCII. Match the TUI's Unicode search.
 db.function("hikaro_lower", { deterministic: true }, (text) =>
   text.toLowerCase(),
 );
-if (workerData.path !== ":memory:") chmodSync(workerData.path, 0o600);
 db.exec("PRAGMA busy_timeout=5000");
-// Changing journal mode can return BUSY without invoking SQLite's busy handler
-// when two first-open connections race. Retry only that bounded initialization.
-const walDeadline = Date.now() + 5000;
-for (;;) {
-  try {
-    db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
-    break;
-  } catch (error) {
-    if (error.errcode !== 5 || Date.now() >= walDeadline) throw error;
-    await new Promise((resolve) => setTimeout(resolve, 10));
+if (!workerData.readOnly) {
+  if (workerData.path !== ":memory:") chmodSync(workerData.path, 0o600);
+  // Changing journal mode can return BUSY without invoking SQLite's busy handler
+  // when two first-open connections race. Retry only that bounded initialization.
+  const walDeadline = Date.now() + 5000;
+  for (;;) {
+    try {
+      db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
+      break;
+    } catch (error) {
+      if (error.errcode !== 5 || Date.now() >= walDeadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   }
-}
-// Serialize schema creation and migration with one durable commit. FULL remains
-// enabled; fresh stores avoid a separate filesystem sync for each DDL statement.
-db.exec("BEGIN IMMEDIATE");
-try {
-  db.exec(`
+  // Serialize schema creation and migration with one durable commit. FULL remains
+  // enabled; fresh stores avoid a separate filesystem sync for each DDL statement.
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(`
 CREATE TABLE IF NOT EXISTS pending_questions(id TEXT PRIMARY KEY,sessionId TEXT NOT NULL,scope TEXT NOT NULL,data TEXT NOT NULL,status TEXT NOT NULL,answers TEXT,createdAt INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS pending_question_scope ON pending_questions(sessionId,scope,status);
 CREATE TABLE IF NOT EXISTS question_drafts(id TEXT PRIMARY KEY,sessionId TEXT NOT NULL,scope TEXT NOT NULL,revision INTEGER NOT NULL,data TEXT NOT NULL);
@@ -65,25 +66,26 @@ CREATE TABLE IF NOT EXISTS child_tasks(id TEXT PRIMARY KEY,parentId TEXT NOT NUL
 CREATE INDEX IF NOT EXISTS child_task_parent ON child_tasks(parentId,createdAt);
 CREATE TABLE IF NOT EXISTS terminal_records(id TEXT PRIMARY KEY,owner TEXT NOT NULL,command TEXT NOT NULL,state TEXT NOT NULL,exitCode INTEGER,output TEXT NOT NULL,processNote TEXT,createdAt INTEGER NOT NULL,updatedAt INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS terminal_record_owner ON terminal_records(owner,createdAt);`);
-  db.exec(`CREATE TABLE IF NOT EXISTS shared_hosts(workspace TEXT PRIMARY KEY,instanceId TEXT NOT NULL,pid INTEGER NOT NULL);
+    db.exec(`CREATE TABLE IF NOT EXISTS shared_hosts(workspace TEXT PRIMARY KEY,instanceId TEXT NOT NULL,pid INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS session_access(workspace TEXT NOT NULL,sessionId TEXT NOT NULL,scope TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(workspace,sessionId,scope)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS client_views(workspace TEXT NOT NULL,scope TEXT NOT NULL,sessionId TEXT NOT NULL,PRIMARY KEY(workspace,scope)) WITHOUT ROWID;`);
-  if (
-    !prepare("PRAGMA table_info(leases)")
-      .all()
-      .some((column) => column.name === "epoch")
-  )
-    db.exec("ALTER TABLE leases ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0");
-  if (
-    !prepare("PRAGMA table_info(terminal_records)")
-      .all()
-      .some((column) => column.name === "processNote")
-  )
-    db.exec("ALTER TABLE terminal_records ADD COLUMN processNote TEXT");
-  db.exec("COMMIT");
-} catch (error) {
-  db.exec("ROLLBACK");
-  throw error;
+    if (
+      !prepare("PRAGMA table_info(leases)")
+        .all()
+        .some((column) => column.name === "epoch")
+    )
+      db.exec("ALTER TABLE leases ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0");
+    if (
+      !prepare("PRAGMA table_info(terminal_records)")
+        .all()
+        .some((column) => column.name === "processNote")
+    )
+      db.exec("ALTER TABLE terminal_records ADD COLUMN processNote TEXT");
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 function assertLease(sessionId, lease) {
   const current = prepare(
@@ -102,6 +104,28 @@ function assertLease(sessionId, lease) {
   }
 }
 const decode = (r) => ({ ...r, data: JSON.parse(r.data) });
+function insertEvent(sessionId, type, data) {
+  const timestamp = Date.now();
+  const result = prepare(
+    "INSERT INTO events(sessionId,type,data,timestamp) VALUES(?,?,?,?)",
+  ).run(sessionId, type, JSON.stringify(data), timestamp);
+  return {
+    sessionId,
+    seq: Number(result.lastInsertRowid),
+    type,
+    data,
+    timestamp,
+  };
+}
+function commitUnlessCancelled(cancellation) {
+  // Once the worker claims the commit, a later abort cannot revoke it.
+  if (
+    cancellation &&
+    Atomics.compareExchange(new Int32Array(cancellation), 0, 0, 2) === 1
+  )
+    throw Error("Context publication cancelled");
+  db.exec("COMMIT");
+}
 const sessionQuery =
   "SELECT s.*, m.data AS modelData FROM sessions s LEFT JOIN session_models m ON m.sessionId=s.id";
 const decodeSession = (row) => {
@@ -245,7 +269,14 @@ const handlers = {
         : null
       : null;
   },
-  attachView({ workspace, scope, sessionId, local }) {
+  attachView({
+    workspace,
+    scope,
+    sessionId,
+    local,
+    expectedSessionId,
+    cancellation,
+  }) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const role = handlers.sessionRole({
@@ -254,8 +285,15 @@ const handlers = {
         scope,
       });
       if (!local && !role) throw Error("Session access denied");
+      if (
+        expectedSessionId !== undefined &&
+        handlers.clientView({ workspace, scope }) !== expectedSessionId
+      ) {
+        db.exec("COMMIT");
+        return "stale";
+      }
       handlers.saveClientView({ workspace, scope, sessionId });
-      db.exec("COMMIT");
+      commitUnlessCancelled(cancellation);
       return role;
     } catch (e) {
       db.exec("ROLLBACK");
@@ -561,17 +599,19 @@ const handlers = {
       where.push(
         "(instr(hikaro_lower(s.title),?)>0 OR instr(lower(s.id),?)>0)",
       );
-      args.push(text, text);
+      args.push(text, text, text);
     }
     return prepare(
       sessionQuery +
         (where.length ? " WHERE " + where.join(" AND ") : "") +
-        " ORDER BY s.createdAt DESC, s.rowid DESC LIMIT ? OFFSET ?",
+        " ORDER BY " +
+        (text ? "(s.id=? COLLATE NOCASE) DESC, " : "") +
+        "s.createdAt DESC, s.rowid DESC LIMIT ? OFFSET ?",
     )
       .all(...args, Math.min(limit, 100), offset)
       .map(decodeSession);
   },
-  deriveSession({ id, childId, summary }) {
+  deriveSession({ id, childId, summary, publication, cancellation }) {
     if (
       childId !== undefined &&
       (typeof childId !== "string" ||
@@ -587,8 +627,19 @@ const handlers = {
         Buffer.byteLength(summary) > 65536)
     )
       throw Error("Invalid continuation summary");
+    if (
+      publication &&
+      (!publication.lease ||
+        !childId ||
+        summary === undefined ||
+        typeof publication.runEnd?.runId !== "string" ||
+        publication.runEnd.operation !== "compact" ||
+        publication.runEnd.status !== "completed")
+    )
+      throw Error("Invalid continuation publication");
     db.exec("BEGIN IMMEDIATE");
     try {
+      if (publication) assertLease(id, publication.lease);
       const source = handlers.session({ id });
       if (!source) throw Error("Session not found");
       const target = insertSession({
@@ -626,8 +677,14 @@ const handlers = {
           timestamp,
         );
       }
-      db.exec("COMMIT");
-      return target;
+      const event =
+        publication &&
+        insertEvent(id, "run.end", {
+          ...publication.runEnd,
+          continuationId: target.id,
+        });
+      commitUnlessCancelled(cancellation);
+      return publication ? { session: target, event } : target;
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
@@ -660,21 +717,40 @@ const handlers = {
       throw Error("Invalid message search");
     // Literal substring matching: %, _ and regex syntax are ordinary text.
     // Search the complete body in SQLite; only bounded excerpts cross the worker boundary.
+    const needle = query.toLowerCase();
     const rows =
       prepare(`SELECT seq, json_extract(data,'$.message.role') AS role,
-      substr(json_extract(data,'$.message.text'),
-        max(1, instr(lower(json_extract(data,'$.message.text')), lower(?)) - 80), 240) AS snippet
+      json_extract(data,'$.message.text') AS body
       FROM events WHERE sessionId=? AND type='message' AND seq<?
-      AND instr(lower(json_extract(data,'$.message.text')), lower(?))>0
-      ORDER BY seq DESC LIMIT ?`).all(
-        query,
-        sessionId,
-        before,
-        query,
-        limit + 1,
-      );
-    const items = rows.slice(0, limit);
-    return { items, nextBefore: rows.length > limit ? items.at(-1).seq : null };
+      AND json_type(data,'$.message.text')='text' AND instr(hikaro_lower(body),?)>0
+      ORDER BY seq DESC LIMIT ?`).iterate(sessionId, before, needle, limit + 1);
+    const items = [];
+    for (const { seq, role, body } of rows) {
+      if (items.length === limit)
+        return { items, nextBefore: items.at(-1).seq };
+      const folded = body.toLowerCase();
+      let matchOffset = folded.indexOf(needle);
+      if (folded.length !== body.length) {
+        // A folded match may start inside a character's expansion (İ → i + ◌̇).
+        let remaining = matchOffset;
+        matchOffset = 0;
+        for (const character of body) {
+          remaining -= character.toLowerCase().length;
+          if (remaining < 0) break;
+          matchOffset += character.length;
+        }
+      }
+      // A Unicode character occupies up to two UTF-16 units. Slice only the nearby text.
+      const lead = [...body.slice(Math.max(0, matchOffset - 160), matchOffset)]
+        .slice(-80)
+        .join("");
+      const start = matchOffset - lead.length;
+      const snippet = [...body.slice(start, start + 480)]
+        .slice(0, 240)
+        .join("");
+      items.push({ seq, role, snippet, matchOffset });
+    }
+    return { items, nextBefore: null };
   },
   messagePage({ sessionId, before, after, limit = 20, bounded = false }) {
     const ascending = after !== undefined;
@@ -842,22 +918,13 @@ const handlers = {
       // Ownership validation and insertion share the writer transaction, so a
       // successor cannot take over between the check and the event commit.
       assertLease(sessionId, lease);
-      const timestamp = Date.now();
-      const r = prepare(
-        "INSERT INTO events(sessionId,type,data,timestamp) VALUES(?,?,?,?)",
-      ).run(sessionId, type, JSON.stringify(data), timestamp);
+      const event = insertEvent(sessionId, type, data);
       if (type === "message" && data.message?.role === "user")
         prepare(
           "UPDATE sessions SET title=? WHERE id=? AND title='New session'",
         ).run(data.message.text.slice(0, 80), sessionId);
       db.exec("COMMIT");
-      return {
-        sessionId,
-        seq: Number(r.lastInsertRowid),
-        type,
-        data,
-        timestamp,
-      };
+      return event;
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
@@ -982,23 +1049,24 @@ const handlers = {
       prepare(
         "INSERT INTO context_checkpoints VALUES(?,?,?,?,?) ON CONFLICT(sessionId) DO UPDATE SET seq=excluded.seq,throughSeq=excluded.throughSeq,summary=excluded.summary,timestamp=excluded.timestamp",
       ).run(sessionId, seq, throughSeq, summary, timestamp);
-      // Atomically choose commit or cancellation. Cancellation after this point
-      // cannot revoke a valid checkpoint; source messages remain untouched.
-      if (cancelled && Atomics.compareExchange(cancelled, 0, 0, 2) === 1)
-        throw Error("Context checkpoint cancelled");
-      db.exec("COMMIT");
+      commitUnlessCancelled(cancellation);
       return { seq, throughSeq, summary, timestamp };
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
     }
   },
+  contextCheckpoint({ sessionId }) {
+    return (
+      prepare(
+        "SELECT seq,throughSeq,summary,timestamp FROM context_checkpoints WHERE sessionId=?",
+      ).get(sessionId) ?? null
+    );
+  },
   contextHistory({ sessionId, after = 0 }) {
     if (!Number.isSafeInteger(after) || after < 0)
       throw Error("Invalid context cursor");
-    const checkpoint = prepare(
-      "SELECT seq,throughSeq,summary,timestamp FROM context_checkpoints WHERE sessionId=?",
-    ).get(sessionId);
+    const checkpoint = handlers.contextCheckpoint({ sessionId }) ?? undefined;
     const boundary = Math.max(after, checkpoint?.throughSeq ?? 0);
     const rows = prepare(
       "SELECT seq,json_remove(data,'$.message.files') AS data FROM events WHERE sessionId=? AND type='message' AND seq>? ORDER BY seq DESC",
@@ -1359,3 +1427,4 @@ parentPort.on("message", ({ id, method, args }) => {
     parentPort.postMessage({ id, error: String(error) });
   }
 });
+if (workerData.readOnly) parentPort.postMessage({ ready: true });

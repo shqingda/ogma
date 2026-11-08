@@ -1,13 +1,41 @@
 import { describe, expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
-import { renderLayoutFrame } from "@earendil-works/pi-tui/dist/layout.js";
+import {
+  getLayoutBoxesAt,
+  renderLayoutFrame,
+} from "@earendil-works/pi-tui/dist/layout.js";
 import { HikaroView } from "../packages/tui/src/index.ts";
 import {
   ObjectPage,
   type ObjectDetail,
 } from "../packages/tui/src/object-page.ts";
 import { AttachmentStrip } from "../packages/tui/src/attachment-strip.ts";
+
+function captureButtonPress(page: ObjectPage, title: string) {
+  const frame = renderLayoutFrame(page, 80, 18, () => {});
+  const y = frame.lines.findIndex((line) =>
+    stripVTControlCharacters(line).includes(title),
+  );
+  const x = stripVTControlCharacters(frame.lines[y]!).indexOf(title);
+  const box = getLayoutBoxesAt(frame, x, y).find(
+    (box) => box.component.handleMouse,
+  )!;
+  return () =>
+    box.component.handleMouse!({
+      type: "press",
+      button: "left",
+      x: x - box.rect.x,
+      y: y - box.rect.y,
+      screenX: x,
+      screenY: y,
+      width: box.rect.width,
+      height: box.rect.height,
+      shift: false,
+      alt: false,
+      ctrl: false,
+    });
+}
 
 function fixture() {
   const tui = new TuiAltScreen({
@@ -141,6 +169,7 @@ it("discards stale object details and their actions after changing selection", a
   const { tui, view } = fixture();
   let complete!: (detail: ObjectDetail) => void;
   const stale = vi.fn();
+  const deleteB = vi.fn();
   const page = new ObjectPage(
     {
       title: "Activity",
@@ -154,7 +183,11 @@ it("discards stale object details and their actions after changing selection", a
           ? new Promise((resolve) => {
               complete = resolve;
             })
-          : { title: "B", text: "Current detail" },
+          : {
+              title: "B",
+              text: "Current detail",
+              actions: [{ id: "delete-b", title: "Delete B", run: deleteB }],
+            },
     },
     tui,
   );
@@ -176,8 +209,15 @@ it("discards stale object details and their actions after changing selection", a
     await old;
     expect(screen()).toContain("Current detail");
     expect(screen()).not.toContain("Stale detail");
-    page.handleInput("1");
     expect(stale).not.toHaveBeenCalled();
+    const pressDelete = captureButtonPress(page, "Delete B");
+    page.closeDetails();
+    page.handleInput("1");
+    pressDelete();
+    expect(deleteB).not.toHaveBeenCalled();
+    await page.open("b");
+    page.handleInput("1");
+    expect(deleteB).toHaveBeenCalledOnce();
   } finally {
     page.dispose();
     view.dispose();
@@ -201,6 +241,41 @@ it("removes only an explicit attachment span and preserves code, whitespace and 
   );
   strip.remove("file name.ts");
   expect(draft).toBe("Keep `@same.txt` and   with \n```\n@same.txt\n```");
+  draft = "@first.txt @second.txt";
+  strip.focused = true;
+  expect(stripVTControlCharacters(strip.render(24)[0]!)).toContain("first.txt");
+  strip.handleInput("\x1b[C");
+  expect(stripVTControlCharacters(strip.render(24)[0]!)).toContain(
+    "second.txt",
+  );
+  strip.handleInput("\x7f");
+  expect(draft).toBe("@first.txt ");
+  draft = "First @same.txt then @same.txt end";
+  strip.handleInput("\x1b[C");
+  strip.handleInput("\x7f");
+  expect(draft).toBe("First @same.txt then  end");
+  const removeX = stripVTControlCharacters(strip.render(80)[0]!).indexOf("×");
+  const click = {
+    type: "press" as const,
+    button: "left" as const,
+    x: removeX,
+    y: 0,
+    screenX: removeX,
+    screenY: 0,
+    width: 80,
+    height: 1,
+    shift: false,
+    alt: false,
+    ctrl: false,
+  };
+  draft += " newly typed";
+  strip.handleMouse(click);
+  expect(draft).toBe("First @same.txt then  end newly typed");
+  strip.render(80);
+  strip.handleMouse(click);
+  expect(draft).toBe("First  then  end newly typed");
+  strip.handleInput("\x1b[C");
+  expect(() => strip.render(24)).not.toThrow();
 });
 
 it("returns from a model picker after switching away without restoring a closed panel", () => {
@@ -236,6 +311,46 @@ it("passes the actual work area height through to object readers", async () => {
   view.dispose();
 });
 
+it("uses Home and End for list selection and detail scrolling", async () => {
+  const { tui, view } = fixture();
+  const page = new ObjectPage(
+    {
+      title: "Activity",
+      description: "",
+      load: async () => [
+        { id: "first", title: "First" },
+        { id: "last", title: "Last" },
+      ],
+      detail: async (item) => ({
+        title: `Detail ${item.id}`,
+        text: Array.from({ length: 40 }, (_, i) => `Row ${i}`).join("\n"),
+      }),
+    },
+    tui,
+  );
+  const screen = () =>
+    stripVTControlCharacters(
+      renderLayoutFrame(page, 80, 18, () => {}).lines.join("\n"),
+    );
+  try {
+    await page.refresh();
+    page.handleInput("\x1b[F");
+    await page.inspect();
+    expect(screen()).toContain("Detail last");
+    page.handleInput("\x1b[F");
+    expect(screen()).toContain("Row 39");
+    page.handleInput("\x1b[H");
+    expect(screen()).toContain("Detail last");
+    page.closeDetails();
+    page.handleInput("\x1b[H");
+    await page.inspect();
+    expect(screen()).toContain("Detail first");
+  } finally {
+    page.dispose();
+    view.dispose();
+  }
+});
+
 it("searching an inspected page cannot execute the previous object's action", async () => {
   const { tui, view } = fixture();
   const a = vi.fn(),
@@ -243,10 +358,10 @@ it("searching an inspected page cannot execute the previous object's action", as
   const page = new ObjectPage(
     {
       title: "Changes",
-      description: "",
+      description: "Inspect changes in this session",
       load: async () => [
         { id: "a", title: "Alpha" },
-        { id: "b", title: "Beta" },
+        { id: "task-b", title: "Beta" },
       ],
       detail: async (item) => ({
         title: item.title,
@@ -260,7 +375,18 @@ it("searching an inspected page cannot execute the previous object's action", as
     await page.refresh();
     await page.inspect();
     page.handleInput("/");
-    page.handleInput("Beta");
+    expect(page.inspecting).toBe(false);
+    page.handleInput("\x1b");
+    await page.inspect();
+    captureButtonPress(page, "Search /")();
+    page.handleInput("z");
+    expect(
+      stripVTControlCharacters(
+        renderLayoutFrame(page, 80, 18, () => {}).lines.join("\n"),
+      ),
+    ).toContain("No matching items");
+    page.handleInput("\x7f");
+    page.handleInput("Beta TASK-B");
     page.handleInput("\r");
     expect(page.inspecting).toBe(false);
     page.handleInput("\r");
@@ -271,6 +397,49 @@ it("searching an inspected page cannot execute the previous object's action", as
     await Promise.resolve();
     expect(b).toHaveBeenCalledOnce();
     expect(a).not.toHaveBeenCalled();
+  } finally {
+    page.dispose();
+    view.dispose();
+  }
+});
+
+it("shows page labels and load errors without executing terminal control sequences", async () => {
+  const { tui, view } = fixture();
+  let fail = true;
+  const page = new ObjectPage(
+    {
+      title: "\x1b[2JActivity\nitems",
+      description: "\x1b[2JInspect\nactivity",
+      actions: [
+        { id: "inspect", title: "\x1b[2JInspect\nitem", run: () => {} },
+      ],
+      load: async () => {
+        if (fail) throw Error("\x1b[2JService\nunavailable");
+        return [{ id: "file", title: "file\nna\x1b[31mme.txt" }];
+      },
+      detail: async () => ({ title: "", text: "" }),
+    },
+    tui,
+  );
+  try {
+    await page.refresh();
+    const output = renderLayoutFrame(page, 80, 18, () => {}).lines.join("\n");
+    expect(output).toContain("Service unavailable");
+    expect(output).not.toContain("\x1b[2J");
+    fail = false;
+    await page.refresh();
+    const recovered = renderLayoutFrame(page, 80, 18, () => {}).lines.join(
+      "\n",
+    );
+    expect(recovered).toContain("Inspect activity");
+    expect(recovered).toContain("Activity items");
+    expect(recovered).toContain("file name.txt");
+    expect(recovered).toContain("[Inspect item]");
+    expect(recovered).not.toContain("\x1b[2J");
+    page.handleInput("/");
+    page.handleInput("name.txt");
+    const filtered = renderLayoutFrame(page, 80, 18, () => {}).lines.join("\n");
+    expect(filtered).toContain("file name.txt");
   } finally {
     page.dispose();
     view.dispose();
@@ -416,7 +585,13 @@ it("does not downgrade a run-specific stop into a broad cancel when identity is 
   });
   view.options.onCancelRun = vi.fn(async () => {});
   try {
-    event("run.start");
+    event("run.start", { runId: "previous-run" });
+    view.restoreExecution({
+      busy: true,
+      stream: "",
+      streamTruncated: false,
+      runId: null,
+    });
     await expect(view.actions.run("stop")).rejects.toThrow(
       "Run identity is unknown",
     );

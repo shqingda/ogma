@@ -80,6 +80,7 @@ export const commandSpecs = [
   },
   {
     name: "compact",
+    usage: "[FOCUS]",
     description: "Summarize history into a new session",
     group: "Session",
     modes: local,

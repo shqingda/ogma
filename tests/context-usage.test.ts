@@ -38,6 +38,7 @@ it("estimates context usage by category without calling the model", async () => 
       model: "small",
       contextWindow: 256000,
       maxOutputTokens: 8000,
+      supportsImages: true,
       async *stream() {
         calls++;
         yield {
@@ -51,16 +52,18 @@ it("estimates context usage by category without calling the model", async () => 
   try {
     const empty = await agent.contextUsage();
     expect(empty.messageCount).toBe(0);
+    await agent.prompt("Describe this", [
+      { mimeType: "image/png", data: "YQ==" },
+    ]);
     await agent.prompt("hello there");
-    expect(calls).toBe(1);
     const usage = await agent.contextUsage();
-    expect(calls).toBe(1);
+    expect(calls).toBe(2);
     expect(usage).toMatchObject({
       provider: "test",
       model: "small",
       contextWindow: 256000,
       toolCount: 1,
-      messageCount: 2,
+      messageCount: 4,
       outputReserve: 8000,
       compacted: false,
       omitted: 0,
@@ -72,6 +75,13 @@ it("estimates context usage by category without calling the model", async () => 
       usage.system + usage.tools + usage.messages + usage.images,
     );
     expect(usage.compactAt).toBe(Math.floor(usage.budget * 0.85));
+    // A smaller window trims the earlier image turn when fitting the request.
+    agent.options.provider.contextWindow = 12000;
+    expect(await agent.contextUsage()).toMatchObject({
+      images: 8192,
+      messages: usage.messages,
+      used: usage.used,
+    });
   } finally {
     await store.close();
   }
@@ -131,6 +141,7 @@ it("stacks the bar and legend on narrow terminals", () => {
 });
 
 it("repaints with the scheme and drops color under NO_COLOR", () => {
+  vi.stubEnv("NO_COLOR", undefined);
   const block = new ContextUsageBlock(usage);
   const dark = block.render(80).join("\n");
   setColorScheme(true);

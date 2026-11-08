@@ -196,6 +196,19 @@ it("shares one Agent when the same session initializes concurrently", async () =
   expect(a).toBe(b);
 });
 
+it("reports an empty conversation before spending a summary call", async () => {
+  const { runtime, calls } = await fixture();
+  const session = await runtime.session();
+  await expect(runtime.compact(session)).rejects.toThrow(
+    "No messages to summarize",
+  );
+  expect(calls).toEqual([]);
+  expect(await runtime.store.sessions()).toHaveLength(1);
+  expect((await runtime.store.latestRunEvent(session.id))?.data.status).toBe(
+    "failed",
+  );
+});
+
 it("does not start compaction cancelled while its Agent initializes", async () => {
   const { runtime, provider, calls } = await fixture();
   const session = await runtime.session();
@@ -284,6 +297,9 @@ it("rolls back the continuation when its provenance cannot be stored", async () 
     await expect(runtime.compact(session)).rejects.toThrow(
       "Provenance storage unavailable",
     );
+    expect((await runtime.store.latestRunEvent(session.id))?.data.status).toBe(
+      "failed",
+    );
     expect((await runtime.store.sessions()).map((item) => item.id)).toEqual([
       session.id,
     ]);
@@ -322,7 +338,10 @@ it.each(["fork", "compact"] as const)(
     });
     await reopened.planning.load(child.id);
     const inherited = reopened.planning.get(child.id);
-    expect(inherited).toMatchObject({ active: true, plan: { title: plan.title } });
+    expect(inherited).toMatchObject({
+      active: true,
+      plan: { title: plan.title },
+    });
     expect(inherited.plan!.id).not.toBe(plan.id);
     expect(await reopened.store.messages(child.id)).toEqual([
       expect.objectContaining({
@@ -333,13 +352,20 @@ it.each(["fork", "compact"] as const)(
             : `Continuation summary from session ${session.id}:\nFinished`,
       }),
     ]);
-    if (operation === "compact")
+    if (operation === "compact") {
+      const end = await reopened.store.latestRunEvent(session.id);
+      const run = await reopened.executionHistoryDetail(
+        session.id,
+        String(end?.data.runId),
+      );
+      expect(run.detail).toContain(`Continuation session: ${child.id}`);
       expect(await reopened.store.events(child.id)).toContainEqual(
         expect.objectContaining({
           type: "context.compacted",
           data: { source: session.id },
         }),
       );
+    }
   },
 );
 
@@ -351,10 +377,12 @@ it("does not publish compaction cancelled while inherited Plan is saved", async 
   });
   await runtime.setPlanning(session, true);
   const abort = new AbortController();
+  const agent = await runtime.agent(session);
   const setActive = runtime.planning.setActive.bind(runtime.planning);
   vi.spyOn(runtime.planning, "setActive").mockImplementationOnce(
     async (id, active) => {
       const result = await setActive(id, active);
+      expect(agent.busy).toBe(true);
       abort.abort();
       return result;
     },
@@ -365,6 +393,9 @@ it("does not publish compaction cancelled while inherited Plan is saved", async 
   expect((await runtime.store.sessions()).map((item) => item.id)).toEqual([
     session.id,
   ]);
+  expect((await runtime.store.latestRunEvent(session.id))?.data.status).toBe(
+    "cancelled",
+  );
 });
 
 it("rejects unfinished Agent initialization when the Runtime closes", async () => {

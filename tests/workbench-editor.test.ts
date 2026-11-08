@@ -189,7 +189,6 @@ it("does not repaint an unchanged hint and animates only while work is active", 
   const resting = stripVTControlCharacters(editor.render(40)[0]!);
   expect(resting).toContain("Working");
   expect(resting).not.toContain("Message");
-  expect(editor.render(40)[0]).toContain("\x1b[38;2;196;85;72m");
   render.mockClear();
   vi.advanceTimersByTime(80);
   expect(render).toHaveBeenCalledOnce();

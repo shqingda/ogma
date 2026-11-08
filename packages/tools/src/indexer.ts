@@ -1,7 +1,8 @@
 import * as z from "zod";
+import { isUtf8 } from "node:buffer";
 import { runProcess, resolvePath } from "./index.ts";
 import { sensitivePath } from "./workspace.ts";
-import { readTextFile, isFileTooLarge } from "./secure-files.ts";
+import { readFileBytes, isFileTooLarge } from "./secure-files.ts";
 import { cleanProcessEnv } from "./process.ts";
 import type { Plugin, ToolContext } from "../../core/src/types.ts";
 import { sha256Hex } from "../../core/src/util.ts";
@@ -90,7 +91,9 @@ export function indexPlugin(
             "rg",
             [
               "--no-config",
+              "--no-require-git",
               "--files",
+              "-0",
               "-g",
               "!.env*",
               "-g",
@@ -105,8 +108,19 @@ export function indexPlugin(
             ctx,
             { limit: 200000, env: cleanProcessEnv() },
           );
-          if (files.isError) throw Error(files.text);
-          const paths = files.text.split("\n").filter(Boolean);
+          ctx.signal.throwIfAborted();
+          // ripgrep exits with 1 when the workspace has no matching files.
+          if (
+            files.isError &&
+            ((files.data as { exitCode?: number })?.exitCode !== 1 ||
+              files.text !== "")
+          )
+            throw Error(files.text || "File enumeration failed");
+          if (files.text && !files.text.endsWith("\0"))
+            throw Error(
+              "Index file list is incomplete; narrow the workspace and retry.",
+            );
+          const paths = files.text.split("\0").filter(Boolean);
           if (paths.length > 500)
             throw Error(
               "Index quota exceeded: narrow the workspace or ignore generated files (maximum 500 files).",
@@ -114,6 +128,7 @@ export function indexPlugin(
           const previous = new Map(
             (await store.indexFiles(ctx.cwd)).map((f) => [f.path, f.hash]),
           );
+          const indexedPaths: string[] = [];
           let count = 0,
             updated = 0;
           for (const path of paths) {
@@ -127,12 +142,14 @@ export function indexPlugin(
               continue;
             let text: string;
             try {
-              text = await readTextFile(target.path, ctx.signal, 256000);
+              const bytes = await readFileBytes(target.path, ctx.signal, 256000);
+              if (!isUtf8(bytes) || bytes.includes(0)) continue;
+              text = bytes.toString("utf8");
             } catch (error) {
               if (isFileTooLarge(error)) continue;
               throw error;
             }
-            if (text.includes("\0")) continue;
+            indexedPaths.push(path);
             const hash = sha256Hex(text);
             const lines = text.split("\n");
             const chunks: Chunk[] = [];
@@ -168,7 +185,8 @@ export function indexPlugin(
             await store.indexReplace(ctx.cwd, path, chunks);
             updated++;
           }
-          await store.indexPrune(ctx.cwd, paths);
+          ctx.signal.throwIfAborted();
+          await store.indexPrune(ctx.cwd, indexedPaths);
           return {
             text: `Indexed ${count} chunks; updated ${updated} files. ${embedding ? "Hybrid keyword/vector" : "Keyword"} search available.`,
           };
@@ -204,7 +222,9 @@ export function indexPlugin(
                 sensitivePath.test(target.path)
               )
                 continue;
-              const text = await readTextFile(target.path, ctx.signal, 256000);
+              const bytes = await readFileBytes(target.path, ctx.signal, 256000);
+              if (!isUtf8(bytes) || bytes.includes(0)) continue;
+              const text = bytes.toString("utf8");
               if (sha256Hex(text) === hit.hash) fresh.push(hit);
             } catch {}
           }

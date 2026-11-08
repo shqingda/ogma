@@ -32,6 +32,11 @@ function historyItem(
   const model = start?.data.operation
     ? text(start.data.operation)
     : `${text(start?.data.provider)}/${text(start?.data.model)}`;
+  const continuation =
+    end?.data.operation === "compact" &&
+    typeof end.data.continuationId === "string"
+      ? `\nContinuation session: ${end.data.continuationId.slice(0, 36)}`
+      : "";
   const usage =
     typeof end?.data.usageText === "string"
       ? end.data.usageText
@@ -40,7 +45,7 @@ function historyItem(
     id,
     title: `${time(start ?? end)} · ${id.slice(0, 36)}`,
     state: status,
-    detail: `Run: ${id}\nState: ${status}\nStarted: ${time(start)}\nEnded: ${time(end)}\nExecution: ${model}\nError: ${text(end?.data.error)}\nUsage: ${usage.slice(0, 2000)}\n\nRead-only history${recent ? " from the latest 200 run events (up to 100 runs)" : " from recorded run events"}. Missing end events do not prove a run is active or stopped. Read output in the session transcript. No operation will be replayed.`,
+    detail: `Run: ${id}\nState: ${status}\nStarted: ${time(start)}\nEnded: ${time(end)}\nExecution: ${model}${continuation}\nError: ${text(end?.data.error)}\nUsage: ${usage.slice(0, 2000)}\n\nRead-only history${recent ? " from the latest 200 run events (up to 100 runs)" : " from recorded run events"}. Missing end events do not prove a run is active or stopped. Read output in the session transcript. No operation will be replayed.`,
     actions: [],
   };
 }

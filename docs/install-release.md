@@ -8,17 +8,19 @@ curl -fsSL https://github.com/shqingda/hikaro/releases/latest/download/install.s
 
 安装包自带 Node.js 26.12.1 运行时，不需要预装 Node、npm 或 sudo。程序装在 `~/.local/share/hikaro`，命令 `hikaro` 和简写 `hk` 链接到 `~/.local/bin`；如果该目录不在 PATH 中，安装脚本会在 shell 配置里补一行。下载会核对 SHA-256，校验失败不改动已装版本；同名命令若不是 Hikaro 安装的，安装会拒绝覆盖。
 
-升级：`hikaro update` 或 `hk update`，重新运行最新安装脚本。新版本原子切换，保留上一个版本供回退，更早的版本删除。数据目录 `~/.hikaro` 不在安装目录内，升级不动数据。已在运行的 hikaro 进程继续使用旧版本，重启后生效。
+项目文件搜索和 `@` 文件补全仍需要 PATH 中有 ripgrep（`rg`），它未包含在独立包中。`@` 补全遵循项目忽略规则，不读取 `RIPGREP_CONFIG_PATH` 指定的全局参数文件。
+
+升级前可用 `hikaro update --check` 查看本机版本和下载源提供的版本。确认要切换后运行 `hikaro update` 或 `hk update`。新版本原子切换，保留上一个版本供回退，更早的版本删除。数据目录 `~/.hikaro` 不在安装目录内，升级不动数据。已在运行的 hikaro 进程继续使用旧版本，重启后生效。
+
+成功升级并保留上一版后，`hikaro update --previous-path` 会离线输出上一版启动器的绝对路径，自定义安装目录也适用。运行 `"$(hikaro update --previous-path)" --version` 可确认版本。要用上一版继续工作，请先停止写入者，再用该启动器的 `--home` 指向升级前备份的副本。重复更新到当前版本会保留上一版入口。
 
 可选环境变量：`HIKARO_INSTALL_DIR`、`HIKARO_BIN_DIR`、`HIKARO_NO_MODIFY_PATH=1`、`HIKARO_DOWNLOAD_BASE`（镜像地址）。
 
 ### 发版（维护者）
 
-1.
+1. 将 `package.json` 的 `version` 设为要发布的 `X.Y.Z`，与标签 `vX.Y.Z` 对应。
 2. 写 `docs/releases/vX.Y.Z.md`，第一行 `# 标题` 作为 Release 标题，其余为发版说明。
 3. 提交并推送 `main`，再推送 `vX.Y.Z` 标签。`.github/workflows/release.yml` 在 macOS arm64 上打 CLI 包并实际安装一遍，成功后创建 Release 并上传 CLI 附件。
-
-换密钥会导致已安装的 App 无法覆盖更新。
 
 下文为源码安装与 npm tarball 候选流程。
 
@@ -65,23 +67,26 @@ pnpm check:upgrade 3a7bc2b
 
 脚本把指定 Git commit 导出到临时目录、按其锁文件安装并构建，用旧 CLI 离线执行生成历史，添加未发送草稿后关闭所有数据库连接并备份。当前构建读取旧数据并继续执行，核对历史、模型设置、草稿、恢复表及 SQLite 完整性；随后将备份复制到另一数据目录，用旧 CLI 继续执行，确认新版写入未进入回退数据。临时目录最终清理，不接触个人数据。
 
+2026-11-07 已在临时目录验证 `v0.4.0`（`1cad3e0`）→ 本地候选 `ea6fa314` → 升级前备份 + `v0.4.0`。旧会话、模型设置和未发送草稿通过核对，升级与回退的 SQLite 完整性检查均通过。
+
 2026-10-20 已验证 `3a7bc2b` → 当前候选版本 → 升级前备份 + `3a7bc2b`。这不保证任意旧版、Keychain 迁移、运行中备份、直接用旧程序读取新库或用户最新任务无损回退。仍以停止所有写入者和恢复完整备份为回退前提。
 
 ## macOS arm64 候选分发包
 
-维护者运行 `pnpm release:pack`，从当前源码重新构建，生成 `artifacts/release/hikaro-0.1.0-darwin-arm64.tgz`、SHA-256 文件及 manifest。依赖仍需联网下载，这不是内含 Node 的单文件离线程序。候选保留 private=true 防止误发布到 registry；只允许当前已验证的 darwin-arm64 构建目标。
+维护者运行 `pnpm release:pack`，从当前源码重新构建，在 `artifacts/release/` 中生成按版本命名的 npm 包、SHA-256 文件及 manifest。依赖仍需联网下载，这不是内含 Node 的单文件离线程序。候选保留 private=true 防止误发布到 registry；只允许当前已验证的 darwin-arm64 构建目标。
 
 用户在自己的安装目录安装：
 
 ```sh
-shasum -a 256 -c hikaro-0.1.0-darwin-arm64.tgz.sha256
-npm install --engine-strict --prefix "$HOME/.local/share/hikaro-app" ./hikaro-0.1.0-darwin-arm64.tgz
+package=hikaro-0.4.0-darwin-arm64.tgz  # 使用实际下载的文件名
+shasum -a 256 -c "$package.sha256"
+npm install --engine-strict --prefix "$HOME/.local/share/hikaro-app" "./$package"
 "$HOME/.local/share/hikaro-app/node_modules/.bin/hikaro" --demo
 ```
 
 需要 Node 26.12.1+ 和 npm、rg；最低版本验收使用 Node 26.12.1。若 npm 提示安装脚本审批，检查并按其提示批准需要的原生依赖脚本。未覆盖的 Node 版本、无开发工具的全新机器、Gatekeeper 隔离属性及签名/公证尚需验收。SHA-256 用于检测内容变化，不提供发布者身份认证；只使用可信渠道获得的包与校验值。
 
-运行 `pnpm check:release artifacts/release/hikaro-0.1.0-darwin-arm64.tgz` 验收实际 tarball：独立安装前缀、空 npm 缓存、校验和、实际 bin 离线任务、已打包原生 helper 读取、由安装目录自己的 node-pty 启动 TUI 并正常退出。另验证立即 Ctrl+D 的多行草稿保存/重开，以及 SIGKILL host 后补充指令经原身份确认才在下一轮生效，未确认项保留。输出同名 `.validation.json`；应用及依赖全部来自安装包，源码 SharedHostClient 仅作为观察传输，通过现有 tsx 运行。不接触用户 home。构建或 README 改变后需重新打包并验收对应 SHA，旧验证不能覆盖新包。
+在项目根目录用 `pnpm check:release "artifacts/release/$package"` 验收同一个 tarball：独立安装前缀、空 npm 缓存、校验和、实际 bin 离线任务、已打包原生 helper 读取、由安装目录自己的 node-pty 启动 TUI 并正常退出。另验证立即 Ctrl+D 的多行草稿保存/重开，以及 SIGKILL host 后补充指令经原身份确认才在下一轮生效，未确认项保留。输出同名 `.validation.json`；应用及依赖全部来自安装包，源码 SharedHostClient 仅作为观察传输，通过现有 tsx 运行。不接触用户 home。构建或 README 改变后需重新打包并验收对应 SHA，旧验证不能覆盖新包。
 
 升级先停止所有写入者并备份数据，再将新包安装到另一个目录验证；回退切回保留的旧安装目录并恢复升级前数据备份。删除安装目录不会自动删除用户数据；切勿将数据 home 放在安装目录内。
 

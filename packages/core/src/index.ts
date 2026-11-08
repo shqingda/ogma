@@ -23,7 +23,7 @@ import type {
   RunBudget,
   SessionLease,
 } from "./types.ts";
-import { errorMessage } from "./util.ts";
+import { abortableStream, errorMessage } from "./util.ts";
 export * from "./types.ts";
 export class ToolRegistry {
   private tools = new Map<string, Tool>();
@@ -78,13 +78,7 @@ export class PluginHost {
   readonly views = new Map<string, PluginView>();
   private eventListeners: Array<(e: AgentEvent) => void> = [];
   dispatch(event: AgentEvent) {
-    for (const listener of this.eventListeners) {
-      try {
-        listener(event);
-      } catch (e) {
-        console.error(`Plugin event handler failed: ${String(e)}`);
-      }
-    }
+    for (const listener of this.eventListeners) listener(event);
   }
   readonly commands = new Map<string, PluginCommand>();
   private cleanups: Array<() => Promise<void>> = [];
@@ -103,7 +97,17 @@ export class PluginHost {
           if (this.providers.has(id)) throw Error(`Duplicate provider: ${id}`);
           this.providers.set(id, factory);
         },
-        onEvent: (listener) => this.eventListeners.push(listener),
+        onEvent: (listener) => {
+          this.eventListeners.push(async (event) => {
+            try {
+              await listener(event);
+            } catch (error) {
+              console.error(
+                `Plugin ${plugin.id} event handler failed on ${event.type}: ${String(error)}`,
+              );
+            }
+          });
+        },
         registerView: (id, render) => {
           if (this.views.has(id)) throw Error(`Duplicate view: ${id}`);
           this.views.set(id, render);
@@ -153,6 +157,19 @@ export class PluginHost {
     await Promise.allSettled(this.cleanups.reverse().map((f) => f()));
   }
 }
+type CompactOptions = {
+  scope?: string;
+  commandId?: string;
+  focus?: string;
+  signal?: AbortSignal;
+};
+type PublishContinuation = (
+  summary: string,
+  runEnd: Record<string, unknown>,
+  lease: SessionLease,
+  signal: AbortSignal,
+) => Promise<{ session: Session; event: AgentEvent }>;
+
 export class Agent implements AgentBackend {
   private listeners = new Set<(e: AgentEvent) => void>();
   private controller?: AbortController;
@@ -777,7 +794,9 @@ export class Agent implements AgentBackend {
         if (self.budget.modelCallsLeft <= reserveCalls)
           throw Error("Shared model budget exhausted");
         self.budget.modelCallsLeft--;
-        for await (const event of self.options.provider.stream(input)) {
+        const stream = self.options.provider.stream(input);
+        for await (const event of abortableStream(stream, input.signal)) {
+          input.signal.throwIfAborted();
           if (event.type === "done") {
             self.usage.input += event.usage.input;
             self.usage.output += event.usage.output;
@@ -833,8 +852,8 @@ export class Agent implements AgentBackend {
         estimate.originalInputTokens -
         estimate.systemTokens -
         estimate.toolTokens -
-        estimate.imageTokens,
-      images: estimate.imageTokens,
+        estimate.originalImageTokens,
+      images: estimate.originalImageTokens,
       messageCount: messages.length,
       outputReserve: estimate.outputTokens,
       safety: estimate.safetyTokens,
@@ -1021,13 +1040,26 @@ export class Agent implements AgentBackend {
       }
     }
   }
-  async compact(origin?: { scope?: string; commandId?: string }) {
+  async compact(options?: CompactOptions): Promise<string>;
+  async compact(
+    options: CompactOptions,
+    publish: PublishContinuation,
+  ): Promise<Session>;
+  async compact(
+    { focus, signal: externalSignal, ...origin }: CompactOptions = {},
+    publish?: PublishContinuation,
+  ) {
     if (this.busy) throw Error("Stop the active run before compacting");
     const controller = new AbortController();
+    const signal = externalSignal
+      ? AbortSignal.any([controller.signal, externalSignal])
+      : controller.signal;
+    signal.throwIfAborted();
     this.controller = controller;
     this.compacting = true;
     this.draining = true;
     const runId = randomUUID();
+    let continuationSaved = false;
     let stopLease: (() => Promise<void>) | undefined;
     try {
       stopLease = await this.ownLease(controller);
@@ -1044,30 +1076,50 @@ export class Agent implements AgentBackend {
             through,
             limit: 40,
           }),
-        controller.signal,
+        signal,
+        { focus },
       );
-      controller.signal.throwIfAborted();
-      await this.emit("run.end", {
+      signal.throwIfAborted();
+      if (!summary) throw Error("No messages to summarize in this session");
+      const completed = {
         runId,
         status: "completed",
         operation: "compact",
         usage: this.usage,
-      });
+      };
+      if (publish) {
+        const { session, event } = await publish(
+          summary,
+          completed,
+          this.activeLease!,
+          signal,
+        );
+        continuationSaved = true;
+        this.publish(event);
+        return session;
+      }
+      await this.emit("run.end", completed);
       return summary;
     } catch (error) {
       if (stopLease)
         await this.emit("run.end", {
           runId,
-          status: controller.signal.aborted ? "cancelled" : "failed",
+          status: signal.aborted ? "cancelled" : "failed",
           operation: "compact",
           error: String(error),
           usage: this.usage,
         });
-      controller.signal.throwIfAborted();
+      signal.throwIfAborted();
       throw error;
     } finally {
       try {
         await stopLease?.();
+      } catch (error) {
+        if (!continuationSaved) throw error;
+        // A cleanup error cannot undo the committed continuation. The lease expires.
+        console.error(
+          `Could not release compaction lease: ${errorMessage(error)}`,
+        );
       } finally {
         this.controller = undefined;
         this.compacting = false;
@@ -1212,6 +1264,7 @@ export class Agent implements AgentBackend {
     const { signal } = controller;
     const runId = randomUUID();
     let stopLease: (() => Promise<void>) | undefined;
+    let flushFailedStream: (() => Promise<void>) | undefined;
     try {
       stopLease = await this.ownLease(controller);
       const { messages: prior } = await this.options.store.contextHistory(
@@ -1247,7 +1300,8 @@ export class Agent implements AgentBackend {
         provider: this.options.provider.id,
         model: this.options.provider.model,
       });
-      for (let turn = 0; turn < (this.options.maxTurns ?? 32); turn++) {
+      let turns = 0;
+      while (turns < (this.options.maxTurns ?? 32)) {
         signal.throwIfAborted();
         if (this.usage.cost >= this.budget.maxCost)
           throw Error("Session cost budget reached");
@@ -1291,6 +1345,8 @@ export class Agent implements AgentBackend {
           return emitted;
         };
         await this.checkExecution(signal);
+        // Steering can arrive while building context, before sampling can be interrupted.
+        if (this.steering.ready && !this.queueHolds) continue;
         // Child agents share this budget. Recheck after the last await so only
         // one request can consume the final call, without charging failed fits.
         if (this.usage.cost >= this.budget.maxCost)
@@ -1298,6 +1354,7 @@ export class Agent implements AgentBackend {
         if (this.budget.modelCallsLeft <= 0)
           throw Error("Shared model-call budget exhausted");
         this.budget.modelCallsLeft--;
+        turns++;
         // As in Codex, a new instruction cuts the model's reply short instead
         // of waiting for it; what was already said is kept. Running tools are
         // never interrupted.
@@ -1307,29 +1364,16 @@ export class Agent implements AgentBackend {
         };
         let said = "",
           thought = "";
-        const stream = this.options.provider
-          .stream({
+        const streamSignal = AbortSignal.any([signal, sampling.signal]);
+        try {
+          const stream = this.options.provider.stream({
             system,
             messages: context.messages,
             tools,
-            signal: AbortSignal.any([signal, sampling.signal]),
+            signal: streamSignal,
             sessionId: this.options.session.id,
-          })
-          [Symbol.asyncIterator]();
-        // Do not wait on a provider that is slow to notice the abort.
-        const cut = new Promise<never>((_, reject) =>
-          sampling.signal.addEventListener(
-            "abort",
-            () => reject(new DOMException("Preempted", "AbortError")),
-            { once: true },
-          ),
-        );
-        cut.catch(() => {});
-        try {
-          for (;;) {
-            const next = await Promise.race([stream.next(), cut]);
-            if (next.done) break;
-            const event = next.value;
+          });
+          for await (const event of abortableStream(stream, streamSignal)) {
             if (event.type === "text") {
               // Keep thinking before the text that follows it.
               if (thinking) await flush();
@@ -1349,8 +1393,10 @@ export class Agent implements AgentBackend {
             }
           }
         } catch (error) {
-          if (signal.aborted || !sampling.signal.aborted) throw error;
-          void stream.return?.()?.catch(() => {});
+          if (signal.aborted || !sampling.signal.aborted) {
+            flushFailedStream = flush;
+            throw error;
+          }
         } finally {
           this.preemptSampling = undefined;
           clearTimeout(timer);
@@ -1399,6 +1445,7 @@ export class Agent implements AgentBackend {
         // the next turn sees the instruction before doing more work.
         let skip = false;
         for (const call of final.toolCalls) {
+          skip ||= this.steering.ready && !this.queueHolds;
           let result: ToolResult;
           if (signal.aborted)
             result = { text: "Cancelled before execution", isError: true };
@@ -1423,20 +1470,22 @@ export class Agent implements AgentBackend {
             isError: result.isError,
             timestamp: Date.now(),
           });
-          skip ||= this.steering.ready && !this.queueHolds;
         }
       }
       throw Error("Turn limit reached");
     } catch (e) {
+      const status = signal.aborted ? "cancelled" : "failed";
+      const error = signal.aborted ? signal.reason : e;
+      // A storage failure while saving partial text must not replace the stream error.
+      await flushFailedStream?.().catch(() => {});
       if (stopLease)
         await this.emit("run.end", {
           runId,
-          status: signal.aborted ? "cancelled" : "failed",
+          status,
           error: errorMessage(e),
           usage: this.usage,
         });
-      signal.throwIfAborted();
-      throw e;
+      throw error;
     } finally {
       this.endInterventions(runId);
       try {

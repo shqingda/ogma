@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { isUtf8 } from "node:buffer";
 import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { constants } from "node:os";
@@ -197,7 +198,9 @@ export async function readTextFile(
   signal: AbortSignal,
   limit = 2_000_000,
 ) {
-  return (await readFileBytes(path, signal, limit)).toString("utf8");
+  const content = await readFileBytes(path, signal, limit);
+  if (!isUtf8(content)) throw Error("File is not valid UTF-8 text");
+  return content.toString("utf8");
 }
 
 /** Authorize every canonical path first. Results are provisional until this
@@ -272,6 +275,8 @@ export async function replaceTextFile(
   const worker = start("update", path, signal, capacity);
   try {
     const current = await worker.snapshot();
+    if (current && !isUtf8(current))
+      throw Error("File is not valid UTF-8; text editing would lose data");
     const next = replace(current?.toString("utf8"));
     const content = Buffer.from(next ?? "");
     if (content.length > capacity) throw Error("File update exceeds 16 MiB");

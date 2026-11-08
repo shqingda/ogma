@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { z } from "zod";
 import {
   Agent,
@@ -53,6 +53,32 @@ const simple: ProviderAdapter = {
   },
 };
 describe("independent agent loop", () => {
+  it("flushes buffered reply text before reporting a stream failure", async () => {
+    const { agent, session, store } = await fixture({
+      ...simple,
+      async *stream() {
+        yield { type: "text", text: "Partial answer" };
+        throw Error("Connection lost");
+      },
+    });
+    // Keep the delta inside the coalescing window until the stream fails.
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      await expect(agent.prompt("Start")).rejects.toThrow("Connection lost");
+      const events = await store.events(session.id);
+      expect(events.map((event) => event.type)).toEqual([
+        "message",
+        "run.start",
+        "text.delta",
+        "run.end",
+      ]);
+      expect(events.at(-2)?.data.text).toBe("Partial answer");
+      expect(events.at(-1)?.data.status).toBe("failed");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("snapshots the current run identity and restores persisted outcomes conservatively", async () => {
     const { agent, session, store, tools } = await fixture(simple);
     expect(agent.snapshot()).toMatchObject({ runId: null, runStatus: "idle" });
@@ -148,39 +174,66 @@ describe("independent agent loop", () => {
     },
   );
 
-  it("normalizes provider cancellation errors and rejects cancelled queued prompts", async () => {
-    let started!: () => void;
-    const streaming = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const { agent, store, session } = await fixture({
-      ...simple,
-      async *stream({ signal }) {
-        started();
-        await new Promise<never>((_, reject) => {
-          signal.addEventListener(
-            "abort",
-            () => reject(Error("Request was aborted")),
-            { once: true },
-          );
-        });
-      },
-    });
-    const active = agent.prompt("Active");
-    await streaming;
-    const queued = agent.prompt("Queued");
-    const activeCancelled = expect(active).rejects.toMatchObject({
-      name: "AbortError",
-    });
-    const queuedCancelled = expect(queued).rejects.toMatchObject({
-      name: "AbortError",
-    });
-    agent.cancel();
-    await Promise.all([activeCancelled, queuedCancelled]);
-    expect((await store.events(session.id)).at(-1)?.data.status).toBe(
-      "cancelled",
-    );
-  });
+  it.each([false, true])(
+    "cancels active and queued prompts when the provider ignores abort: %s",
+    async (ignoresAbort) => {
+      let started!: () => void;
+      const streaming = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      let unblock!: () => void;
+      const blocked = new Promise<void>((resolve) => {
+        unblock = resolve;
+      });
+      let closed = false;
+      const { agent, store, session } = await fixture({
+        ...simple,
+        async *stream({ signal }) {
+          try {
+            yield { type: "text", text: "Received" };
+            started();
+            if (ignoresAbort) {
+              await blocked;
+              yield { type: "text", text: "Late" };
+            } else
+              await new Promise<never>((_, reject) => {
+                signal.addEventListener(
+                  "abort",
+                  () => reject(Error("Request was aborted")),
+                  { once: true },
+                );
+              });
+          } finally {
+            closed = true;
+          }
+        },
+      });
+      const active = agent.prompt("Active");
+      await streaming;
+      const queued = agent.prompt("Queued");
+      const activeCancelled = expect(active).rejects.toMatchObject({
+        name: "AbortError",
+      });
+      const queuedCancelled = expect(queued).rejects.toMatchObject({
+        name: "AbortError",
+      });
+      agent.cancelRun(agent.snapshot().runId!);
+      try {
+        await vi.waitFor(() => expect(agent.busy).toBe(false));
+      } finally {
+        unblock();
+      }
+      await Promise.all([activeCancelled, queuedCancelled]);
+      await vi.waitFor(() => expect(closed).toBe(true));
+      const events = await store.events(session.id);
+      expect(
+        events.filter((e) => e.type === "text.delta").map((e) => e.data.text),
+      ).toEqual(["Received"]);
+      expect(
+        events.filter((e) => e.type === "run.end").map((e) => e.data.status),
+      ).toEqual(["cancelled"]);
+    },
+  );
 
   it("resumes prompts queued during a manual tool operation", async () => {
     const { agent, tools, store, session } = await fixture(simple);
@@ -708,36 +761,40 @@ describe("worker isolation and recovery boundaries", () => {
   });
   it("searches full message bodies literally with bounded cursor pages", async () => {
     const { store, session } = await fixture(simple);
+    // İ expands when lowercased, and 😀 occupies two UTF-16 code units.
+    const prefix = "x".repeat(21000) + "İ😀".repeat(300) + "中文 ";
     for (let i = 0; i < 3; i++)
       await store.append(session.id, "message", {
         message: {
           role: "user",
-          text: "x".repeat(21000) + "中文 100%_Needle " + i,
+          text: prefix + "100%_ÉCOLE " + i + "z".repeat(300),
           timestamp: i,
           providerData: { secret: "private" },
         },
       });
     const page = await store.searchMessages(
       session.id,
-      "100%_needle",
+      "100%_école",
       undefined,
       2,
     );
     expect(page.items).toHaveLength(2);
     expect(page.nextBefore).toBe(page.items[1]!.seq);
-    expect(page.items[0]!.snippet).toContain("中文 100%_Needle");
+    expect(page.items[0]!.snippet).toContain("中文 100%_ÉCOLE");
+    expect(page.items[0]!.matchOffset).toBe(prefix.length);
+    expect([...page.items[0]!.snippet]).toHaveLength(240);
     expect(JSON.stringify(page).length).toBeLessThan(1200);
     expect(JSON.stringify(page)).not.toContain("private");
     const next = await store.searchMessages(
       session.id,
-      "100%_needle",
+      "100%_école",
       page.nextBefore!,
       2,
     );
     expect(next.items).toHaveLength(1);
     expect(next.nextBefore).toBeNull();
     expect(next.items[0]!.seq).toBeLessThan(page.items[1]!.seq);
-    expect((await store.searchMessages("unrelated", "Needle")).items).toEqual(
+    expect((await store.searchMessages("unrelated", "école")).items).toEqual(
       [],
     );
     await expect(store.searchMessages(session.id, " ")).rejects.toThrow();
@@ -756,6 +813,30 @@ describe("worker isolation and recovery boundaries", () => {
     expect(await store.claimJob("other", session.cwd)).toBeUndefined();
     await store.finishJob("job1", "worker", "completed");
     expect((await store.jobs())[0]?.state).toBe("completed");
+  });
+  it("reports a rejected plugin observer while the agent completes the run", async () => {
+    const { agent, tools } = await fixture(simple);
+    const host = new PluginHost(tools);
+    await host.load({
+      id: "broken-observer",
+      apiVersion: 1,
+      setup(plugin) {
+        plugin.onEvent(async (event) => {
+          if (event.type === "run.start") throw Error("observer rejected");
+        });
+      },
+    });
+    agent.subscribe((event) => host.dispatch(event));
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await agent.prompt("Task");
+      expect(agent.snapshot().runStatus).toBe("completed");
+      expect(report).toHaveBeenCalledWith(
+        "Plugin broken-observer event handler failed on run.start: Error: observer rejected",
+      );
+    } finally {
+      report.mockRestore();
+    }
   });
   it("rolls back registrations when a plugin fails during setup", async () => {
     const { tools } = await fixture(simple);

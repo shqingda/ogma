@@ -10,9 +10,9 @@ Install the macOS Apple Silicon CLI (bundles its own Node.js runtime):
 curl -fsSL https://github.com/shqingda/hikaro/releases/latest/download/install.sh | sh
 ```
 
-Run `hikaro` or `hk`; update with `hikaro update`. Details: [TUI installation guide](docs/install-release.md).
+Run `hikaro` or `hk`. Use `hikaro update --check` to compare versions and `hikaro update` to install the release. Details: [TUI installation guide](docs/install-release.md).
 
-Building from source requires **Node 26.12.1+**, **pnpm 12.14.0**, and `rg`. macOS is the initial supported host.
+Building from source requires **Node 26.12.1+**, the pnpm version pinned in `package.json`, and `rg`. macOS is the initial supported host.
 
 Installing or building from source also requires a C11 compiler: Xcode Command Line Tools on macOS, or `build-essential` on Linux. Installation and build compile the small file-operation helper; the built CLI includes that executable. After pulling native helper changes, run `pnpm build` or `pnpm install` before using either `pnpm dev` or `pnpm start`. File tools refuse to run if it is unavailable.
 
@@ -22,7 +22,7 @@ pnpm build
 pnpm start --demo
 ```
 
-Interactive `--demo` starts a fresh offline session unless an offline session is explicitly selected; it cannot restore a live-model session implicitly. The demo model never calls tools. An explicit `!COMMAND` still runs a real sandboxed command under the normal permission policy.
+`--demo` starts a fresh offline session unless an offline session is explicitly selected; it cannot restore a live-model session implicitly. The demo model never calls tools. An explicit `!COMMAND` still runs a real sandboxed command under the normal permission policy.
 
 For a real model, open **Actions → Models and provider accounts**, or enter `/model` and switch to **Providers**. For an xAI subscription, choose **xAI → Sign in with SuperGrok or X Premium**. Existing subscribers can use their saved login directly; no API key is required:
 
@@ -36,8 +36,18 @@ pnpm start --provider xai --model grok-4.7
 pnpm start --provider local --model your-model --base-url http://localhost:11434/v1
 pnpm start --trust                         # permit workspace file edits
 pnpm start -p 'Explain this project'       # noninteractive; approvals denied
+pnpm start --prompt-file tasks/review.md  # UTF-8 file under --cwd, up to 128 KiB
+printf 'Summarize the pending work.\n' | pnpm start --prompt-file -
 pnpm start --rpc                          # versioned JSONL client protocol
 ```
+
+Ctrl+C stops a one-shot prompt and releases the session. Use `hikaro --continue -p '…'` to send a follow-up immediately.
+
+`hikaro sessions` lists saved session IDs and titles in the current workspace. Use `hikaro sessions "release notes"` to search by title or ID. Each page shows up to 50 matches; use `--offset 50` for the next page. Add `--json` for an object containing `items` (`id`, original `title`, and `createdAt` in Unix milliseconds) and `nextOffset`, which is `null` on the last page.
+
+Use `hikaro sessions "release notes" --all` to search every workspace in the same data directory. This overrides `--cwd` and adds the workspace path between each ID and title (or a `cwd` field with `--json`). To resume or export a result, pass its workspace with `--cwd` and its ID with `--session`.
+
+`hikaro --export` exports the last opened session in the current workspace and prints the absolute path to its Markdown file. Use `--session ID` to choose another saved session or `--cwd PATH` to select the workspace. Command-line exports omit model thinking. Copy the accompanying `.assets` directory alongside the Markdown file when sharing attachments.
 
 Native TUI permissions default to **Ask for approval**: workspace file edits and sandboxed commands are allowed; external file access, unrestricted commands, MCP and browser actions ask for approval. `/permissions` selects **Ask for approval**, **Approve for me**, or **Full Access**, and saves the choice for the current canonical workspace in `~/.hikaro/permissions.json` (or the selected home). Enter applies it immediately while agents are idle. `/permissions ask`, `/permissions auto`, and `/permissions full` select a mode directly.
 
@@ -53,9 +63,13 @@ Ctrl+S appears only on actual model choices and active model-setting values. Pro
 
 File candidates use the required `rg` executable and respect ignore rules. Type `@rdme` for fuzzy matches or `@docs/` to narrow the directory; paths containing spaces are quoted automatically. Search is asynchronous and cancellable, capped at 20,000 file paths / 4 MiB of listing output and 20 displayed candidates; narrow the directory in very large workspaces. Context can preview a selected attachment locally with the same protected path checks. Submission validates the file again; previewing does not send it to a model. `pnpm dev` runs source directly; after pulling changes, use `pnpm build` before `pnpm start`.
 
+The `read_file`, `write_file` and `edit_file` tools require UTF-8 text. Invalid encoding is reported rather than replaced with unreadable characters; rejected edits leave the original bytes intact. File reads report output truncation, and `offset`/`limit` select line ranges. A single very long line can still exceed the output limit. Other encodings require an explicit conversion before using these text tools.
+
 ## Task workbench
 
-Conversation, Changes, Activity, Plan and Context are separate working views. Changes opens file diffs, read markers and existing rollback/redo operations. Activity manages queue entries, interventions, terminals, child tasks and durable run history; reading it never pauses execution. Object readers retain selection, support search and show actions next to the inspected object. Long message readers provide bounded parts, search, copy and reference-to-draft actions.
+Conversation, Changes, Activity, Plan and Context are separate working views. Changes opens file diffs, read markers and existing rollback/redo operations. Activity manages queue entries, interventions, terminals, child tasks and durable run history; reading it never pauses execution. Object readers retain selection, search IDs, titles, descriptions and groups, and show actions next to the inspected object. Search ignores case and matches all space-separated terms. Long message readers provide bounded parts, search, copy and reference-to-draft actions.
+
+Home/End select the first/last item in an object list, or scroll to the beginning/end of an open detail. PgUp/PgDn move through the list or detail by page.
 
 The header displays workspace information only. Commands (Ctrl+P) opens models, sessions, tools and views; Ctrl+O opens the session picker. Conversation shows the composer; browsing views show a list, detail reader and visible action buttons, with a return-to-conversation control. F6 can focus the preserved composer. Menus and permission review share a bounded surface; drafts stay in memory while a panel is open. At 100 columns details can appear beside the list; below 100 columns they become a full page. Native and attached clients monitor up to eight sessions, including background work and approvals. Closing a running view keeps it monitored. Close an idle view through Commands to free a slot; no running session is terminated to make room.
 
@@ -70,11 +84,11 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | `/help` | Commands available in this mode, grouped, with keys; completion uses the same list |
 | `/new`, `/sessions [QUERY]`, `/resume [ID]` | Session picker searches titles and IDs across the current workspace, with bounded result pages; Delete/Ctrl+D opens confirmation; Keep session is selected by default; select Delete session to confirm, or Esc to cancel |
 | `/delete [QUERY]`, `/close` | Choose a session to delete; close an idle view while running work stays monitored |
-| `/plan`, `/tasks`, `/changes`, `/search [TEXT]` | Planning, queued work and terminals, file-change review, full-text search in this session |
+| `/plan`, `/tasks`, `/changes`, `/search [TEXT]` | Planning, queued work and terminals, file-change review, or search this session’s message text. Open a search result to read at the match and page in either direction. |
 | `/rename TITLE` | Rename the current session; Ctrl+R renames a selected session in `/sessions` |
-| `/export` | Export all saved text messages as Markdown; hidden thinking stays excluded |
+| `/export` | Export the session as Markdown with its attachments. Thinking is included only when enabled in display settings. |
 | `/skill:NAME [TASK]` | Invoke a discovered Skill; Skill and plugin commands appear in completion |
-| `/fork`, `/compact` | Branch history or create a continuation summary |
+| `/fork`, `/compact [FOCUS]` | Branch history or create a continuation summary |
 | `/attach PATH`, `@file`, `@"path with spaces"` | Attach UTF-8 files or PNG/JPEG/GIF/WebP images; `@` opens fuzzy file search, ↑/↓ selects, Tab/Enter completes, Esc closes |
 | `/model` | Models and Providers: search, favorites/recent models, defaults, reasoning/context, Connect, Sign in again, Disconnect |
 | `/login`, `/logout` | Compatibility routes into the model center; no separate authentication forms |
@@ -100,7 +114,7 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | `Ctrl+Z` (or `Ctrl+-`) | Undo in the composer, including a deleted image |
 | `Ctrl+Shift+F` | Search the visible terminal document |
 
-Draft edits are coalesced and scheduled for saving after 300 ms, including during continuous typing. Saves are serialized per TUI instance, flushed on submission/session switches/orderly exit, and restored after a process crash. The last interval plus any pending storage write can still be lost; this is not recovery of in-memory queued prompts or an interrupted model run. Expanded pasted text is saved, while transient extension-dialog answers are excluded. Storage failures appear near the editor. The existing 100,000-character draft limit remains. Each monitored session retains its editor, view selection, search and reading position. Deleting the current session first activates an available replacement or a new blank session.
+Draft edits are coalesced and scheduled for saving after 300 ms, including during continuous typing. Saves are serialized per TUI instance, flushed on submission/session switches/orderly exit, and restored after a process crash. The last interval plus any pending storage write can still be lost; this is not recovery of in-memory queued prompts or an interrupted model run. Expanded pasted text is saved. Temporary extension inputs use separate undo, prompt history and cut/paste history. Closing them restores the draft’s cursor, folded pastes and editing history. Storage failures appear near the editor. The existing 100,000-character draft limit remains. Each monitored session retains its editor, view selection, search and reading position. Deleting the current session first activates an available replacement or a new blank session.
 
 File references are loaded on submission, including `--prompt`; Context also supports a bounded local preview. Text and image attachments cannot be sent as interventions: use Queue, and the draft remains intact until that explicit choice. External and sensitive files follow the current permission policy and protected reads. Failed or cancelled preparation keeps the draft. Limits remain eight references, 128 KiB per text file, 256 KiB combined text and 4 MiB combined attachment bytes. Images require explicitly supported provider capabilities. General binary files are saved with the turn for portable `/export`; their bytes never enter model requests or UI snapshots. Attached submissions must also fit the host's 1 MiB frame; oversized input is rejected before sending. Export includes an `.assets` directory and explains unavailable files. macOS clipboard-image capture is available. See the [input contract](docs/specs/prompt-attachments.md).
 
@@ -116,7 +130,7 @@ Official file updates serialize by canonical path, acquire an exclusive `<file>.
 
 File reads and updates use opened directory handles, rejecting symbolic links introduced after path authorization. Updates, locks and temporary-file cleanup stay attached to the authorized directory even if another process renames it. Search and index retrieval use the same protected file reads; search passes the resulting bytes to ripgrep rather than reopening filenames. Direct reads remain limited to 2 MB, index files to 256 kB, and search/update snapshots to 16 MiB.
 
-Usage and model-call/cost budgets belong to the in-memory Agent and its shared child-agent budget, not to persistent session history. Reconstructing an Agent or restarting the host creates a fresh budget; resuming history does not restore usage limits. Context fitting accounts for system instructions, tool definitions, message payloads, image allowances, output reserve and a safety margin. Its conservative token estimate is not a model tokenizer. At 85% of the available input budget, or before old turns would be omitted, automatic compaction summarizes completed turns into a transactional checkpoint in the same session. Original messages remain available; the current user turn and tool pairs stay exact. Summary requests consume the shared budget, respect cancellation and leases, and must fit before a checkpoint commits. Restart restores the checkpoint. An oversized current turn fails visibly. Manual `/compact` still creates a continuation session. See the [compaction contract](docs/specs/auto-compaction.md).
+Usage and model-call/cost budgets belong to the in-memory Agent and its shared child-agent budget, not to persistent session history. Reconstructing an Agent or restarting the host creates a fresh budget; resuming history does not restore usage limits. Context fitting accounts for system instructions, tool definitions, message payloads, image allowances, output reserve and a safety margin. Its conservative token estimate is not a model tokenizer. At 85% of the available input budget, or before old turns would be omitted, automatic compaction summarizes completed turns into a transactional checkpoint in the same session. Open **Context → Automatic summary** to read the latest saved checkpoint and see which events it covers. Original messages remain available; the current user turn and tool pairs stay exact. Summary requests consume the shared budget, respect cancellation and leases, and must fit before a checkpoint commits. Restart restores the checkpoint. An oversized current turn fails visibly. Manual `/compact` creates a continuation session. The completed run in Activity shows its session ID for use with `/resume ID`. Add a focus, for example `/compact preserve the migration steps and unresolved test failures`, to guide each part of the summary. See the [compaction contract](docs/specs/auto-compaction.md).
 
 The shared host supports local TUI connections over authenticated Unix sockets, durable command receipts and recovery without replaying unknown outcomes. Start `pnpm start --host --demo`, then `pnpm start --attach` in another terminal with identical `--cwd` and `--home` values. Ctrl+D detaches the TUI while work continues. See the [shared-host guide](docs/shared-host.md).
 

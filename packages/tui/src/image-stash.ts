@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join } from "node:path";
+import { basename, extname, isAbsolute, join } from "node:path";
 import { sensitivePath } from "../../tools/src/workspace.ts";
 import { sha256Hex } from "../../core/src/util.ts";
 
@@ -36,21 +37,25 @@ export const stashDirectory = () => join(tmpdir(), "hikaro-images");
  * Returns the original path when the file is not a plain image to copy.
  */
 export function stashImage(path: string, directory = stashDirectory()) {
+  // Relative references resolve against the session workspace when submitted.
+  if (!isAbsolute(path)) return path;
   try {
     const real = realpathSync(path);
     // Sensitive locations stay on the normal approval path at send time.
     if (sensitivePath.test(path) || sensitivePath.test(real)) return path;
-    if (real.startsWith(directory + "/")) return path;
+    if (existsSync(directory) && real.startsWith(realpathSync(directory) + "/"))
+      return path;
     const info = statSync(real);
     if (!info.isFile() || info.size > readLimit) return path;
     const bytes = readFileSync(real);
     if (!looksLikeImage(bytes)) return path;
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     chmodSync(directory, 0o700);
-    const name = basename(real, extname(real)).replace(
-      /[^\p{L}\p{N}._ -]/gu,
-      "_",
-    );
+    // Leave room for the hash and extension even with four-byte Unicode letters.
+    const name = Array.from(basename(real, extname(real)))
+      .slice(0, 40)
+      .join("")
+      .replace(/[^\p{L}\p{N}._ -]/gu, "_");
     const stem = join(directory, `${sha256Hex(bytes).slice(0, 12)}-${name}`);
     if (bytes.length > sendLimit && process.platform === "darwin") {
       const target = `${stem}.jpg`;

@@ -263,7 +263,11 @@ export class AttachedNavigation {
     if (command === "/export") {
       const result = await this.request<{ path: string }>(
         "session.export.file",
-        { sessionId: id, includeThinking: this.preferences.showThinking },
+        {
+          sessionId: id,
+          includeThinking: (this.sessions?.preferences?.() ?? this.preferences)
+            .showThinking,
+        },
       );
       this.view.notice(
         `Exported: ${result.path}\nIf an .assets folder is present beside the Markdown, copy it together with the file.`,

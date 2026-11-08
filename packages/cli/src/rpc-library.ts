@@ -56,6 +56,8 @@ export async function libraryRequest(
             : { provider, model },
         );
     }
+    case "context.checkpoint":
+      return runtime.store.contextCheckpoint((await selected()).id);
     case "context.usage":
       return (await runtime.agent(await selected())).contextUsage();
     case "messages.search": {
