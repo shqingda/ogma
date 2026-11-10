@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Removed the Pi process integration: `--backend pi`, `--install-pi`, `--pi-command`, the Pi extension (`/hikaro` inside Pi) and its `pi-bridge.json` settings. Hikaro keeps using `pi-ai` and `pi-tui` as libraries. To unregister an existing entry, run `pi remove ~/.hikaro/pi-extension.mjs` and delete that file.
+
 ## 0.4.0 — 2026-11-01
 
 - Enter while running interjects, as in Codex: a reply the model is still thinking or writing is cut short (what it wrote is kept) and it answers again with your message. A running tool is never interrupted; the instruction applies once it finishes and the step's remaining tool calls are skipped. `/follow` and Ctrl+X Enter queue instead.

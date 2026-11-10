@@ -231,8 +231,6 @@ importers:
 
   packages/host: {}
 
-  packages/pi-bridge: {}
-
   packages/protocol: {}
 
   packages/provider-pi: {}

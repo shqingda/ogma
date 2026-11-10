@@ -6,7 +6,7 @@ import {
 } from "../packages/tui/src/commands.ts";
 
 it("keeps completion and help on the same per-mode list", () => {
-  for (const mode of ["native", "attached", "pi"] as const) {
+  for (const mode of ["native", "attached"] as const) {
     const help = commandHelp(mode);
     for (const { name } of commandCompletions(mode))
       expect(help).toContain(`/${name}`);
@@ -14,7 +14,6 @@ it("keeps completion and help on the same per-mode list", () => {
   expect(commandHelp("native")).toContain("/questions");
   expect(commandHelp("attached")).not.toContain("/questions");
   expect(commandHelp("attached")).toContain("/delete");
-  expect(commandHelp("pi")).not.toContain("/sessions");
   expect(commandCompletions("native").map((c) => c.name)).not.toContain(
     "login",
   );

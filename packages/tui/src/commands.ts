@@ -1,5 +1,5 @@
 /** Where a slash command runs. View commands are handled by HikaroView itself. */
-export type CommandMode = "native" | "attached" | "pi";
+export type CommandMode = "native" | "attached";
 
 type Group = "Session" | "Work" | "Model" | "View" | "Host";
 
@@ -13,7 +13,6 @@ type CommandSpec = {
 };
 
 const local = ["native", "attached"] as const;
-const all = ["native", "attached", "pi"] as const;
 
 /**
  * The single list of built-in slash commands. Completion, /help and each
@@ -167,34 +166,34 @@ export const commandSpecs = [
     usage: "TEXT",
     description: "Add instructions to the running task",
     group: "Work",
-    modes: all,
+    modes: local,
   },
   {
     name: "follow",
     description: "Toggle whether Enter queues or steers during a run",
     group: "Work",
-    modes: all,
+    modes: local,
   },
   {
     name: "model",
     usage: "[PROVIDER/MODEL]",
     description: "Select a model or connect a provider",
     group: "Model",
-    modes: all,
+    modes: local,
   },
   {
     name: "login",
     usage: "[PROVIDER]",
     description: "Sign in to a provider",
     group: "Model",
-    modes: all,
+    modes: local,
   },
   {
     name: "logout",
     usage: "[PROVIDER]",
     description: "Remove a saved provider sign-in",
     group: "Model",
-    modes: all,
+    modes: local,
   },
   {
     name: "context",
@@ -253,39 +252,39 @@ export const commandSpecs = [
     name: "tools",
     description: "Toggle tool details",
     group: "View",
-    modes: all,
+    modes: local,
   },
   {
     name: "older",
     description: "Previous history page",
     group: "View",
-    modes: all,
+    modes: local,
   },
   {
     name: "newer",
     description: "Next history page",
     group: "View",
-    modes: all,
+    modes: local,
   },
   {
     name: "latest",
     description: "Return to the latest messages",
     group: "View",
-    modes: all,
+    modes: local,
   },
   {
     name: "read",
     usage: "NUMBER PART",
     description: "Read a part of a long message",
     group: "View",
-    modes: all,
+    modes: local,
   },
-  { name: "quit", description: "Exit", group: "View", modes: all },
+  { name: "quit", description: "Exit", group: "View", modes: local },
   {
     name: "exit",
     description: "Exit, same as /quit",
     group: "View",
-    modes: all,
+    modes: local,
   },
 ] as const satisfies readonly CommandSpec[];
 
@@ -321,7 +320,6 @@ const shortcuts: Record<CommandMode, string> = {
     "Enter sends · while a run is active Enter interjects, cutting the reply short; running tools finish first (/follow queues instead) · Ctrl+X Enter queues a separate task · Ctrl+C stops · Ctrl+D exits · Shift+Enter adds a line · Ctrl+P actions · Ctrl+O sessions · ![--unrestricted] COMMAND runs a shell command under the current permissions · @file attaches · click [Image #N] to preview · Ctrl+Z undoes",
   attached:
     "Enter sends · while a run is active Enter interjects, cutting the reply short; running tools finish first (/follow queues instead) · Ctrl+X Enter queues a separate task · Ctrl+C stops the selected task · Ctrl+D detaches · Ctrl+P actions · Ctrl+O sessions · ![--unrestricted] COMMAND runs on the host under its approvals · @file attaches local files · click [Image #N] to preview · Ctrl+Z undoes",
-  pi: "Enter sends · Ctrl+C stops · /back returns to Pi",
 };
 
 /** /help text for a mode, grouped, generated from the same list as completion. */

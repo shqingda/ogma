@@ -17,8 +17,7 @@ retains its palette, editor, rendering, approval, performance and Pi boundaries.
   Closing a view does not stop execution. Offline actions are never replayed automatically.
 - Model selection and provider login/relogin/logout share /model; old authentication commands
   are compatibility routes. Credentials retain their real home and backend ownership.
-- Native and attached provide the full workbench; external Pi and embedded Hikaro expose only
-  their capabilities. Pi supplies the embedded TUI instance; /back remains available.
+- Native and attached provide the full workbench.
 - New run-bound steering is additive and negotiated; no session database format change.
 
 ## Verification
@@ -26,5 +25,5 @@ retains its palette, editor, rendering, approval, performance and Pi boundaries.
 Sizes: 144x40, 120x40, 80x24, 60x18, 40x12; dark/light/transparent/NO_COLOR.
 Verify CJK/IME, emoji, selection, paste, undo, completion, focus, scrolling, concurrent
 tools, background approvals, model/auth races and disconnect recovery. Run focused tests,
-pnpm check, pnpm test:pi and existing startup/attached/stream gates without weakening them.
+pnpm check and existing startup/attached/stream gates without weakening them.
 Record actual PTY evidence separately from component fixtures and human-only checks.

@@ -13,10 +13,6 @@
     "types": ["node"],
     "lib": ["ES2023", "DOM"]
   },
-  "include": [
-    "packages/**/*.ts",
-    "tests/**/*.ts",
-    "extensions/**/*.ts"
-  ],
+  "include": ["packages/**/*.ts", "tests/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -29,7 +29,6 @@ export default function setup() {
   } catch {}
   const sources = Math.max(
     newest("packages"),
-    newest("extensions"),
     ...[
       "scripts/build.mjs",
       "scripts/build-options.mjs",

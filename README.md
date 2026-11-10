@@ -1,6 +1,6 @@
 # hikaro
 
-Independent TypeScript coding agent with a fullscreen TUI and bidirectional Pi integration. See [TODO.md](TODO.md) for implementation and acceptance status.
+Independent TypeScript coding agent with a fullscreen TUI. See [TODO.md](TODO.md) for implementation and acceptance status.
 
 ## Run
 
@@ -55,7 +55,7 @@ Native TUI permissions default to **Ask for approval**: workspace file edits and
 
 When approval is needed in the foreground session, its work area shows the tool, target or command, and reason. Background approvals add a Needs attention badge; they do not take the current input focus. Use ↑/↓ to choose **Allow once** or **Deny**, then Enter; Esc or Ctrl+C denies. PgUp/PgDn scroll long details. Your draft stays intact. If the window cannot show the controls and details, resize it before allowing. Ordinary workspace files such as `README.md` do not require manual approval in **Approve for me**; a guessed path outside the workspace still does.
 
-Noninteractive/RPC hosts keep the existing `--trust` and per-operation approval behavior; they do not inherit the TUI's saved mode. Third-party in-process plugins are trusted code. The external Pi backend owns its own permissions; Hikaro's selector cannot change those.
+Noninteractive/RPC hosts keep the existing `--trust` and per-operation approval behavior; they do not inherit the TUI's saved mode. Third-party in-process plugins are trusted code.
 
 The current permission mode stays visible independently of the usage footer. Short menus use arrow keys without a search field; model, provider and session lists retain search. Settings keep the selected row after each save.
 
@@ -75,7 +75,7 @@ The header displays workspace information only. Commands (Ctrl+P) opens models, 
 
 Running Enter interjects into the observed run, as in Codex: a reply the model is still streaming or thinking is cut short (what it already wrote is kept) and the model answers again with the instruction. A running tool is never interrupted; the instruction applies once it finishes, the step's remaining tool calls are skipped with paired results and the model sees the instruction on its next turn. `/follow` makes Enter queue a separate task instead. Submitted, applied and unapplied states follow durable receipts and consumption events. A run ending concurrently preserves the draft rather than silently starting another task. Reconnection never resends an uncertain prompt, intervention or approval automatically.
 
-`/model` includes Models and Providers with a continuous return path. Disconnect removes the saved local credential, not a remote token; environment credentials can remain active. Saved credential metadata is not proof that a service call succeeded. The external Pi backend exposes its real model RPC and displays **Managed by Pi** for authentication and permissions. The embedded Hikaro view uses its own Hikaro backend and retains `/back`.
+`/model` includes Models and Providers with a continuous return path. Disconnect removes the saved local credential, not a remote token; environment credentials can remain active. Saved credential metadata is not proof that a service call succeeded.
 
 ## Terminal controls
 
@@ -134,51 +134,20 @@ Usage and model-call/cost budgets belong to the in-memory Agent and its shared c
 
 The shared host supports local TUI connections over authenticated Unix sockets, durable command receipts and recovery without replaying unknown outcomes. Start `pnpm start --host --demo`, then `pnpm start --attach` in another terminal with identical `--cwd` and `--home` values. Ctrl+D detaches the TUI while work continues. See the [shared-host guide](docs/shared-host.md).
 
-## Pi integration
+## Pi libraries
 
-Hikaro uses `pi-ai` and `pi-tui`, but **does not use Pi's agent loop**.
+Hikaro uses [`pi-ai`](https://github.com/earendil-works/pi) for model access and
+credentials and `pi-tui` for terminal rendering. It runs its own agent loop and
+does not launch, embed or talk to the Pi coding agent.
 
 Hikaro owns its workbench presentation: a single horizon above the editor,
 YOU/HIKARO message labels, compact tool summaries, searchable menus and a
 persistent execution/permissions bar. `/tools` also expands results already
 loaded in the view. Menus show full selected-item descriptions with PgUp/PgDn;
 approval panels select **Deny** initially. The theme follows the terminal's
-light/dark background and honors `NO_COLOR`. Native, attached and Pi-backed
-views share this presentation; the embedded Pi view uses the same theme and
-editor while keeping its existing capabilities and `/back` action.
-See the [interface contract](docs/specs/tui-workbench.md) and
+light/dark background and honors `NO_COLOR`. Native and attached views share
+this presentation. See the [interface contract](docs/specs/tui-workbench.md) and
 [validation record](docs/validation/workbench-20261030.md).
-
-```sh
-hikaro --install-pi                         # Persistent Pi entry; opens Hikaro by default
-hikaro --install-pi --pi-command /path/to/pi --home /path/to/hikaro-home
-pi                                         # Automatically enter the installed Hikaro view
-pi --pi-native                             # Stay in native Pi for this launch
-hikaro --backend pi                         # Hikaro interface, external Pi execution
-```
-
-For a source checkout, run `pnpm build`, then use `pnpm start --install-pi`.
-The installer probes `pi --version` and Pi's public `get_state` contract, then uses
-Pi's official `install` command to register a small owned entry in the selected
-Hikaro home. `--home` selects Hikaro data, not Pi's profile. Pi chooses its profile
-normally (or through `PI_CODING_AGENT_DIR`). Other Hikaro bridge settings are
-preserved, and automatic entry is enabled only after installation succeeds.
-
-The extension loads from the current Hikaro installation, without copying a
-second package or bundling Pi's TUI. **After upgrading or moving Hikaro, rerun the
-same `--install-pi` command with the same home** to update its entry. To remove the
-registration, run `pi remove /absolute/hikaro-home/pi-extension.mjs`.
-
-Inside Pi, `/hikaro` opens the view, `/hikaro default on` and `/hikaro default off`
-control subsequent automatic entry, and `/back` returns to Pi. Automatic entry
-only runs in interactive Pi, once per process. A one-off source extension remains
-available with `pi -e /absolute/path/hikaro/extensions/pi/index.ts`.
-
-Compatibility is validated against **Pi 1.4.0's public RPC and extension
-interfaces**. Other version lines display a warning and must pass the basic RPC
-contract before connecting. Failures never silently execute a prompt with another
-agent. Pi executable extensions are not interchangeable with Hikaro plugins;
-external Pi owns its permissions and sandbox.
 
 ## Optional integrations
 
