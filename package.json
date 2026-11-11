@@ -41,8 +41,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.81",
-    "@earendil-works/pi-ai": "1.4.0",
-    "@earendil-works/pi-tui": "1.4.0",
+    "@earendil-works/pi-ai": "1.5.2",
+    "@earendil-works/pi-tui": "1.5.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/keyring": "2.1.2",
     "ajv": "8.20.0",
