@@ -333,7 +333,7 @@ export class HikaroView {
       });
     this.editor.onChange = () => {
       if (this.syncingImages || this.disposed) return;
-      // Replacing recalled text with chips would exit Pi's history navigation.
+      // Replacing recalled text with chips would exit the editor's history navigation.
       if (!this.editor.handlingHistoryKey) this.syncImageChips();
       options.onDraftChange?.(this.canonicalDraft());
     };

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Upgraded `pi-ai` and `pi-tui` to 1.5.2. The message editor is now vendored from pi-tui 1.5.2 (`packages/tui/src/vendor/pi-tui`, MIT), so Hikaro extends it through normal overrides instead of patching private members; all other pi-tui imports go through `packages/tui/src/kernel.ts`.
 - `/model` opens on Providers until a provider is connected, then shows the models of the provider you signed in to. The Models list only includes connected providers (signed in or configured through the environment).
 - Removed the Pi process integration: `--backend pi`, `--install-pi`, `--pi-command`, the Pi extension (`/hikaro` inside Pi) and its `pi-bridge.json` settings. Hikaro keeps using `pi-ai` and `pi-tui` as libraries. To unregister an existing entry, run `pi remove ~/.hikaro/pi-extension.mjs` and delete that file.
 

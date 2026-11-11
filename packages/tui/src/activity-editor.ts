@@ -17,10 +17,9 @@ export const editorChromeRows = 3;
 
 const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-type Segment = { segment: string; index: number; input?: string };
-type Segmenter = (text: string, mode: "grapheme" | "word") => Iterable<Segment>;
+type Segment = Intl.SegmentData;
 
-/** Merge each known `[Image #N]` token into one segment, as Pi does for paste markers. */
+/** Merge each known `[Image #N]` token into one segment, as the editor does for paste markers. */
 function mergeTokens(
   segments: Iterable<Segment>,
   text: string,
@@ -56,7 +55,7 @@ import { stripVTControlCharacters } from "node:util";
 // Used only inside super.render(); never returned to the terminal.
 const bottomBoundary = "\0hikaro-editor-bottom\0";
 
-/** Pi keeps editing and completion; this viewport owns the visible chrome and rows. */
+/** The vendored editor keeps editing and completion; this viewport owns the visible chrome and rows. */
 export class ActivityEditor extends Editor {
   private label = "Message";
   private hint = "Enter send · / commands · @ files";
@@ -81,15 +80,15 @@ export class ActivityEditor extends Editor {
     options: ConstructorParameters<typeof Editor>[2] = {},
   ) {
     super(tui, theme, { ...options, paddingX: 1, autocompleteMaxVisible: 5 });
-    // Pi keeps segmentation private; wrap it so image tokens move and delete whole.
-    const self = this as unknown as { segment: Segmenter };
-    const base = self.segment.bind(this);
-    self.segment = (text, mode) =>
-      mergeTokens(
-        base(text, mode),
-        text,
-        this.chips.map((chip) => `[${chip.label}]`),
-      );
+  }
+
+  /** Image tokens move and delete whole, like paste markers. */
+  protected override segment(text: string, mode: "word" | "grapheme") {
+    return mergeTokens(
+      super.segment(text, mode),
+      text,
+      this.chips.map((chip) => `[${chip.label}]`),
+    );
   }
 
   setHint(text: string) {
@@ -178,7 +177,7 @@ export class ActivityEditor extends Editor {
 
   override render(width: number) {
     this.setAutocompleteMaxVisible(this.tui.terminal.rows < 18 ? 3 : 5);
-    // Ask Pi for its cursor marker even when a panel has focus, solely to keep
+    // Ask the editor for its cursor marker even when a panel has focus, solely to keep
     // the viewport anchored. Strip it again before returning an unfocused view.
     const focused = this.focused;
     let source: string[];

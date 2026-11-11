@@ -13,6 +13,7 @@ The TUI is active; Pi is used only through the `pi-ai` and `pi-tui` libraries. S
 - `runtime`: composes the host and official plugins. It does not render UI.
 - `protocol`: bounded JSONL, stable command IDs, independent client scopes, public projections.
 - `tui`: renders execution state and handles terminal interaction.
+  It imports pi-tui only through `kernel.ts`; the editor is vendored under `vendor/pi-tui` (see its README for provenance and upgrade steps).
 
 ## Defects corrected during review
 
