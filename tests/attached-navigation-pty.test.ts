@@ -243,8 +243,9 @@ it("navigates sessions, model/defaults, settings, resources and login from the a
     await wait("plugins.invoke · completed", send("plugins.invoke"));
     await wait("Operation outcome", send("\r"));
     await wait("Original session opened", send("\x1b[B\r"));
-    await wait("Select model", send("/model\r"));
-    await wait("Offline demo", send("demo/offline"));
+    // Only connected providers and the credential-free demo are listed.
+    await wait("Offline demo", send("/model\r"));
+    send("demo/offline");
     await wait("Active model: demo/offline", send("\r"));
     await wait("/context-window · active", send("/context-window active\r"));
     await wait("applied to this session", send("\x1b[B\r"));

@@ -415,7 +415,12 @@ describe("TUI interaction fixes", () => {
       signal: fixture.abort.signal,
       close,
     });
-    const catalog = { available: () => loading } as unknown as ProviderCatalog;
+    const catalog = {
+      available: () => loading,
+      providers: async () => [
+        { id: "demo", name: "Demo", configured: true, methods: [] },
+      ],
+    } as unknown as ProviderCatalog;
     const select = vi.fn();
     const work = openModelPicker(fixture.view, catalog, select);
     fixture.abort.abort();

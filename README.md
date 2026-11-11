@@ -75,7 +75,7 @@ The header displays workspace information only. Commands (Ctrl+P) opens models, 
 
 Running Enter interjects into the observed run, as in Codex: a reply the model is still streaming or thinking is cut short (what it already wrote is kept) and the model answers again with the instruction. A running tool is never interrupted; the instruction applies once it finishes, the step's remaining tool calls are skipped with paired results and the model sees the instruction on its next turn. `/follow` makes Enter queue a separate task instead. Submitted, applied and unapplied states follow durable receipts and consumption events. A run ending concurrently preserves the draft rather than silently starting another task. Reconnection never resends an uncertain prompt, intervention or approval automatically.
 
-`/model` includes Models and Providers with a continuous return path. Disconnect removes the saved local credential, not a remote token; environment credentials can remain active. Saved credential metadata is not proof that a service call succeeded.
+`/model` includes Models and Providers with a continuous return path. When no provider is connected yet it opens on Providers, and after sign-in it lists that provider's models. Models lists only connected providers (signed in or configured through the environment); choose a provider under Providers to browse its models before connecting. Disconnect removes the saved local credential, not a remote token; environment credentials can remain active. Saved credential metadata is not proof that a service call succeeded.
 
 ## Terminal controls
 
