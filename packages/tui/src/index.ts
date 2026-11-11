@@ -47,7 +47,6 @@ import type {
   FileInput,
   PermissionRequest,
 } from "../../core/src/types.ts";
-import type { PiUIResponse } from "../../pi-bridge/src/index.ts";
 
 import {
   accent,
@@ -74,15 +73,6 @@ type HistoryPage = {
   hasOlder: boolean;
   hasNewer: boolean;
 };
-type Dialog = {
-  id: string;
-  method: string;
-  title?: string;
-  message?: string;
-  options?: string[];
-  prefill?: string;
-  timeout?: number;
-};
 function toolTarget(value: unknown): string {
   if (!value || typeof value !== "object") return "";
   const args = value as Record<string, unknown>;
@@ -94,10 +84,6 @@ function toolTarget(value: unknown): string {
         .slice(0, 240)
     : "";
 }
-
-type UIBackend = AgentBackend & {
-  respondToUI?(id: string, response: PiUIResponse): Promise<void>;
-};
 
 const attachmentsNeedQueue =
   "Attachments can't steer a running task. Press Ctrl+X then Enter to queue it; your draft is kept.";
@@ -235,23 +221,17 @@ export class HikaroView {
     cleanup: () => void;
     panel: ApprovalPanel;
   };
-  private dialog?: Dialog;
-  private dialogs: Dialog[] = [];
-  private dialogTimer?: ReturnType<typeof setTimeout>;
-  private dialogSavedText = "";
-  private restoreDialogEditor?: () => void;
   private unsubscribe?: () => void;
   private removeInput: () => void;
   private detail = false;
   private preferences = { ...defaultTuiPreferences };
   private thinkingDraft?: Text;
   private thinkingText = "";
-  private backend?: UIBackend;
+  private backend?: AgentBackend;
   private history = { hasOlder: false, hasNewer: false };
   private historyLoading = false;
   private pendingMessages = false;
   private welcome?: Text;
-  private status = new Map<string, string>();
   private tools = new Map<string, MessageComponent>();
   private activeTools = new Map<string, string>();
   private toolTargets = new Map<string, string>();
@@ -344,18 +324,15 @@ export class HikaroView {
       { paddingX: 1 },
     );
     this.editor.onOpenImage = (chip) => this.previewImage(chip);
-    // Ctrl+Z undoes like other editors; Pi keeps its own bindings.
+    // Ctrl+Z undoes like other editors unless the user rebound it.
     const keys = getKeybindings();
-    if (
-      options.commandMode !== "pi" &&
-      !keys.getUserBindings()["tui.editor.undo"]
-    )
+    if (!keys.getUserBindings()["tui.editor.undo"])
       keys.setUserBindings({
         ...keys.getUserBindings(),
         "tui.editor.undo": ["ctrl+-", "ctrl+z"],
       });
     this.editor.onChange = () => {
-      if (this.syncingImages || this.dialog || this.disposed) return;
+      if (this.syncingImages || this.disposed) return;
       // Replacing recalled text with chips would exit Pi's history navigation.
       if (!this.editor.handlingHistoryKey) this.syncImageChips();
       options.onDraftChange?.(this.canonicalDraft());
@@ -550,10 +527,6 @@ export class HikaroView {
     this.editor.onSubmit = (text) => {
       if (this.disposed) return;
       if (this.approval) return;
-      if (this.dialog) {
-        void this.answerDialog(text);
-        return;
-      }
       if (!text.trim()) return;
       this.setError("");
       const submitted = textWithImageReferences(text, this.imageChips);
@@ -660,12 +633,7 @@ export class HikaroView {
         options.onExit();
         return { consume: true };
       }
-      if (
-        !this.approval &&
-        !this.dialog &&
-        !this.modelPanel &&
-        !this.preparingPrompt
-      ) {
+      if (!this.approval && !this.modelPanel && !this.preparingPrompt) {
         if (matchesKey(data, "ctrl+p")) {
           void this.openActions();
           return { consume: true };
@@ -751,16 +719,11 @@ export class HikaroView {
         return undefined;
       }
       if (matchesKey(data, "ctrl+c")) {
-        if (this.dialog) void this.answerDialog(undefined);
-        else if (this.busy)
+        if (this.busy)
           void this.actions
             .run("stop")
             .catch((error) => this.setError(String(error)));
         else options.onExit();
-        return { consume: true };
-      }
-      if (matchesKey(data, "escape") && this.dialog) {
-        void this.answerDialog(undefined);
         return { consume: true };
       }
       if (matchesKey(data, "escape") && this.frame.tab !== "Conversation") {
@@ -770,7 +733,7 @@ export class HikaroView {
           return { consume: true };
         }
       }
-      if (matchesKey(data, "ctrl+d") && !this.dialog) {
+      if (matchesKey(data, "ctrl+d")) {
         options.onExit();
         return { consume: true };
       }
@@ -783,7 +746,6 @@ export class HikaroView {
       this.parkedFocus = this.tui.getFocusedComponent() ?? undefined;
     this.visible = active;
     if (active) {
-      this.nextDialog();
       this.presentApproval();
       this.tui.setFocus(
         this.approval?.panel ??
@@ -1172,8 +1134,6 @@ export class HikaroView {
   bind(backend: AgentBackend) {
     this.unsubscribe?.();
     this.answer(false);
-    this.closeDialog();
-    this.dialogs = [];
     this.backend = backend;
     this.busy = false;
     this.phase = "Ready";
@@ -1702,27 +1662,6 @@ export class HikaroView {
         this.tui.terminal.write("\x07");
     } else if (event.type === "notice")
       this.notice(String(event.data.text ?? ""));
-    else if (event.type === "ui.request") {
-      this.dialogs.push(event.data as Dialog);
-      this.nextDialog();
-    } else if (event.type === "ui.closed") {
-      this.dialogs = this.dialogs.filter(
-        (dialog) => dialog.id !== event.data.id,
-      );
-      if (this.dialog?.id === event.data.id) {
-        this.closeDialog();
-        this.nextDialog();
-      }
-    } else if (event.type === "ui.editor" && !this.dialog && !this.approval)
-      this.editor.setText(String(event.data.text ?? ""));
-    else if (event.type === "ui.status") {
-      const key = String(event.data.key);
-      if (event.data.text)
-        this.status.set(key, sanitize(String(event.data.text)).slice(0, 200));
-      else this.status.delete(key);
-      while (this.status.size > 8)
-        this.status.delete(this.status.keys().next().value!);
-    }
     this.updateFooter();
     if (!["text.delta", "thinking.delta"].includes(event.type))
       this.options.onStateChange?.();
@@ -1735,69 +1674,6 @@ export class HikaroView {
     this.tui.requestRender();
   }
 
-  private nextDialog() {
-    if (!this.visible || this.dialog || this.approval || !this.dialogs.length)
-      return;
-    this.dialog = this.dialogs.shift()!;
-    this.dialogSavedText = this.editor.getExpandedText();
-    this.restoreDialogEditor = this.editor.setTemporaryText(
-      this.dialog.prefill ?? "",
-    );
-    this.notice(
-      `${this.dialog.title ?? "Pi extension"}${this.dialog.message ? "\n" + this.dialog.message : ""}` +
-        (this.dialog.options
-          ? "\n" +
-            this.dialog.options
-              .map((option, index) => `${index + 1}. ${option}`)
-              .join("\n")
-          : ""),
-    );
-    if (this.dialog.timeout !== undefined) {
-      this.dialogTimer = setTimeout(
-        () => {
-          void this.answerDialog(undefined);
-        },
-        Math.max(0, this.dialog.timeout),
-      );
-      this.dialogTimer.unref();
-    }
-    this.updateFooter();
-  }
-  private closeDialog() {
-    clearTimeout(this.dialogTimer);
-    this.dialogTimer = undefined;
-    this.restoreDialogEditor?.();
-    this.restoreDialogEditor = undefined;
-    this.dialog = undefined;
-  }
-  private async answerDialog(text: string | undefined) {
-    const dialog = this.dialog;
-    if (!dialog) return;
-    let response: PiUIResponse = { cancelled: true };
-    if (text !== undefined) {
-      if (dialog.method === "confirm")
-        response = { confirmed: /^(yes|y|allow)$/i.test(text.trim()) };
-      else if (dialog.method === "select") {
-        const value = dialog.options?.[Number(text) - 1] ?? text;
-        if (!dialog.options?.includes(value)) {
-          this.notice("Enter a listed option or its number. Esc cancels.");
-          return;
-        }
-        response = { value };
-      } else response = { value: text };
-    }
-    this.closeDialog();
-    this.updateFooter();
-    this.tui.requestRender();
-    try {
-      await this.backend?.respondToUI?.(dialog.id, response);
-    } catch (error) {
-      this.setError(String(error));
-    }
-    this.nextDialog();
-    this.updateFooter();
-    this.tui.requestRender();
-  }
   /** Show an image chip inside the terminal; Esc closes, O opens the system viewer. */
   previewImage(chip: ImageChip) {
     const path = chip.path.startsWith("~/")
@@ -1824,10 +1700,7 @@ export class HikaroView {
       },
       () => this.tui.requestRender(),
       close,
-      () =>
-        void openImage(path).catch((error) =>
-          this.setError(String(error)),
-        ),
+      () => void openImage(path).catch((error) => this.setError(String(error))),
       undefined,
       chip.source ?? chip.path,
     );
@@ -1854,7 +1727,7 @@ export class HikaroView {
   }
   canonicalDraft() {
     return textWithImageReferences(
-      this.dialog ? this.dialogSavedText : this.editor.getExpandedText(),
+      this.editor.getExpandedText(),
       this.imageChips,
     );
   }
@@ -1935,11 +1808,9 @@ export class HikaroView {
     this.editor.setBodyRows(this.modelPanel || this.approval ? 1 : undefined);
     if (this.approval) this.phase = "Waiting for approval";
     else if (this.preparingPrompt) this.phase = "Loading attachments";
-    else if (this.dialog) this.phase = "Waiting for input";
     else if (this.busy) this.phase = this.activity;
     else if (
       this.phase === "Waiting for approval" ||
-      this.phase === "Waiting for input" ||
       this.phase === "Loading attachments"
     )
       this.phase = "Ready";
@@ -1955,20 +1826,15 @@ export class HikaroView {
     this.editor.setHint(
       this.modelPanel || this.approval
         ? "Close the panel to continue editing"
-        : this.dialog
-          ? this.dialog.method === "confirm"
-            ? "Type yes to confirm · Esc cancels"
-            : "Enter submits · Esc cancels"
-          : this.busy
-            ? this.preferences.followUp || !this.options.onSteer
-              ? "Ctrl+C stop · Enter queues the next task · /follow to steer"
-              : "Ctrl+C stop · Enter interjects now · /follow to queue"
-            : `Enter send · Ctrl+P commands · @ files${this.status.size ? " · " + [...this.status.values()].join(" · ") : ""}`,
+        : this.busy
+          ? this.preferences.followUp || !this.options.onSteer
+            ? "Ctrl+C stop · Enter queues the next task · /follow to steer"
+            : "Ctrl+C stop · Enter interjects now · /follow to queue"
+          : "Enter send · Ctrl+P commands · @ files",
     );
     const showActivity =
       !this.disposed &&
       !this.approval &&
-      !this.dialog &&
       !this.modelPanel &&
       (!!this.preparingPrompt || this.busy);
     this.editor.setActivity(
@@ -1986,7 +1852,6 @@ export class HikaroView {
     if (
       !this.visible ||
       this.approval ||
-      this.dialog ||
       (this.modelPanel && this.panelYieldsToApproval)
     ) {
       return new Promise((resolve) => {
@@ -2043,13 +1908,7 @@ export class HikaroView {
     });
   }
   private presentApproval() {
-    if (
-      !this.visible ||
-      this.approval ||
-      this.modelPanel ||
-      this.dialog ||
-      this.disposed
-    )
+    if (!this.visible || this.approval || this.modelPanel || this.disposed)
       return;
     const pending = this.pendingApprovals.shift();
     if (pending)
@@ -2067,7 +1926,6 @@ export class HikaroView {
       approval.cleanup();
       approval.resolve(value);
     }
-    this.nextDialog();
     this.presentApproval();
     this.updateFooter();
     this.options.onStateChange?.();
@@ -2085,12 +1943,6 @@ export class HikaroView {
     this.editor.dispose();
     this.removeInput();
     this.unsubscribe?.();
-    this.dialogs = [];
-    if (this.dialog)
-      void this.backend
-        ?.respondToUI?.(this.dialog.id, { cancelled: true })
-        .catch(() => {});
-    this.closeDialog();
     this.answer(false);
     this.content.clear();
     this.tools.clear();

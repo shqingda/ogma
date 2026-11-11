@@ -33,7 +33,6 @@
     "postinstall": "node scripts/prepare-native.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:pi": "pnpm build && node scripts/pi-smoke.mjs",
     "release:pack": "pnpm ci:check && node scripts/checked-release.mjs pack",
     "release:cli": "pnpm ci:check && node scripts/checked-release.mjs cli",
     "check:release": "node --import tsx scripts/check-release.mjs",

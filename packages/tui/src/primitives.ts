@@ -2,8 +2,7 @@
 export { TuiAltScreen } from "@earendil-works/pi-tui/dist/tui-alt-screen.js";
 export { ProcessTerminal } from "@earendil-works/pi-tui/dist/terminal.js";
 export { Container, CURSOR_MARKER } from "@earendil-works/pi-tui/dist/tui.js";
-// The Pi package root does not export these markers, and the Pi extension
-// build rewrites every pi-tui import to that root. Keep the literal values.
+// pi-tui does not export these markers; they must match its editor's values.
 export const FAKE_CURSOR_START = "\x1b_pi:fc\x07";
 export const FAKE_CURSOR_END = "\x1b_pi:/fc\x07";
 export { Text } from "@earendil-works/pi-tui/dist/components/text.js";

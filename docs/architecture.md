@@ -1,6 +1,6 @@
 # Current scope
 
-TUI and bidirectional Pi integration are active. Session grants, approval authority and reconnect/unknown-outcome recovery are implemented; see the [shared-host guide](shared-host.md). Cloud deployment remains optional. [TODO.md](../TODO.md) is the current implementation ledger.
+The TUI is active; Pi is used only through the `pi-ai` and `pi-tui` libraries. Session grants, approval authority and reconnect/unknown-outcome recovery are implemented; see the [shared-host guide](shared-host.md). Cloud deployment remains optional. [TODO.md](../TODO.md) is the current implementation ledger.
 
 # Implementation and design review
 
@@ -13,7 +13,6 @@ TUI and bidirectional Pi integration are active. Session grants, approval author
 - `runtime`: composes the host and official plugins. It does not render UI.
 - `protocol`: bounded JSONL, stable command IDs, independent client scopes, public projections.
 - `tui`: renders execution state and handles terminal interaction.
-- `pi-bridge`: external Pi adapter and an interactive Pi extension. Neither is required by the native core.
 
 ## Defects corrected during review
 
@@ -61,7 +60,7 @@ Keep completed Markdown components stable while text streams. Preserve the user'
 
 ## Task workbench boundaries
 
-`packages/cli` assembles the native, attached, external Pi and embedded entry adapters. `native-tui.ts` keeps one Agent and view per monitored session; `session-workspace.ts` serializes selection and capacity transitions without cancelling background runs. Attached views own stable client scopes, persisted scope/session mappings and independent receipts/drafts; layout and startup preferences retain their existing workspace home. There are at most eight monitored views, including hidden busy or attention-bearing sessions.
+`packages/cli` assembles the native, attached, RPC and one-shot entry adapters. `native-tui.ts` keeps one Agent and view per monitored session; `session-workspace.ts` serializes selection and capacity transitions without cancelling background runs. Attached views own stable client scopes, persisted scope/session mappings and independent receipts/drafts; layout and startup preferences retain their existing workspace home. There are at most eight monitored views, including hidden busy or attention-bearing sessions.
 
 `packages/tui` owns the action registry, responsive frame, focus, cached message/execution components, object list/detail readers and structured status. `workbench-sources.ts` adapts existing runtime/RPC changes, execution, plans and resources to UI objects. Viewing does not acquire a queue hold; mutations hold briefly, re-read identity/state, and release in finally. Host/session/connection changes invalidate pending actions; ordinary streamed event revisions do not. Closing a view, disconnecting, stopping a run and rejecting permission are distinct operations.
 
@@ -73,7 +72,7 @@ CLI migration: active `apps/cli` paths moved to `packages/cli`; the package name
 
 ## Commands, steering and project runtimes (2026-11-01)
 
-`packages/tui/src/commands.ts` is the single list of built-in slash commands, with each command's usage, group and the modes (native, attached, Pi) that offer it. Completion and `/help` are generated from it. Registry tests cover per-mode help/completion and argument parsing; workflow and input tests exercise actions and guard against accidental submission. Source-text searches for dispatcher `case` labels are not used as proof that a command is routed correctly.
+`packages/tui/src/commands.ts` is the single list of built-in slash commands, with each command's usage, group and the modes (native, attached) that offer it. Completion and `/help` are generated from it. Registry tests cover per-mode help/completion and argument parsing; workflow and input tests exercise actions and guard against accidental submission. Source-text searches for dispatcher `case` labels are not used as proof that a command is routed correctly.
 
 Steering follows Pi, Claude Code and Codex. Agent never aborts a running tool or stream for a new instruction. After each tool in a batch it checks the steering queue; when an instruction is ready, the batch's remaining calls receive a `Skipped` error result so every call stays paired, and the instruction is applied at the start of the next turn. Esc and Ctrl+C remain the explicit interrupt.
 

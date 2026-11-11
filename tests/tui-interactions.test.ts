@@ -210,59 +210,13 @@ it("cancels attachment preparation while retaining the input, even if the loader
   }
 });
 
-it("autosaves expanded paste text but excludes transient dialog answers", () => {
+it("autosaves expanded paste text", () => {
   const saved = vi.fn();
-  const { view, event } = interactionView(async () => {}, saved);
+  const { view } = interactionView(async () => {}, saved);
   try {
     const draft = "line of pasted content\n".repeat(30);
     view.editor.handleInput("\x1b[200~" + draft + "\x1b[201~");
     expect(saved).toHaveBeenLastCalledWith(draft);
-    view.editor.handleInput("\x01");
-    const cursor = view.editor.getCursor();
-    const displayed = view.editor.getText();
-    view.editor.addToHistory("Earlier conversation prompt");
-    event("ui.request", {
-      id: "private",
-      method: "input",
-      title: "Input",
-      prefill: "private-prefill",
-    });
-    view.editor.handleInput("\x1b[A");
-    view.editor.handleInput("\x1b[A");
-    expect(view.editor.getExpandedText()).toBe("private-prefill");
-    view.editor.handleInput("private-answer");
-    view.editor.handleInput("\x1a");
-    view.editor.handleInput("\x1a");
-    expect(view.editor.getExpandedText()).toBe("private-prefill");
-    view.editor.handleInput("private-answer");
-    expect(saved.mock.calls.every(([text]) => !text.includes("private"))).toBe(
-      true,
-    );
-    view.editor.handleInput("\x05");
-    view.editor.handleInput("\x15");
-    event("ui.request", {
-      id: "second",
-      method: "input",
-      prefill: "private-second",
-    });
-    event("ui.closed", { id: "private" });
-    expect(view.editor.getExpandedText()).toBe("private-second");
-    view.editor.handleInput("\x19");
-    view.editor.handleInput("\x1a");
-    expect(view.editor.getExpandedText()).toBe("private-second");
-    event("ui.closed", { id: "second" });
-    expect(view.editor.getExpandedText()).toBe(draft);
-    expect(view.editor.getText()).toBe(displayed);
-    expect(view.editor.getCursor()).toEqual(cursor);
-    view.editor.handleInput("\x1a");
-    expect(view.editor.getExpandedText()).toBe("");
-    view.editor.handleInput("\x19");
-    expect(view.editor.getExpandedText()).toBe("");
-    view.editor.handleInput("\x1b[A");
-    expect(view.editor.getExpandedText()).toBe("Earlier conversation prompt");
-    expect(saved.mock.calls.every(([text]) => !text.includes("private"))).toBe(
-      true,
-    );
   } finally {
     view.dispose();
   }
@@ -293,46 +247,6 @@ describe("TUI immediate cancellation feedback", () => {
       }
     },
   );
-
-  it("refreshes status before a cancelled dialog response completes", async () => {
-    const fixture = interactionView();
-    let finish!: () => void;
-    const response = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const respondToUI = vi.fn(() => response);
-    const backend = {
-      prompt: async () => {},
-      cancel: () => {},
-      steer: () => {},
-      subscribe: () => () => {},
-      respondToUI,
-    };
-    fixture.view.bind(backend);
-    try {
-      fixture.event("run.start");
-      fixture.view.editor.setText("Saved draft");
-      fixture.event("ui.request", {
-        id: "dialog",
-        method: "input",
-        title: "Extension input",
-      });
-      expect(fixture.view.footer.render(36).join("\n")).toContain(
-        "Waiting for input",
-      );
-      fixture.input("\x1b");
-      expect(fixture.view.editor.getText()).toBe("Saved draft");
-      expect(fixture.view.footer.render(36).join("\n")).toContain("Working");
-      expect(fixture.view.editor.render(36).join("\n")).toContain(
-        "Ctrl+C stop",
-      );
-      expect(respondToUI).toHaveBeenCalledWith("dialog", { cancelled: true });
-    } finally {
-      finish();
-      await response;
-      fixture.view.dispose();
-    }
-  });
 
   it("keeps cancellation quiet while showing actual prompt errors", async () => {
     for (const error of [
@@ -863,30 +777,33 @@ it("clears the new-messages notice once the transcript is back at the end", () =
   }
 });
 
-it.runIf(process.platform === "darwin")("previews relative images from the session workspace", async () => {
-  const cwd = await mkdtemp(join(tmpdir(), "hikaro-preview-workspace-"));
-  const { view } = interactionView(undefined, undefined, undefined, cwd);
-  try {
-    await writeFile(
-      join(cwd, "shot.png"),
-      Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
-        "base64",
-      ),
-    );
-    view.previewImage({ label: "Image #1", path: "shot.png" });
-    await vi.waitFor(() => {
-      const rendered = view.previewSlot.render(100).join("\n");
-      const screen = stripVTControlCharacters(rendered);
-      expect(screen).toContain("PNG · 1×1");
-      expect(screen).toContain("Path: shot.png");
-      expect(rendered).toMatch(/▀|\x1b_G/);
-    });
-  } finally {
-    view.dispose();
-    await rm(cwd, { recursive: true, force: true });
-  }
-});
+it.runIf(process.platform === "darwin")(
+  "previews relative images from the session workspace",
+  async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "hikaro-preview-workspace-"));
+    const { view } = interactionView(undefined, undefined, undefined, cwd);
+    try {
+      await writeFile(
+        join(cwd, "shot.png"),
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      );
+      view.previewImage({ label: "Image #1", path: "shot.png" });
+      await vi.waitFor(() => {
+        const rendered = view.previewSlot.render(100).join("\n");
+        const screen = stripVTControlCharacters(rendered);
+        expect(screen).toContain("PNG · 1×1");
+        expect(screen).toContain("Path: shot.png");
+        expect(rendered).toMatch(/▀|\x1b_G/);
+      });
+    } finally {
+      view.dispose();
+      await rm(cwd, { recursive: true, force: true });
+    }
+  },
+);
 
 it("keeps pasted images inline, deletes them whole and restores them with Ctrl+Z", () => {
   const drafts: string[] = [];

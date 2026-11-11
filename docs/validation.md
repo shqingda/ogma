@@ -230,7 +230,7 @@ The first three Impeccable priorities were implemented without changing the visu
 - Long lists match visible labels, descriptions and IDs, returning original IDs. Session search remains page-local and its empty message says so.
 - Settings/permissions and other fixed short menus omit search. Generic lists of five or fewer items default to direct selection; model/session/provider lists explicitly retain search.
 - Settings retain the selected item after each save, including the error path. Permission selection starts on the current mode.
-- A dedicated permission status line remains visible even when usage is hidden. Full Access is labeled explicitly; the external Pi backend shows Managed by Pi.
+- A dedicated permission status line remains visible even when usage is hidden. Full Access is labeled explicitly.
 
 Targeted command, run once:
 
