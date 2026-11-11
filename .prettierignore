@@ -5,3 +5,5 @@ artifacts
 brand
 README.md
 tutorial/
+# Upstream formatting is kept so it can be diffed against pi-tui.
+packages/tui/src/vendor/

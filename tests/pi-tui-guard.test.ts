@@ -1,16 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import * as piTui from "@earendil-works/pi-tui/dist/tui.js";
 import { TUI_KEYBINDINGS } from "@earendil-works/pi-tui/dist/keybindings.js";
-import {
-  Editor,
-  FAKE_CURSOR_START,
-  FAKE_CURSOR_END,
-} from "../packages/tui/src/primitives.ts";
-import { editorTheme } from "../packages/tui/src/theme.ts";
 
 /** Guards against pi-tui upgrades silently breaking what Hikaro relies on. */
+
+const kernel = join("packages", "tui", "src", "kernel.ts");
+const vendor = join("packages", "tui", "src", "vendor", "pi-tui");
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -21,24 +17,24 @@ function sources(dir: string): string[] {
   });
 }
 
-it("imports pi-tui only through primitives.ts", () => {
+it("imports pi-tui only through kernel.ts", () => {
   const offenders = sources("packages").filter(
     (path) =>
-      path !== join("packages", "tui", "src", "primitives.ts") &&
+      path !== kernel &&
       readFileSync(path, "utf8").includes("@earendil-works/pi-tui"),
   );
   expect(offenders).toEqual([]);
 });
 
-it("keeps the copied fake-cursor markers equal to pi-tui's", () => {
-  expect(FAKE_CURSOR_START).toBe(piTui.FAKE_CURSOR_START);
-  expect(FAKE_CURSOR_END).toBe(piTui.FAKE_CURSOR_END);
-});
-
-it("still exposes the private Editor segmenter ActivityEditor wraps", () => {
-  const tui = { requestRender() {}, terminal: { rows: 24, columns: 80 } };
-  const editor = new Editor(tui as any, editorTheme);
-  expect(typeof (editor as any).segment).toBe("function");
+it("vendors the editor from the installed pi-tui version", () => {
+  const installed = JSON.parse(
+    readFileSync("node_modules/@earendil-works/pi-tui/package.json", "utf8"),
+  ).version;
+  const recorded = /Upstream version: \*\*([^*]+)\*\*/.exec(
+    readFileSync(join(vendor, "README.md"), "utf8"),
+  )?.[1];
+  // On failure, follow "Upgrading pi-tui" in the vendor README.
+  expect(recorded).toBe(installed);
 });
 
 it("still defines the keybinding IDs Hikaro uses", () => {
