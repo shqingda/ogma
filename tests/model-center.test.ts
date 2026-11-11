@@ -62,9 +62,21 @@ function fakeCatalog(): ModelPickerCatalog {
     refresh: vi.fn(async () => undefined),
   };
 }
+/** A provider already configured, e.g. through its environment variable. */
+function connectedCatalog(): ModelPickerCatalog {
+  const catalog = fakeCatalog();
+  const providers = catalog.providers;
+  catalog.providers = async () =>
+    (await providers()).map((p) => ({
+      ...p,
+      configured: true,
+      source: "environment" as const,
+    }));
+  return catalog;
+}
 
 it("does not call select while a running session blocks model switching but keeps browsing available", async () => {
-  const ui = center(fakeCatalog(), {
+  const ui = center(connectedCatalog(), {
     switchBlockedReason: () => "Stop the running task before switching",
   });
   await vi.waitFor(() => expect(ui.output()).toContain("Alpha"));
@@ -81,15 +93,7 @@ it("does not call select while a running session blocks model switching but keep
 });
 
 it("hides and disables saving defaults when the backend does not support it", async () => {
-  const catalog = fakeCatalog();
-  const providers = await catalog.providers();
-  catalog.providers = async () =>
-    providers.map((p) => ({
-      ...p,
-      configured: true,
-      source: "environment" as const,
-    }));
-  const ui = center(catalog, { saveDefault: false });
+  const ui = center(connectedCatalog(), { saveDefault: false });
   await vi.waitFor(() => expect(ui.output()).toContain("Alpha"));
   expect(ui.output()).not.toContain("Ctrl+S");
   ui.panel.handleInput("\x13");
@@ -309,9 +313,16 @@ it("model panel switches pages with Tab without consuming a draft or exposing se
   expect(panel.render(60).join("\n")).not.toContain("secret-value");
 });
 
-it("routes an unconfigured model to connection before selecting it", async () => {
+it("starts on providers when nothing is connected, then routes a chosen model to connection", async () => {
   const catalog = fakeCatalog();
   const ui = center(catalog);
+  await vi.waitFor(() =>
+    expect(ui.output()).toContain("No provider connected yet"),
+  );
+  expect(ui.output()).toContain("Select provider to configure");
+  ui.panel.handleInput("\r");
+  await vi.waitFor(() => expect(ui.output()).toContain("View models"));
+  ui.panel.handleInput("\r");
   await vi.waitFor(() => expect(ui.output()).toContain("Alpha"));
   ui.panel.handleInput("\r");
   await vi.waitFor(() =>
@@ -326,7 +337,7 @@ it("routes an unconfigured model to connection before selecting it", async () =>
 });
 
 it("opens provider selection with Ctrl+A from the model center", async () => {
-  const ui = center(fakeCatalog());
+  const ui = center(connectedCatalog());
   await vi.waitFor(() =>
     expect(ui.output()).toContain("Choose provider Ctrl+A"),
   );
@@ -339,6 +350,32 @@ it("opens provider selection with Ctrl+A from the model center", async () => {
   await vi.waitFor(() => expect(ui.output()).toContain("Alpha"));
   expect(ui.output()).toContain("Choose provider Ctrl+A");
   expect(ui.select).not.toHaveBeenCalled();
+  ui.abort.abort();
+  await ui.run;
+});
+
+it("lists only models from connected providers unless a provider is chosen", async () => {
+  const catalog = connectedCatalog();
+  const connected = catalog.providers;
+  catalog.providers = async () => [
+    ...(await connected()),
+    {
+      id: "other",
+      name: "Other Provider",
+      configured: false,
+      stored: false,
+      source: "none",
+      methods: [{ id: "api_key", label: "API key" }],
+    },
+  ];
+  catalog.available = async (provider?: string) =>
+    [
+      { provider: "test", id: "alpha", name: "Alpha" },
+      { provider: "other", id: "beta", name: "Beta" },
+    ].filter((model) => !provider || model.provider === provider);
+  const ui = center(catalog);
+  await vi.waitFor(() => expect(ui.output()).toContain("Alpha"));
+  expect(ui.output()).not.toContain("Beta");
   ui.abort.abort();
   await ui.run;
 });

@@ -102,7 +102,22 @@ it("opens provider authentication from the model center and cancels back to inpu
       "--home",
       home,
     ],
-    { cols: 100, rows: 32, env: { ...process.env, TERM: "xterm-256color" } },
+    {
+      cols: 100,
+      rows: 32,
+      // No ambient provider credentials, so this is a first-use model center.
+      env: {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([name]) =>
+              !/(API_KEY|TOKEN|SECRET|^AWS_|^AZURE_|^GOOGLE_|^GCLOUD_|^VERTEX)/.test(
+                name,
+              ),
+          ),
+        ),
+        TERM: "xterm-256color",
+      },
+    },
   );
   let output = "";
   const watchers = new Set<() => void>();
@@ -140,8 +155,7 @@ it("opens provider authentication from the model center and cancels back to inpu
     });
   try {
     await wait("Enter send");
-    await wait("Select model", send("/model\r"));
-    await wait("Select provider to configure", send("\t"));
+    await wait("No provider connected yet", send("/model\r"));
     await wait("xAI", send("xai"));
     await wait("Connect", send("\r"));
     await wait("Select authentication method", send("\x1b[B\r"));

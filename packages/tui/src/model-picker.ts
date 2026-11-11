@@ -70,6 +70,10 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+/** Signed in, configured outside Hikaro, or not checkable; unknown is not proof of missing credentials. */
+const usable = (provider: ProviderChoice) =>
+  provider.configured || provider.stored || provider.source === "unknown";
+
 function providerStatus(provider: ProviderChoice, owner: string) {
   if (provider.stored)
     return `${provider.credentialType === "oauth" ? "Account" : "Credential"} saved · ${owner} · availability unverified`;
@@ -402,6 +406,7 @@ export async function openModelPicker(
         warning = `Could not load model preferences: ${message(error)}`;
       }
     }
+    let firstLoad = page === "models";
     if (options.provider && page === "providers") {
       const provider = (await wait(catalog.providers())).find(
         (item) => item.id === options.provider,
@@ -453,7 +458,27 @@ export async function openModelPicker(
         if (provider) await openProvider(provider);
         continue;
       }
-      const choices = await wait(catalog.available(providerFilter));
+      // Without an explicit provider, hide models of providers that are not
+      // connected. Models outside the provider list (the offline demo) need none.
+      const unavailable = providerFilter
+        ? undefined
+        : new Set(
+            (await wait(catalog.providers()))
+              .filter((provider) => !usable(provider))
+              .map((provider) => provider.id),
+          );
+      const choices = (await wait(catalog.available(providerFilter))).filter(
+        (model) => !unavailable?.has(model.provider),
+      );
+      // First use: nothing is usable yet, so choose a provider before a model.
+      if (firstLoad && !providerFilter && !choices.length) {
+        firstLoad = false;
+        page = "providers";
+        warning =
+          "No provider connected yet. Choose a provider to sign in, then pick a model.";
+        continue;
+      }
+      firstLoad = false;
       favoriteOrder ??= preferences.favorites.map(key);
       const recentOrder = preferences.recent.map(key);
       const rows: PanelItem[] = choices
@@ -497,7 +522,7 @@ export async function openModelPicker(
         [
           ...rows,
           ...(providerFilter
-            ? [{ value: "__all", label: "View all models" }]
+            ? [{ value: "__all", label: "Models from all connected providers" }]
             : []),
           { value: "__providers", label: "Manage providers / accounts" },
           ...(configure
@@ -512,7 +537,9 @@ export async function openModelPicker(
           selectedValue:
             selections.models ??
             (options.current ? key(options.current) : undefined),
-          emptyMessage: "No matching models · Tab opens Providers",
+          emptyMessage: choices.length
+            ? "No matching models · Tab opens Providers"
+            : "No models from connected providers · Tab opens Providers",
           tabs,
           activeTab: page,
           enterAction:
