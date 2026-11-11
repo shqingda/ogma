@@ -14,7 +14,7 @@ Developers working in real repositories from a terminal, on macOS first. They ru
 
 ## Product Purpose
 
-Hikaro is an independent TypeScript coding agent. It opens a real project, reads code, edits files, runs checks, and recovers from failures inside a fullscreen terminal UI. A bidirectional Pi integration lets the same agent run through an external host. Success means a developer can hand over a real coding loop without losing sight of what changed or who approved it.
+Hikaro is an independent TypeScript coding agent. It opens a real project, reads code, edits files, runs checks, and recovers from failures inside a fullscreen terminal UI. It uses the `pi-ai` and `pi-tui` libraries for model access and terminal rendering; it does not launch, embed or talk to the Pi coding agent. Success means a developer can hand over a real coding loop without losing sight of what changed or who approved it.
 
 ## Positioning
 

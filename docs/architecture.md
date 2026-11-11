@@ -67,7 +67,7 @@ Keep completed Markdown components stable while text streams. Preserve the user'
 
 Run-bound steering adds negotiated optional `expectedRunId` validation inside Agent's serialized queue operation. Older clients keep their previous semantics. The existing generated steering ID is returned as optional `steeringId`; its durable message event identifies application. Unconsumed targeted instructions become explicit recovery items, never automatic input to another run. No database format or Pi public RPC changes are involved.
 
-ProviderCatalog keeps credential ownership at the selected Hikaro home; Models/Providers share one center and call the existing login/logout APIs. The Pi extension imports the host TUI and Markdown through the build's external module mapping. It must not bundle a second terminal instance. CLI Markdown retains its lazy import path.
+ProviderCatalog keeps credential ownership at the selected Hikaro home; Models/Providers share one center and call the existing login/logout APIs. CLI Markdown retains its lazy import path.
 
 CLI migration: active `apps/cli` paths moved to `packages/cli`; the package name, `hikaro` binary and `dist/hikaro.mjs` remain unchanged. Historical validation/diff records retain old paths. Official `node-forge` 1.4.2 is pinned and verified against its release integrity and complete file manifest. Historical backport files live under `docs/validation/forge-backport-source`; they do not participate in install or release.
 

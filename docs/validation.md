@@ -111,9 +111,9 @@ Targeted formatting and diff whitespace checks passed. No full suite, build, ben
 
 ## Current delivery scope
 
-- Independent agent core, fullscreen TUI and bidirectional Pi integration. Hikaro does not adopt Pi's agent loop.
+- Independent agent core and fullscreen TUI. Hikaro uses the `pi-ai` and `pi-tui` libraries only; the Pi process integration was removed on 2026-11-11.
 - Cloud configuration remains optional. Configuration sync is not implemented; sync, distribution and remote connection scope still needs a decision.
-- Native provider PTC, automatic cross-provider fallback, advanced plugin UI, browser/index expansion and generic executable Pi extension adaptation remain optional. They are not core TUI acceptance gates.
+- Native provider PTC, automatic cross-provider fallback, advanced plugin UI, browser/index expansion remain optional. They are not core TUI acceptance gates.
 
 ## Historical measurements
 
@@ -141,7 +141,7 @@ The previous documentation's p50 **121 ms** and p95 **124 ms** do not match the 
 | Total idle RSS                         | ≤100 MiB, including storage worker and one provider |
 | Steady-state memory                    | ≤10% growth over 30 minutes after warm-up           |
 
-Input latency, streaming latency, 10,000-event sessions, sustained 100/1,000-chunk bursts, scrolling during generation and steady-state memory still require acceptance. Record Pi, MCP, tool and optional index overhead separately and report total overhead under the same conditions.
+Input latency, streaming latency, 10,000-event sessions, sustained 100/1,000-chunk bursts, scrolling during generation and steady-state memory still require acceptance. Record provider, MCP, tool and optional index overhead separately and report total overhead under the same conditions.
 
 ## Existing automated coverage
 
@@ -152,8 +152,6 @@ The following describes existing tests and previously recorded coverage, not a f
 - QuickJS isolation and host responsiveness during CPU-bound cancellation.
 - SQLite event ordering, whole-message pagination, job claims and plugin rollback.
 - Real Pi AI adapter against a local OpenAI-compatible SSE fixture; offline reasoning/speed request capture.
-- Pi RPC completion, handled prompts, queue cancellation and confirmation responses.
-- Pi 1.2 dedicated bridge entry, offline response and return to Pi via the existing isolated-profile smoke script.
 - JSONL UTF-8 framing, size limits and independent RPC scopes.
 - Model picker key-release handling, xAI authorization URL dispatch, conditional model controls and user-message backgrounds.
 - PTY fullscreen entry, Unicode input, resize and terminal restoration. The original PTY scenario was not rerun; the new critical workflow results are recorded below.
@@ -274,7 +272,7 @@ pnpm exec vitest run tests/core.test.ts -t 'overlapping edit|concurrent edits|co
 
 The nine new cases cover overlapping matches, concurrent edits across plugin instances and symlink aliases, stale concurrent replacements, external version changes, queue recovery after failure, more than 1,000 messages, storage-only and combined context omissions, and oversized current turns. The external-writer test needed two mock repairs for ESM export spying and recursive mock calls before it passed. Type checking passed with a temporary configuration extending the repository settings and including only the changed TypeScript files and `tests/core.test.ts`. Environment: macOS, Node 26.12.0, pnpm 12.11.2. No full suite, build, E2E, real model request or benchmark ran.
 
-## Pending core and Pi acceptance
+## Pending core acceptance
 
 Follow the six stages in TODO. Required checks include:
 
@@ -283,11 +281,8 @@ Follow the six stages in TODO. Required checks include:
 - Production-model goal/constraint/path preservation after automatic compaction; deterministic checkpoint and draft recovery are covered below.
 - Readable tool/code/diff output, message-body full-text search, OS clipboard image capture and portable attachment export. Native file/image references are covered below.
 - Real-project MCP/Skills invocation, failure recovery and plugin resource cleanup.
-- Both Pi directions under real accounts, long sessions, cancellation, permissions, recovery and failures; default-entry install/upgrade; version matrix, capability detection and visible degradation. Failures must not silently switch execution agents.
 - Manual IME, wide characters, emoji, paste, resize, exit restoration and assistive-technology review. Existing PTY checks cannot replace real input-method testing.
 - Crash/disconnect/tool cancellation/denied authorization, inherited budgets and concurrency boundaries.
-
-Pi compatibility targets **1.2.0 public RPC and extension interfaces**. Document session/resource import/export, model control and event mapping boundaries. Arbitrary executable extensions and future private APIs are not promised to be fully compatible.
 
 Manual compaction folds persisted message pages into a new continuation session with bounded requests. Original events remain in the parent session; generated summaries are not proof of lossless semantic compression. In-process plugins remain trusted code. Optional index limits still apply.
 
