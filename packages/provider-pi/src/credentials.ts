@@ -6,7 +6,7 @@ import type {
   CredentialStore,
   CredentialInfo,
   AuthOperationOptions,
-} from "@earendil-works/pi-ai";
+} from "./types.ts";
 import { sha256Hex, sleep } from "../../core/src/util.ts";
 export class KeychainCredentials implements CredentialStore {
   private namespace: string;

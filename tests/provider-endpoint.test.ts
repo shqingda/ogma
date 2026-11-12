@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
-import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
+import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
 import { createPiProvider } from "../packages/provider-pi/src/index.ts";
 import {
   endpointCredentialId,

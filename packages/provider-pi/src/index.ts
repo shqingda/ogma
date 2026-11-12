@@ -15,11 +15,10 @@ import type {
   Api,
   Message as PiMessage,
   AssistantMessage,
-  ThinkingLevel,
   JsonObject,
-  CredentialStore,
   MutableModels,
 } from "@earendil-works/pi-ai";
+import type { CredentialStore, ThinkingLevel } from "./types.ts";
 import { sleep } from "../../core/src/util.ts";
 const emptyUsage = {
   input: 0,

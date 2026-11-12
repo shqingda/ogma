@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
-import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
+import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";

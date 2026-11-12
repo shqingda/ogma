@@ -6,7 +6,7 @@ import {
 import { authenticationUrl } from "../packages/tui/src/auth-browser.ts";
 import { MessageComponent } from "../packages/tui/src/index.ts";
 import { userMessageStyle } from "../packages/tui/src/theme.ts";
-import type { Model, Api } from "@earendil-works/pi-ai";
+import type { ProviderModel } from "../packages/provider-pi/src/types.ts";
 import {
   openModelControl,
   parseModelControl,
@@ -130,7 +130,7 @@ it("passes the complete endpoint selection and scope to the picker and labels un
     "Endpoint capabilities unknown: contextWindow, images",
   );
 });
-const model: Model<Api> = {
+const model: ProviderModel = {
   id: "test",
   name: "test",
   provider: "xai",
@@ -159,7 +159,7 @@ it("only offers supported reasoning and speed options and rejects excessive cont
   ).toEqual(["default"]);
 });
 it("filters service tiers by model and distinguishes API from subscription access", () => {
-  const apiModel: Model<Api> = {
+  const apiModel: ProviderModel = {
     ...model,
     id: "gpt-6.1-sol",
     provider: "openai",

@@ -39,12 +39,15 @@ export async function readModelDefault(
 }
 import type {
   MutableModels,
-  CredentialStore,
   AuthInteraction,
-  AuthType,
   ModelsStore,
   ModelsStoreEntry,
 } from "@earendil-works/pi-ai";
+import {
+  InMemoryCredentialStore,
+  type AuthType,
+  type CredentialStore,
+} from "./types.ts";
 export type ProviderChoice = {
   id: string;
   name: string;
@@ -99,8 +102,7 @@ export class ProviderCatalog {
   }
   async collection() {
     if (!this.models) {
-      const { createModels, InMemoryCredentialStore } =
-        await import("@earendil-works/pi-ai");
+      const { createModels } = await import("@earendil-works/pi-ai");
       const { builtinModels } =
         await import("@earendil-works/pi-ai/providers/all");
       const browsing = builtinModels({
@@ -176,14 +178,12 @@ export class ProviderCatalog {
     );
   }
   async available(provider?: string): Promise<ModelChoice[]> {
-    return (await this.collection())
-      .getModels(provider)
-      .map((m) => ({
-        provider: m.provider,
-        id: m.id,
-        name: m.name,
-        capabilities: modelCapabilities(m),
-      }));
+    return (await this.collection()).getModels(provider).map((m) => ({
+      provider: m.provider,
+      id: m.id,
+      name: m.name,
+      capabilities: modelCapabilities(m),
+    }));
   }
   async refresh(provider: string, signal: AbortSignal) {
     const result = await (

@@ -81,7 +81,7 @@ codemode
 
 去除 pi-ai（Claude、Gemini 只做离线对比）
 
-- [ ] C0 自有 provider 类型，TUI/测试不再直接引入 pi-ai；守卫测试。
+- [x] C0 自有 provider 类型（`packages/provider-pi/src/types.ts`：凭据、登录、思考档位、内存凭据库；模型类型暂为 pi-ai 别名，C6 替换），TUI/测试不再直接引入 pi-ai；守卫测试 `tests/pi-ai-guard.test.ts`（仍直连 pi-ai 内部的 4 个测试列入白名单，随 C6/C8 缩减）。
 - [ ] C1 自写 fetch/SSE 传输层，替换 OpenAI 兼容 endpoint。
 - [ ] C2 xAI：API 与订阅 OAuth。
 - [ ] C3 OpenAI：Responses API 与 ChatGPT 订阅登录。

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import type { AuthEvent } from "@earendil-works/pi-ai";
+import type { AuthEvent } from "../../provider-pi/src/types.ts";
 export function authenticationUrl(event: AuthEvent) {
   return event.type === "auth_url"
     ? event.url

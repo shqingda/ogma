@@ -8,7 +8,7 @@ import type {
   ModelPreferences,
   ModelReference,
 } from "../../provider-pi/src/model-preferences.ts";
-import type { AuthPrompt, AuthType } from "@earendil-works/pi-ai";
+import type { AuthPrompt, AuthType } from "../../provider-pi/src/types.ts";
 import type { OgmaView } from "./index.ts";
 import type { PanelItem } from "./model-panel.ts";
 import { errorMessage } from "../../core/src/util.ts";

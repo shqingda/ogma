@@ -1,11 +1,7 @@
 import type { ModelSelection } from "../../core/src/types.ts";
 import { endpointCapabilitiesSchema, reasoningLevels } from "./settings.ts";
-import type {
-  AuthOperationOptions,
-  CredentialStore,
-  Model,
-  Provider,
-} from "@earendil-works/pi-ai";
+import type { Model, Provider } from "@earendil-works/pi-ai";
+import type { AuthOperationOptions, CredentialStore } from "./types.ts";
 import { sha256Hex } from "../../core/src/util.ts";
 
 export function normalizeEndpointUrl(baseUrl: string): string {

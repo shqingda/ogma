@@ -1,6 +1,6 @@
 # Current scope
 
-The TUI is active; Pi is used only through the `pi-ai` and `pi-tui` libraries. Session grants, approval authority and reconnect/unknown-outcome recovery are implemented; see the [shared-host guide](shared-host.md). Cloud deployment remains optional. [TODO.md](../TODO.md) is the current implementation ledger.
+The TUI is active; Pi is used only through the `pi-ai` and `pi-tui` libraries. `pi-ai` is imported only inside `packages/provider-pi`; everything else takes auth, credential and model types from `packages/provider-pi/src/types.ts` (enforced by `tests/pi-ai-guard.test.ts`). Session grants, approval authority and reconnect/unknown-outcome recovery are implemented; see the [shared-host guide](shared-host.md). Cloud deployment remains optional. [TODO.md](../TODO.md) is the current implementation ledger.
 
 # Implementation and design review
 

@@ -1,5 +1,5 @@
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { ProviderModel } from "./types.ts";
 import type {
   EndpointCapabilities,
   ModelSettings,
@@ -62,7 +62,7 @@ const fastModels = new Set([
 const flexModels = new Set(["gpt-6-astra", "gpt-6.1-sol", "gpt-6-luna"]);
 
 function speedTiers(
-  model: Model<Api>,
+  model: ProviderModel,
 ): Array<NonNullable<ModelSettings["speed"]>> {
   const tiers: Array<NonNullable<ModelSettings["speed"]>> = ["default"];
   const api = model.provider === "openai" && model.api === "openai-responses";
@@ -78,7 +78,7 @@ function speedTiers(
 }
 
 export function modelCapabilities(
-  model: Model<Api>,
+  model: ProviderModel,
   declared?: EndpointCapabilities | null,
 ) {
   return {
@@ -99,7 +99,7 @@ export function modelCapabilities(
   };
 }
 export function validateModelSettings(
-  model: Model<Api>,
+  model: ProviderModel,
   settings: ModelSettings,
 ) {
   return validateCapabilitySettings(modelCapabilities(model), settings);

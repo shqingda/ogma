@@ -75,7 +75,8 @@ it("changes defaults without changing the active session and exposes host config
 
 it("signs in through the real secret-input panel without sending credentials to RPC, and cancels replacement", async () => {
   const { vi } = await import("vitest");
-  const { InMemoryCredentialStore } = await import("@earendil-works/pi-ai");
+  const { InMemoryCredentialStore } =
+    await import("../packages/provider-pi/src/types.ts");
   const { ProviderCatalog } =
     await import("../packages/provider-pi/src/catalog.ts");
   const { ModelPanel } = await import("../packages/tui/src/model-panel.ts");
