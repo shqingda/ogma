@@ -21,9 +21,7 @@ afterEach(async () => {
     await rm(folder, { recursive: true, force: true });
 });
 async function fixture() {
-  const home = await realpath(
-    await mkdtemp(join(tmpdir(), "ogma-resources-")),
-  );
+  const home = await realpath(await mkdtemp(join(tmpdir(), "ogma-resources-")));
   folders.push(home);
   const cwd = join(home, "work");
   await mkdir(cwd);

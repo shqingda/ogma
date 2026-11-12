@@ -2,11 +2,11 @@ import { it, expect, vi } from "vitest";
 import {
   modelCapabilities,
   validateModelSettings,
-} from "../packages/provider-pi/src/settings.ts";
+} from "../packages/provider/src/settings.ts";
 import { authenticationUrl } from "../packages/tui/src/auth-browser.ts";
 import { MessageComponent } from "../packages/tui/src/index.ts";
 import { userMessageStyle } from "../packages/tui/src/theme.ts";
-import type { ProviderModel } from "../packages/provider-pi/src/types.ts";
+import type { ProviderModel } from "../packages/provider/src/types.ts";
 import {
   openModelControl,
   parseModelControl,

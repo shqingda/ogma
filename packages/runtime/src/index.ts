@@ -40,11 +40,11 @@ import {
   type Questions,
 } from "./planning.ts";
 import type { Tool, EndpointCapabilities } from "../../core/src/types.ts";
-import { normalizeEndpointUrl } from "../../provider-pi/src/endpoint.ts";
+import { normalizeEndpointUrl } from "../../provider/src/endpoint.ts";
 import {
   isBuiltinDemo,
   validateCapabilitySettings,
-} from "../../provider-pi/src/settings.ts";
+} from "../../provider/src/settings.ts";
 import { TerminalManager } from "../../tools/src/terminal.ts";
 import { ChangeJournal } from "../../tools/src/changes.ts";
 import { SQLiteStore } from "../../storage/src/index.ts";
@@ -53,12 +53,12 @@ import {
   loadInstructions,
   type Resources,
 } from "../../tools/src/index.ts";
-import { KeychainCredentials } from "../../provider-pi/src/credentials.ts";
-import type { ModelSettings } from "../../provider-pi/src/settings.ts";
+import { KeychainCredentials } from "../../provider/src/credentials.ts";
+import type { ModelSettings } from "../../provider/src/settings.ts";
 import {
   ProviderCatalog,
   readModelDefault,
-} from "../../provider-pi/src/catalog.ts";
+} from "../../provider/src/catalog.ts";
 import { codemodePlugin } from "../../tools/src/codemode.ts";
 import * as z from "zod";
 import { JobScheduler } from "../../core/src/jobs.ts";
@@ -861,7 +861,7 @@ export class Runtime {
     selection = this.defaultSelection(),
   ): Promise<ProviderAdapter> {
     if (isBuiltinDemo(selection)) {
-      const { demoProvider } = await import("../../provider-pi/src/index.ts");
+      const { demoProvider } = await import("../../provider/src/index.ts");
       validateCapabilitySettings(
         await this.providerCatalog().capabilities(selection),
         selection.settings,
@@ -874,10 +874,9 @@ export class Runtime {
     const custom =
       !selection.baseUrl && this.plugins.providers.get(selection.provider);
     if (custom) return custom();
-    const { createPiProvider } = await import("../../provider-pi/src/index.ts");
-    return await createPiProvider({
+    const { createProvider } = await import("../../provider/src/index.ts");
+    return await createProvider({
       ...selection,
-      collection: this.catalog ? await this.catalog.collection() : undefined,
       credentials: (this.credentials ??= new KeychainCredentials(
         this.options.home!,
       )),

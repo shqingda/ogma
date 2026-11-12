@@ -6,14 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
-import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
-import { createPiProvider } from "../packages/provider-pi/src/index.ts";
+import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
+import { createProvider } from "../packages/provider/src/index.ts";
 import {
   endpointCredentialId,
   normalizeEndpointUrl,
   saveEndpointApiKey,
-} from "../packages/provider-pi/src/endpoint.ts";
-import { builtinModels } from "@earendil-works/pi-ai/providers/all";
+} from "../packages/provider/src/endpoint.ts";
 import { cliBin } from "./helpers/cli.ts";
 
 const servers: ReturnType<typeof createServer>[] = [];
@@ -55,8 +54,8 @@ async function endpoint() {
   if (!address || typeof address === "string") throw Error("Missing port");
   return { baseUrl: `http://127.0.0.1:${address.port}/v1`, requests, bodies };
 }
-async function request(options: Parameters<typeof createPiProvider>[0]) {
-  const provider = await createPiProvider(options);
+async function request(options: Parameters<typeof createProvider>[0]) {
+  const provider = await createProvider(options);
   const events = [];
   for await (const event of provider.stream({
     system: "test",
@@ -119,7 +118,7 @@ it("uses the saved API key bound to the exact compatible endpoint", async () => 
 
 it("sends image bytes unchanged when the endpoint explicitly declares image support", async () => {
   const target = await endpoint();
-  const provider = await createPiProvider({
+  const provider = await createProvider({
     provider: "local",
     model: "vision-fixture",
     endpointCapabilities: { images: true },
@@ -208,7 +207,7 @@ it.each([false, undefined])(
   "rejects endpoint images before sending when support is %s",
   async (images) => {
     const target = await endpoint();
-    const provider = await createPiProvider({
+    const provider = await createProvider({
       provider: "local",
       model: "text",
       ...target,
@@ -272,17 +271,13 @@ it("keeps the shared catalog's provider auth out of the custom endpoint", async 
     type: "api_key",
     key: "production-test-key",
   }));
-  const collection = builtinModels({ credentials });
   await request({
     provider: "openai",
     model: "test",
     ...target,
-    collection,
+    credentials,
   });
   expect(target.requests[0]?.authorization).toBeUndefined();
-  expect(await collection.getAuth("openai")).toMatchObject({
-    auth: { apiKey: "production-test-key" },
-  });
 });
 
 it("fails closed when the endpoint credential store cannot be read", async () => {

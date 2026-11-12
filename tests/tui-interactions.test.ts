@@ -17,7 +17,7 @@ import { isLightScheme, setColorScheme } from "../packages/tui/src/theme.ts";
 import { openModelPicker } from "../packages/tui/src/model-picker.ts";
 import { openModelControl } from "../packages/tui/src/model-settings.ts";
 import { openSessions } from "../packages/tui/src/sessions.ts";
-import type { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
+import type { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import type {
   AgentEvent,
   ModelSelection,

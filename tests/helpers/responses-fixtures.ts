@@ -12,7 +12,7 @@ import type {
   ToolDefinition,
   TranscriptMessage,
   TransportEvent,
-} from "../../packages/provider-pi/src/types.ts";
+} from "../../packages/provider/src/types.ts";
 
 export type Reply = (res: ServerResponse) => void;
 export type Captured = { url: string; headers: IncomingHttpHeaders; body: any };

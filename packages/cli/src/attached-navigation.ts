@@ -29,7 +29,7 @@ import {
 import type {
   ProviderCatalog,
   ModelChoice,
-} from "../../../packages/provider-pi/src/catalog.ts";
+} from "../../../packages/provider/src/catalog.ts";
 import type { ResourceEntry } from "./rpc-configuration.ts";
 
 export class AttachedNavigation {

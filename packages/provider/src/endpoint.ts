@@ -1,7 +1,10 @@
 import type { ModelSelection } from "../../core/src/types.ts";
 import { endpointCapabilitiesSchema, reasoningLevels } from "./settings.ts";
-import type { Model, Provider } from "@earendil-works/pi-ai";
-import type { AuthOperationOptions, CredentialStore } from "./types.ts";
+import type {
+  AuthOperationOptions,
+  CredentialStore,
+  ProviderModel,
+} from "./types.ts";
 import { sha256Hex } from "../../core/src/util.ts";
 import { authError } from "./auth.ts";
 
@@ -25,14 +28,14 @@ export function endpointCredentialId(baseUrl: string): string {
   return "endpoint-" + sha256Hex(normalizeEndpointUrl(baseUrl));
 }
 
-/** Pi's Model fields drive both request construction and capability validation. */
+/** The model fields drive both request construction and capability validation. */
 export function endpointModel(
   selection: Pick<
     ModelSelection,
     "provider" | "model" | "baseUrl" | "endpointCapabilities"
   >,
   contextWindow?: number,
-): Model<"openai-completions"> {
+): ProviderModel & { api: "openai-completions" } {
   if (!selection.baseUrl)
     throw Error("Endpoint capabilities require a base URL");
   const declared = endpointCapabilitiesSchema.parse(
@@ -109,46 +112,4 @@ export async function endpointApiKey(
     signal?.throwIfAborted();
     throw authError(`API key auth failed for provider ${provider}`, error);
   }
-}
-
-export async function compatibleEndpointProvider(
-  model: Model<"openai-completions">,
-  credentials?: CredentialStore,
-): Promise<Provider<"openai-completions">> {
-  const { stream, streamSimple } =
-    await import("@earendil-works/pi-ai/api/openai-completions");
-  const id = endpointCredentialId(model.baseUrl);
-  return {
-    id: model.provider,
-    name: model.provider,
-    baseUrl: model.baseUrl,
-    getModels: () => [model],
-    auth: {
-      apiKey: {
-        name: "Endpoint API key",
-        async resolve({ credential, signal }) {
-          signal.throwIfAborted();
-          // Models supplies an explicit per-request key as `credential`. A saved
-          // endpoint key is the only fallback; provider env/keychain keys are excluded.
-          const stored =
-            credential ?? (await credentials?.read(id, { signal }));
-          signal.throwIfAborted();
-          if (stored && (stored.type !== "api_key" || !stored.key?.trim()))
-            throw Error("Invalid saved endpoint API key.");
-          return {
-            auth: stored?.key
-              ? { apiKey: stored.key }
-              : {
-                  // Pi/OpenAI requires a client key even for anonymous servers.
-                  // Null removes the SDK-generated Authorization header on the wire.
-                  apiKey: "local",
-                  headers: { Authorization: null },
-                },
-          };
-        },
-      },
-    },
-    stream,
-    streamSimple,
-  };
 }

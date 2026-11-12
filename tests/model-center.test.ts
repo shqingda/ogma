@@ -2,8 +2,8 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
+import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
+import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import {
   openModelPicker,

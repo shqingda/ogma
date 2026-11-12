@@ -4,7 +4,7 @@ import {
   type ModelSettings,
 } from "./settings.ts";
 import { endpointApiKey, endpointModel } from "./endpoint.ts";
-import { builtinProviders, ownProvider, streamBuiltin } from "./providers.ts";
+import { builtinProviders, streamBuiltin } from "./providers.ts";
 import { builtinModel, builtinModels } from "./models.ts";
 import type { ResponsesModel } from "./transport/openai-responses.ts";
 import {
@@ -19,15 +19,9 @@ import type {
   EndpointCapabilities,
 } from "../../core/src/types.ts";
 import type {
-  Model,
-  Api,
-  Message as PiMessage,
   AssistantMessage,
-  JsonObject,
-  MutableModels,
-} from "@earendil-works/pi-ai";
-import type {
   CredentialStore,
+  ProviderModel,
   ThinkingLevel,
   ToolDefinition,
   TranscriptMessage,
@@ -42,7 +36,10 @@ const emptyUsage = {
   totalTokens: 0,
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 };
-function toPi(message: Message, model: Model<Api>): PiMessage {
+function toTranscript(
+  message: Message,
+  model: ProviderModel,
+): TranscriptMessage {
   if (message.role === "user")
     return {
       role: "user",
@@ -77,7 +74,7 @@ function toPi(message: Message, model: Model<Api>): PiMessage {
       ...(message.toolCalls ?? []).map((t) => ({
         type: "toolCall" as const,
         ...t,
-        arguments: t.arguments as JsonObject,
+        arguments: t.arguments as Record<string, unknown>,
       })),
     ],
     api: model.api,
@@ -88,7 +85,7 @@ function toPi(message: Message, model: Model<Api>): PiMessage {
     timestamp: message.timestamp,
   };
 }
-export async function createPiProvider(options: {
+export async function createProvider(options: {
   provider: string;
   model: string;
   apiKey?: string;
@@ -97,47 +94,17 @@ export async function createPiProvider(options: {
   reasoning?: ThinkingLevel;
   contextWindow?: number;
   credentials?: CredentialStore;
-  collection?: MutableModels;
   settings?: ModelSettings;
 }): Promise<ProviderAdapter> {
   if (options.endpointCapabilities && !options.baseUrl)
     throw Error("Endpoint capabilities require a base URL");
-  // Providers Ogma serves itself take their models from Ogma's own table, so
-  // a session with one of them never loads pi-ai.
-  const own =
-    !options.baseUrl &&
-    !options.collection &&
-    Object.hasOwn(builtinProviders, options.provider);
-  let models: MutableModels | undefined = options.collection;
-  if (!options.baseUrl && !options.collection && !own) {
-    const { createModels } = await import("@earendil-works/pi-ai/models");
-    models = createModels({ credentials: options.credentials });
-    if (!/^[a-z0-9-]+$/.test(options.provider))
-      throw Error("Invalid provider identifier");
-    try {
-      const module = await import(
-        `@earendil-works/pi-ai/providers/${options.provider}`
-      );
-      const factory = Object.entries(module).find(
-        ([name, value]) =>
-          name.endsWith("Provider") && typeof value === "function",
-      )?.[1] as (() => any) | undefined;
-      if (!factory) throw Error("No provider factory");
-      models.setProvider(factory());
-    } catch {
-      const { builtinModels: piModels } =
-        await import("@earendil-works/pi-ai/providers/all");
-      models = piModels({ credentials: options.credentials });
-    }
-  }
-  // Custom endpoints use Ogma's own Chat Completions transport, isolated from
-  // the built-in provider collection and its credentials.
-  const model = options.baseUrl
+  // Custom endpoints use the Chat Completions transport, isolated from the
+  // built-in providers and their credentials.
+  const model: ProviderModel | undefined = options.baseUrl
     ? endpointModel(options, options.contextWindow)
-    : own
-      ? (builtinModel(options.provider, options.model) as
-          Model<Api> | undefined)
-      : models!.getModel(options.provider, options.model);
+    : Object.hasOwn(builtinProviders, options.provider)
+      ? builtinModel(options.provider, options.model)
+      : undefined;
   if (!model)
     throw Error(
       `Unknown model ${options.provider}/${options.model}. Use --models or configure --base-url for a compatible server.`,
@@ -180,23 +147,15 @@ export async function createPiProvider(options: {
         );
       const context = {
         systemPrompt: input.system,
-        messages: input.messages.map((m) => toPi(m, selected)),
+        messages: input.messages.map((m) => toTranscript(m, selected)),
         tools: input.tools as any,
-      };
-      const settings = {
-        signal: input.signal,
-        apiKey: options.apiKey,
-        reasoning:
-          preferences.reasoning === "off" ? undefined : preferences.reasoning,
-        sessionId: input.sessionId,
-        maxTokens: maxOutputTokens,
       };
       const speed = preferences.speed && preferences.speed !== "default";
       const stream: AsyncIterable<TransportEvent> = options.baseUrl
         ? streamEndpoint({
             model: selected as unknown as ChatModel,
             systemPrompt: input.system,
-            messages: context.messages as unknown as TranscriptMessage[],
+            messages: context.messages,
             tools: input.tools as unknown as ToolDefinition[],
             apiKey: options.apiKey,
             credentials: options.credentials,
@@ -211,45 +170,30 @@ export async function createPiProvider(options: {
             speedEffort:
               preferences.reasoning === "off" ? "none" : preferences.reasoning,
           })
-        : ownProvider(selected)
-          ? streamBuiltin({
-              model: selected as unknown as ResponsesModel,
-              systemPrompt: input.system,
-              messages: context.messages as unknown as TranscriptMessage[],
-              tools: input.tools as unknown as ToolDefinition[],
-              apiKey: options.apiKey,
-              credentials: options.credentials,
-              sessionId: input.sessionId,
-              signal: input.signal,
-              maxTokens: maxOutputTokens,
-              reasoning:
-                preferences.reasoning === "off"
-                  ? undefined
-                  : preferences.reasoning,
-              ...(speed
-                ? {
-                    serviceTier: preferences.speed,
-                    speedEffort:
-                      preferences.reasoning === "off"
-                        ? "none"
-                        : preferences.reasoning,
-                  }
-                : {}),
-            })
-          : ((speed
-              ? models!.stream(selected, context, {
-                  ...settings,
+        : streamBuiltin({
+            model: selected as unknown as ResponsesModel,
+            systemPrompt: input.system,
+            messages: context.messages,
+            tools: input.tools as unknown as ToolDefinition[],
+            apiKey: options.apiKey,
+            credentials: options.credentials,
+            sessionId: input.sessionId,
+            signal: input.signal,
+            maxTokens: maxOutputTokens,
+            reasoning:
+              preferences.reasoning === "off"
+                ? undefined
+                : preferences.reasoning,
+            ...(speed
+              ? {
                   serviceTier: preferences.speed,
-                  reasoningEffort:
+                  speedEffort:
                     preferences.reasoning === "off"
                       ? "none"
                       : preferences.reasoning,
-                } as any)
-              : models!.streamSimple(
-                  selected,
-                  context,
-                  settings,
-                )) as unknown as AsyncIterable<TransportEvent>);
+                }
+              : {}),
+          });
       for await (const event of stream) {
         if (event.type === "text_delta")
           yield { type: "text", text: event.delta };
@@ -327,14 +271,11 @@ export async function* streamEndpoint(request: {
   yield* streamChatCompletions({ ...request, ...resolved, apiKey });
 }
 export async function listModels() {
-  const { builtinModels: piModels } =
-    await import("@earendil-works/pi-ai/providers/all");
-  return [
-    ...builtinModels(),
-    ...piModels()
-      .getModels()
-      .filter((m) => !Object.hasOwn(builtinProviders, m.provider)),
-  ].map((m) => ({ provider: m.provider, id: m.id, context: m.contextWindow }));
+  return builtinModels().map((m) => ({
+    provider: m.provider,
+    id: m.id,
+    context: m.contextWindow,
+  }));
 }
 /** Offline fixture for UI development and deterministic integration tests. Never selected as a fallback. */
 export function demoProvider(): ProviderAdapter {

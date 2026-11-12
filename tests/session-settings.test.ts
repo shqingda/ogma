@@ -26,7 +26,7 @@ import { openGeneralSettings } from "../packages/tui/src/general-settings.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import type { ModelSelection } from "../packages/core/src/types.ts";
 import type { OgmaView } from "../packages/tui/src/index.ts";
-import type { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
+import type { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 
 // Exercise the real provider adapter. Replace only catalog and network I/O:
 // requests to api.openai.com are answered offline and recorded.
@@ -34,40 +34,44 @@ const capture = vi.hoisted(() => ({
   requests: [] as { headers: Headers; body: any }[],
   native: false,
 }));
-vi.mock("../packages/provider-pi/src/index.ts", async (importOriginal) => {
+// Any OpenAI model id is served, so tests can name models that are not in the table.
+vi.mock("../packages/provider/src/models.ts", async (importOriginal) => {
   const actual =
-    await importOriginal<
-      typeof import("../packages/provider-pi/src/index.ts")
-    >();
-  const modelFor = (provider: string, id: string) => ({
-    id,
-    name: id,
-    provider,
-    api: "openai-responses" as const,
-    baseUrl: "https://api.openai.com/v1",
-    contextWindow: 128000,
-    maxTokens: 8192,
-    reasoning: true,
-    input: ["text" as const],
-    thinkingLevelMap: {
-      off: "none",
-      low: "low",
-      medium: "medium",
-      high: "high",
-      max: null,
-    },
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-  });
+    await importOriginal<typeof import("../packages/provider/src/models.ts")>();
   return {
     ...actual,
-    createPiProvider: async (
-      options: Parameters<typeof actual.createPiProvider>[0],
-    ) =>
-      actual.createPiProvider({
-        ...options,
-        apiKey: "sk-offline-test",
-        collection: { getModel: modelFor } as any,
-      }),
+    builtinModel: (provider: string, id: string) =>
+      provider === "openai"
+        ? {
+            id,
+            name: id,
+            provider,
+            api: "openai-responses" as const,
+            baseUrl: "https://api.openai.com/v1",
+            contextWindow: 128000,
+            maxTokens: 8192,
+            reasoning: true,
+            input: ["text" as const],
+            thinkingLevelMap: {
+              off: "none",
+              low: "low",
+              medium: "medium",
+              high: "high",
+              max: null,
+            },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+          }
+        : actual.builtinModel(provider, id),
+  };
+});
+vi.mock("../packages/provider/src/index.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../packages/provider/src/index.ts")>();
+  return {
+    ...actual,
+    createProvider: async (
+      options: Parameters<typeof actual.createProvider>[0],
+    ) => actual.createProvider({ ...options, apiKey: "sk-offline-test" }),
   };
 });
 const realFetch = globalThis.fetch;
@@ -485,14 +489,13 @@ it("inherits saved defaults with matching CLI model flags and when leaving demo 
 });
 
 it("constructs real request bodies with reasoning and speed settings, without network access", async () => {
-  const { createPiProvider } =
-    await import("../packages/provider-pi/src/index.ts");
+  const { createProvider } = await import("../packages/provider/src/index.ts");
   capture.native = true;
   for (const settings of [
     { reasoning: "high", speed: "priority" },
     { reasoning: "off", speed: "default" },
   ] as const) {
-    const adapter = await createPiProvider({
+    const adapter = await createProvider({
       provider: "openai",
       model: "gpt-6.1-sol",
       settings: { ...settings, contextWindow: 64000 },

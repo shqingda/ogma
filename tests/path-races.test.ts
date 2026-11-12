@@ -163,14 +163,8 @@ it("search scans only bytes from the authorized file after a directory replaceme
 it.each(["index_codebase", "semantic_search"])(
   "%s cannot read through a directory replaced after canonical resolution",
   async (name) => {
-    const {
-      cwd,
-      parent,
-      tools,
-      invoke,
-      swap,
-      assertOutsideUntouched,
-    } = await fixture();
+    const { cwd, parent, tools, invoke, swap, assertOutsideUntouched } =
+      await fixture();
     const secret = "OUTSIDE_PRIVATE_CONTENT";
     const saved: Chunk[] = [];
     const store: IndexStore = {

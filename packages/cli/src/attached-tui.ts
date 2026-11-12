@@ -352,7 +352,7 @@ async function createAttachedSession(
   let navigation:
     import("./attached-navigation.ts").AttachedNavigation | undefined;
   let catalog:
-    | import("../../../packages/provider-pi/src/catalog.ts").ProviderCatalog
+    | import("../../../packages/provider/src/catalog.ts").ProviderCatalog
     | undefined;
   const configure = async (command: string, arg: string) => {
     if (!navigation) {
@@ -366,8 +366,8 @@ async function createAttachedSession(
           if (!catalog) {
             const [{ ProviderCatalog }, { KeychainCredentials }] =
               await Promise.all([
-                import("../../../packages/provider-pi/src/catalog.ts"),
-                import("../../../packages/provider-pi/src/credentials.ts"),
+                import("../../../packages/provider/src/catalog.ts"),
+                import("../../../packages/provider/src/credentials.ts"),
               ]);
             catalog = new ProviderCatalog(
               transport.endpoint.home,

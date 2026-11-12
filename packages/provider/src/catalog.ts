@@ -53,16 +53,10 @@ export async function readModelDefault(
   }
 }
 import type {
-  MutableModels,
-  ModelsStore,
-  ModelsStoreEntry,
-} from "@earendil-works/pi-ai";
-import {
-  InMemoryCredentialStore,
-  type AuthInteraction,
-  type AuthType,
-  type CredentialStore,
-  type ProviderModel,
+  AuthInteraction,
+  AuthType,
+  CredentialStore,
+  ProviderModel,
 } from "./types.ts";
 const isOwn = (provider: string) => Object.hasOwn(builtinProviders, provider);
 
@@ -93,30 +87,6 @@ export type ModelChoice = {
   name: string;
   capabilities?: ReturnType<typeof modelCapabilities>;
 };
-class CatalogCache implements ModelsStore {
-  constructor(private home: string) {}
-  async read(id: string) {
-    try {
-      return JSON.parse(
-        await readFile(join(this.home, "models", id + ".json"), "utf8"),
-      ) as ModelsStoreEntry;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-      return undefined;
-    }
-  }
-  async write(id: string, entry: ModelsStoreEntry) {
-    const dir = join(this.home, "models");
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    const temp = join(dir, id + "." + randomUUID() + ".tmp");
-    await writeFile(temp, JSON.stringify(entry), { mode: 0o600 });
-    await rename(temp, join(dir, id + ".json"));
-  }
-  async delete(id: string) {
-    const { rm } = await import("node:fs/promises");
-    await rm(join(this.home, "models", id + ".json"), { force: true });
-  }
-}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -153,8 +123,6 @@ export async function installationId(home: string): Promise<string> {
   }
 }
 export class ProviderCatalog {
-  private models?: MutableModels;
-  private browsing?: MutableModels;
   private preferences: ModelPreferenceStore;
   constructor(
     private home: string,
@@ -162,94 +130,40 @@ export class ProviderCatalog {
   ) {
     this.preferences = new ModelPreferenceStore(home);
   }
-  async collection() {
-    if (!this.models) {
-      const { createModels } = await import("@earendil-works/pi-ai");
-      const { builtinModels } =
-        await import("@earendil-works/pi-ai/providers/all");
-      const browsing = builtinModels({
-        credentials: new InMemoryCredentialStore(),
-        modelsStore: new CatalogCache(this.home),
-      });
-      // Pi's offline refresh still reads credentials. Restore cached models with
-      // an empty store, then share the providers with the authenticated runtime.
-      await browsing.refresh({ allowNetwork: false });
-      const models = createModels({
-        credentials: this.credentials,
-        modelsStore: new CatalogCache(this.home),
-      });
-      for (const provider of browsing.getProviders())
-        models.setProvider(provider);
-      this.browsing = browsing;
-      this.models = models;
-    }
-    return this.models;
-  }
   async providers(): Promise<ProviderChoice[]> {
-    const models = await this.collection();
     const stored = new Map(
       (await this.credentials.list()).map((v) => [v.providerId, v.type]),
     );
-    // pi-ai's providers, then endpoints only Ogma serves.
-    const listed = models.getProviders();
-    const entries = [
-      ...listed.map((p) => ({ id: p.id, name: p.name, pi: p })),
-      ...Object.values(builtinProviders)
-        .filter((own) => !listed.some((p) => p.id === own.id))
-        .map((own) => ({ id: own.id, name: own.name, pi: undefined })),
-    ];
-    const choices = await Promise.all(
-      entries.map(async (p) => {
-        // Providers Ogma serves itself sign in only the ways Ogma offers.
-        const own = Object.hasOwn(builtinProviders, p.id)
-          ? builtinProviders[p.id]
-          : undefined;
-        const oauth = own ? own.oauth : p.pi!.auth.oauth;
-        const apiKeyLogin = own ? !!own.apiKey : !!p.pi!.auth.apiKey?.login;
-        let ambientSource: string | undefined;
-        let ambient = false;
-        let statusReason: string | undefined;
-        try {
-          // pi-ai would also count a Claude subscription token or federation.
-          const check = own
-            ? ownCheck(own)
-            : await this.browsing!.checkAuth(p.id);
-          ambient = !!check;
-          ambientSource = check?.source;
-        } catch {
-          statusReason = "Environment availability could not be checked";
-        }
-        return {
-          id: p.id,
-          name: p.name,
-          configured: stored.has(p.id) || ambient,
-          stored: stored.has(p.id),
-          source: stored.has(p.id)
-            ? ("stored" as const)
-            : ambient
-              ? ("environment" as const)
-              : statusReason
-                ? ("unknown" as const)
-                : ("none" as const),
-          credentialType: stored.get(p.id),
-          ambientSource,
-          statusReason,
-          methods: [
-            ...(oauth
-              ? [
-                  {
-                    id: "oauth" as const,
-                    label: oauth.loginLabel ?? "Sign in with an account",
-                  },
-                ]
-              : []),
-            ...(apiKeyLogin
-              ? [{ id: "api_key" as const, label: "Sign in with an API key" }]
-              : []),
-          ],
-        };
-      }),
-    );
+    const choices = Object.values(builtinProviders).map((own) => {
+      const source = ownCheck(own)?.source;
+      const isStored = stored.has(own.id);
+      return {
+        id: own.id,
+        name: own.name,
+        configured: isStored || source !== undefined,
+        stored: isStored,
+        source: isStored
+          ? ("stored" as const)
+          : source !== undefined
+            ? ("environment" as const)
+            : ("none" as const),
+        credentialType: stored.get(own.id),
+        ambientSource: source,
+        methods: [
+          ...(own.oauth
+            ? [
+                {
+                  id: "oauth" as const,
+                  label: own.oauth.loginLabel ?? "Sign in with an account",
+                },
+              ]
+            : []),
+          ...(own.apiKey
+            ? [{ id: "api_key" as const, label: "Sign in with an API key" }]
+            : []),
+        ],
+      };
+    });
     return choices.sort(
       (a, b) =>
         Number(b.configured) - Number(a.configured) ||
@@ -257,57 +171,37 @@ export class ProviderCatalog {
     );
   }
   async available(provider?: string): Promise<ModelChoice[]> {
-    const choice = (m: ProviderModel) => ({
+    if (provider !== undefined && !isOwn(provider)) return [];
+    return builtinModels(provider).map((m: ProviderModel) => ({
       provider: m.provider,
       id: m.id,
       name: m.name,
       capabilities: modelCapabilities(m),
-    });
-    // Providers Ogma serves itself list Ogma's own table without loading pi-ai.
-    if (provider !== undefined && isOwn(provider))
-      return builtinModels(provider).map(choice);
-    // Every model: pi-ai's provider order, with Ogma's table for its own,
-    // then the endpoints only Ogma serves.
-    const models: ProviderModel[] = [];
-    const listed = new Set<string>();
-    for (const m of (await this.collection()).getModels(provider)) {
-      if (!isOwn(m.provider)) models.push(m);
-      else if (!listed.has(m.provider)) {
-        listed.add(m.provider);
-        models.push(...builtinModels(m.provider));
-      }
-    }
-    if (provider === undefined)
-      models.push(...builtinModels().filter((m) => !listed.has(m.provider)));
-    return models.map(choice);
+    }));
   }
-  async refresh(provider: string, signal: AbortSignal) {
-    const result = await (
-      await this.collection()
-    ).refresh({ providers: [provider], force: true, signal });
-    return result.errors.get(provider)?.message;
+  /** Model lists are Ogma's own table; there is nothing to fetch. */
+  async refresh(_provider: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    return undefined as string | undefined;
   }
   async login(provider: string, type: AuthType, interaction: AuthInteraction) {
-    // Providers Ogma serves itself also log in through Ogma's own flows,
-    // where Ogma has one for this kind of login.
-    const own = Object.hasOwn(builtinProviders, provider)
-      ? builtinProviders[provider]
-      : undefined;
-    if (own) {
-      if (provider === "anthropic" && type === "oauth")
-        throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
-      await ownLogin(own, type, interaction, this.credentials, {
+    if (!isOwn(provider)) throw new Error(`Unknown provider ${provider}`);
+    if (provider === "anthropic" && type === "oauth")
+      throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
+    await ownLogin(
+      builtinProviders[provider]!,
+      type,
+      interaction,
+      this.credentials,
+      {
         deviceId: await installationId(this.home),
-      });
-      return;
-    }
-    await (
-      await this.collection()
-    ).login(provider, type, interaction, { agentName: "Ogma" });
+      },
+    );
   }
+  /** Forgets the saved credential; environment keys are left alone. */
   async logout(provider: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
-    await (await this.collection()).logout(provider, { signal });
+    await this.credentials.delete(provider, { signal });
   }
   readPreferences() {
     return this.preferences.read();
@@ -344,7 +238,7 @@ export class ProviderCatalog {
       };
     const selected = isOwn(provider)
       ? builtinModel(provider, model)
-      : (await this.collection()).getModel(provider, model);
+      : undefined;
     if (!selected) throw Error("Model not found");
     return modelCapabilities(selected);
   }

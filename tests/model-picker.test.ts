@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
-import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
+import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
+import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -32,14 +32,6 @@ it("browses models and providers without reading secrets, then reads only the us
       model: choices[0]!.id,
     });
     expect(read).not.toHaveBeenCalled();
-    await expect((await catalog.collection()).getAuth("xai")).rejects.toThrow(
-      "Credential store read failed for xai",
-    );
-    expect(read.mock.calls.map(([id]) => id)).toEqual(["xai"]);
-    read.mockRestore();
-    expect(await (await catalog.collection()).getAuth("xai")).toMatchObject({
-      auth: { apiKey: "test-key" },
-    });
   } finally {
     read.mockRestore();
     await rm(home, { recursive: true, force: true });

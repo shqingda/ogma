@@ -1,8 +1,8 @@
 // Run with: node scripts/export-model-catalog.mjs
 //
 // Writes the model table of the providers Ogma serves itself (see
-// builtinProviders in packages/provider-pi/src/providers.ts) from pi-ai's
-// bundled catalog to packages/provider-pi/src/models.json, in pi-ai's order.
+// builtinProviders in packages/provider/src/providers.ts) from pi-ai's
+// bundled catalog to packages/provider/src/models.json, in pi-ai's order.
 // pi-ai 1.5.2 never fetches these lists at run time, so this copy is exactly
 // what pi-ai offers. Run again only to take a newer pi-ai's catalog before
 // pi-ai is removed (C8); after that the file is edited by hand. Endpoints pi-ai
@@ -113,7 +113,7 @@ function missing(provider, id) {
 }
 
 const target = new URL(
-  "../packages/provider-pi/src/models.json",
+  "../packages/provider/src/models.json",
   import.meta.url,
 );
 if (import.meta.url === `file://${process.argv[1]}`) {

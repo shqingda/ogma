@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   SseParser,
   readServerSentEvents,
-} from "../packages/provider-pi/src/transport/sse.ts";
+} from "../packages/provider/src/transport/sse.ts";
 import {
   AbortedError,
   ProviderError,
   postJson,
   withRetries,
-} from "../packages/provider-pi/src/transport/http.ts";
+} from "../packages/provider/src/transport/http.ts";
 
 const parseAll = (...pieces: string[]) => {
   const parser = new SseParser();

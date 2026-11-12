@@ -14,9 +14,7 @@ import { tmpdir } from "node:os";
 import { updateTextFile } from "../packages/tools/src/workspace.ts";
 
 it("rejects a simultaneous update from another process and releases its lock afterward", async () => {
-  const root = await realpath(
-    await mkdtemp(join(tmpdir(), "ogma-file-lock-")),
-  );
+  const root = await realpath(await mkdtemp(join(tmpdir(), "ogma-file-lock-")));
   const path = join(root, "source.txt");
   const release = join(root, "release");
   await writeFile(path, "V1", { mode: 0o640 });

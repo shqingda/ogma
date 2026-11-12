@@ -13,14 +13,14 @@ import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import {
   builtinProviders,
   streamBuiltin,
-} from "../packages/provider-pi/src/providers.ts";
-import { login } from "../packages/provider-pi/src/auth.ts";
-import { createPiProvider } from "../packages/provider-pi/src/index.ts";
+} from "../packages/provider/src/providers.ts";
+import { login } from "../packages/provider/src/auth.ts";
+import { createProvider } from "../packages/provider/src/index.ts";
 import {
   installationId,
   ProviderCatalog,
-} from "../packages/provider-pi/src/catalog.ts";
-import type { ResponsesModel } from "../packages/provider-pi/src/transport/openai-responses.ts";
+} from "../packages/provider/src/catalog.ts";
+import type { ResponsesModel } from "../packages/provider/src/transport/openai-responses.ts";
 import {
   InMemoryCredentialStore,
   type AssistantMessage,
@@ -31,7 +31,7 @@ import {
   type ToolDefinition,
   type TranscriptMessage,
   type TransportEvent,
-} from "../packages/provider-pi/src/types.ts";
+} from "../packages/provider/src/types.ts";
 import {
   call,
   closeServers,
@@ -786,7 +786,7 @@ describe("OpenAI through Ogma's provider", () => {
     const credentials = new InMemoryCredentialStore();
     await credentials.modify("openai", async () => key);
     for (const settings of [{}, { speed: "priority" as const }]) {
-      const provider = await createPiProvider({
+      const provider = await createProvider({
         provider: "openai",
         model: "gpt-6-luna",
         credentials,

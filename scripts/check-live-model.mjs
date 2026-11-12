@@ -3,9 +3,8 @@
 // to xAI; another one is chosen with --provider and --model, for example
 // pnpm check:live --provider openai --model gpt-6-luna.
 import { Runtime } from "../packages/runtime/src/index.ts";
-import { createPiProvider } from "../packages/provider-pi/src/index.ts";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
-import { KeychainCredentials } from "../packages/provider-pi/src/credentials.ts";
+import { createProvider } from "../packages/provider/src/index.ts";
+import { KeychainCredentials } from "../packages/provider/src/credentials.ts";
 import {
   mkdir,
   mkdtemp,
@@ -52,8 +51,6 @@ if (credential?.type !== "oauth") {
   );
   process.exit(1);
 }
-const catalog = new ProviderCatalog(join(homedir(), ".ogma"), credentials);
-const collection = await catalog.collection();
 await mkdir(join(root, "artifacts"), { recursive: true });
 const directory = await realpath(
   await mkdtemp(join(root, "artifacts/live-model-")),
@@ -87,12 +84,11 @@ try {
   });
   try {
     runtime.plugins.providers.set(providerId, () =>
-      createPiProvider({
+      createProvider({
         provider: providerId,
         model: modelId,
         contextWindow: summaryCheck ? 8192 : undefined,
         credentials,
-        collection,
       }),
     );
     if (summaryCheck) {

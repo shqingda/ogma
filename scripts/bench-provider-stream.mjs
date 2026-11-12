@@ -12,10 +12,10 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import {
   compatibleEndpointProvider,
   endpointModel,
-} from "../packages/provider-pi/src/endpoint.ts";
-import { streamEndpoint } from "../packages/provider-pi/src/index.ts";
-import { streamBuiltin } from "../packages/provider-pi/src/providers.ts";
-import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
+} from "../packages/provider/src/endpoint.ts";
+import { streamEndpoint } from "../packages/provider/src/index.ts";
+import { streamBuiltin } from "../packages/provider/src/providers.ts";
+import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 import { googleProvider } from "@earendil-works/pi-ai/providers/google";

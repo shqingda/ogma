@@ -37,13 +37,9 @@ it("atomically elects one host and persists scoped session access and view recov
     const newer = await a.createSession("/workspace");
     const child = await a.createSession("/workspace");
     const selection = a.attachView("/workspace", "client", newer.id, true);
-    const continuation = a.attachView(
-      "/workspace",
-      "client",
-      child.id,
-      true,
-      { sessionId: session.id },
-    );
+    const continuation = a.attachView("/workspace", "client", child.id, true, {
+      sessionId: session.id,
+    });
     await selection;
     expect(await continuation).toBe("stale");
     expect(await b.clientView("/workspace", "client")).toBe(newer.id);

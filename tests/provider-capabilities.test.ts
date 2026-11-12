@@ -2,12 +2,12 @@ import { afterEach, expect, it } from "vitest";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
+import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
 import {
   ProviderCatalog,
   readModelDefault,
-} from "../packages/provider-pi/src/catalog.ts";
-import { createPiProvider } from "../packages/provider-pi/src/index.ts";
+} from "../packages/provider/src/catalog.ts";
+import { createProvider } from "../packages/provider/src/index.ts";
 import { Runtime } from "../packages/runtime/src/index.ts";
 import { libraryRequest } from "../packages/cli/src/rpc-library.ts";
 import type { ModelSelection } from "../packages/core/src/types.ts";
@@ -51,7 +51,7 @@ it("uses endpoint declarations instead of a same-named built-in model for UI and
     reasoning: ["off", "high"],
     speed: ["default"],
   });
-  const provider = await createPiProvider({
+  const provider = await createProvider({
     ...selection,
     settings: { reasoning: "high", contextWindow: 48000 },
   });
@@ -61,13 +61,13 @@ it("uses endpoint declarations instead of a same-named built-in model for UI and
     supportsImages: false,
   });
   await expect(
-    createPiProvider({ ...selection, settings: { reasoning: "low" } }),
+    createProvider({ ...selection, settings: { reasoning: "low" } }),
   ).rejects.toThrow(/reasoning/);
   await expect(
-    createPiProvider({ ...selection, settings: { contextWindow: 64001 } }),
+    createProvider({ ...selection, settings: { contextWindow: 64001 } }),
   ).rejects.toThrow(/Context/);
   await expect(
-    createPiProvider({ ...selection, settings: { speed: "priority" } }),
+    createProvider({ ...selection, settings: { speed: "priority" } }),
   ).rejects.toThrow(/speed/);
 });
 
@@ -108,7 +108,7 @@ it.each([
   "rejects malformed declarations before a model can be used: %j",
   async (endpointCapabilities) => {
     await expect(
-      createPiProvider({ ...selection, endpointCapabilities } as any),
+      createProvider({ ...selection, endpointCapabilities } as any),
     ).rejects.toThrow();
   },
 );

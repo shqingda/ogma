@@ -48,7 +48,7 @@ describe("startup dependency budget", () => {
       JSON.stringify(selected),
     );
     const { readModelDefault } =
-      await import("../packages/provider-pi/src/catalog.ts");
+      await import("../packages/provider/src/catalog.ts");
     expect(await readModelDefault(home)).toEqual(selected);
     expect(sdk.loaded).toBe(false);
   });
@@ -57,11 +57,11 @@ describe("startup dependency budget", () => {
     const home = await mkdtemp(join(tmpdir(), "ogma-own-providers-"));
     directories.push(home);
     const { ProviderCatalog } =
-      await import("../packages/provider-pi/src/catalog.ts");
-    const { createPiProvider } =
-      await import("../packages/provider-pi/src/index.ts");
+      await import("../packages/provider/src/catalog.ts");
+    const { createProvider } =
+      await import("../packages/provider/src/index.ts");
     const { InMemoryCredentialStore } =
-      await import("../packages/provider-pi/src/types.ts");
+      await import("../packages/provider/src/types.ts");
     const credentials = new InMemoryCredentialStore();
     await credentials.modify("google", async () => ({
       type: "api_key",
@@ -79,7 +79,7 @@ describe("startup dependency budget", () => {
       ["deepseek", "deepseek-flash"],
       ["groq", "llama-3.3-70b-versatile"],
     ] as const)
-      await createPiProvider({ provider, model, credentials });
+      await createProvider({ provider, model, credentials });
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async () =>
       new Response(
@@ -90,7 +90,7 @@ describe("startup dependency budget", () => {
         })}\n\n`,
       )) as typeof fetch;
     try {
-      const gemini = await createPiProvider({
+      const gemini = await createProvider({
         provider: "google",
         model: "gemini-3-flash-preview",
         credentials,
@@ -108,12 +108,14 @@ describe("startup dependency budget", () => {
       globalThis.fetch = realFetch;
     }
     expect([...sdk.entries]).toEqual([]);
-    // A provider pi-ai still serves does load it, so the check above can fail.
-    await createPiProvider({
-      provider: "mistral",
-      model: "codestral-latest",
-      credentials,
-    });
-    expect(sdk.entries.size).toBeGreaterThan(0);
+    // Providers pi-ai served and Ogma does not are gone, not loaded from pi-ai.
+    await expect(
+      createProvider({
+        provider: "mistral",
+        model: "codestral-latest",
+        credentials,
+      }),
+    ).rejects.toThrow("Unknown model mistral/codestral-latest");
+    expect([...sdk.entries]).toEqual([]);
   });
 });

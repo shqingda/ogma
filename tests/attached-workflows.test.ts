@@ -268,9 +268,7 @@ it.each(["poll", "response"] as const)(
 );
 
 it("chunks snapshots, scopes pending questions, and expires abandoned queue holds", async () => {
-  const home = await realpath(
-    await mkdtemp(join(tmpdir(), "ogma-workflows-")),
-  );
+  const home = await realpath(await mkdtemp(join(tmpdir(), "ogma-workflows-")));
   const runtime = await Runtime.open({
     home,
     cwd: home,

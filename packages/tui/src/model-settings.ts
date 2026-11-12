@@ -1,5 +1,5 @@
 import type { OgmaView } from "./index.ts";
-import type { ProviderCatalog } from "../../provider-pi/src/catalog.ts";
+import type { ProviderCatalog } from "../../provider/src/catalog.ts";
 import type { ModelSelection, ModelSettings } from "../../core/src/types.ts";
 import { errorMessage } from "../../core/src/util.ts";
 type ModelControl = "context-window" | "thinking" | "speed";

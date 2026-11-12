@@ -1,7 +1,7 @@
 import type { Runtime } from "../../../packages/runtime/src/index.ts";
 import type { TuiPreferences } from "../../../packages/tui/src/preferences.ts";
 import type { EndpointCapabilities } from "../../../packages/core/src/types.ts";
-import { isBuiltinDemo } from "../../provider-pi/src/settings.ts";
+import { isBuiltinDemo } from "../../provider/src/settings.ts";
 
 /** One-shot prompts start fresh by default; the TUI passes its saved preference. */
 export async function selectInitialSession(

@@ -2,8 +2,8 @@ import * as z from "zod";
 import type { Runtime } from "../../../packages/runtime/src/index.ts";
 import type { ModelSelection } from "../../../packages/core/src/types.ts";
 import { permissionModeSchema } from "../../../packages/runtime/src/permissions.ts";
-import { validateCapabilitySettings } from "../../../packages/provider-pi/src/settings.ts";
-export { modelSettingsSchema } from "../../../packages/provider-pi/src/settings.ts";
+import { validateCapabilitySettings } from "../../../packages/provider/src/settings.ts";
+export { modelSettingsSchema } from "../../../packages/provider/src/settings.ts";
 export async function validateSettings(
   runtime: Runtime,
   selection: ModelSelection,

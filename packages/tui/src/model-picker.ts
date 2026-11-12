@@ -3,12 +3,12 @@ import type {
   ProviderCatalog,
   ProviderChoice,
   ModelChoice,
-} from "../../provider-pi/src/catalog.ts";
+} from "../../provider/src/catalog.ts";
 import type {
   ModelPreferences,
   ModelReference,
-} from "../../provider-pi/src/model-preferences.ts";
-import type { AuthPrompt, AuthType } from "../../provider-pi/src/types.ts";
+} from "../../provider/src/model-preferences.ts";
+import type { AuthPrompt, AuthType } from "../../provider/src/types.ts";
 import type { OgmaView } from "./index.ts";
 import type { PanelItem } from "./model-panel.ts";
 import { errorMessage } from "../../core/src/util.ts";

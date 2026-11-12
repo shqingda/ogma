@@ -134,7 +134,7 @@ async function main() {
     throw Error("--demo uses the offline model; omit custom endpoint options");
   if (values.models) {
     const { listModels } =
-      await import("../../../packages/provider-pi/src/index.ts");
+      await import("../../../packages/provider/src/index.ts");
     for (const m of await listModels())
       console.log(`${m.provider}/${m.id}\t${m.context}`);
     return;
@@ -167,7 +167,7 @@ async function main() {
     if (!values["base-url"])
       throw Error("--endpoint-capabilities requires an explicit --base-url");
     const { endpointCapabilitiesSchema } =
-      await import("../../../packages/provider-pi/src/settings.ts");
+      await import("../../../packages/provider/src/settings.ts");
     endpointCapabilities = endpointCapabilitiesSchema.parse(
       JSON.parse(values["endpoint-capabilities"]),
     );
@@ -196,9 +196,9 @@ async function main() {
     if (!apiKey?.trim())
       throw Error("Endpoint API key environment variable is empty or unset");
     const { KeychainCredentials } =
-      await import("../../../packages/provider-pi/src/credentials.ts");
+      await import("../../../packages/provider/src/credentials.ts");
     const { saveEndpointApiKey } =
-      await import("../../../packages/provider-pi/src/endpoint.ts");
+      await import("../../../packages/provider/src/endpoint.ts");
     const { homedir } = await import("node:os");
     const { join } = await import("node:path");
     await saveEndpointApiKey(

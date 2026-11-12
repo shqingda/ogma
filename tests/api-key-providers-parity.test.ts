@@ -12,30 +12,30 @@ import { join } from "node:path";
 import type { ServerResponse } from "node:http";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { builtinModels as piCatalog } from "@earendil-works/pi-ai/providers/all";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
+import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import {
   builtinModel,
   builtinModels,
-} from "../packages/provider-pi/src/models.ts";
+} from "../packages/provider/src/models.ts";
 import {
   builtinProviders,
   streamBuiltin,
-} from "../packages/provider-pi/src/providers.ts";
+} from "../packages/provider/src/providers.ts";
 import {
   loginOpenRouter,
   OPENROUTER_AUTHORIZE_URL,
   OPENROUTER_KEYS_URL,
   pastedCode,
-} from "../packages/provider-pi/src/oauth/openrouter.ts";
-import { CHAT_COMPLETIONS_API } from "../packages/provider-pi/src/transport/openai-chat.ts";
-import { ANTHROPIC_API } from "../packages/provider-pi/src/transport/anthropic-messages.ts";
-import { RESPONSES_API } from "../packages/provider-pi/src/transport/openai-responses.ts";
-import { GOOGLE_API } from "../packages/provider-pi/src/transport/google-generative-ai.ts";
+} from "../packages/provider/src/oauth/openrouter.ts";
+import { CHAT_COMPLETIONS_API } from "../packages/provider/src/transport/openai-chat.ts";
+import { ANTHROPIC_API } from "../packages/provider/src/transport/anthropic-messages.ts";
+import { RESPONSES_API } from "../packages/provider/src/transport/openai-responses.ts";
+import { GOOGLE_API } from "../packages/provider/src/transport/google-generative-ai.ts";
 import type {
   ChatCompat,
   ChatModel,
-} from "../packages/provider-pi/src/transport/openai-chat.ts";
-import { supportedThinkingLevels } from "../packages/provider-pi/src/transport/shared.ts";
+} from "../packages/provider/src/transport/openai-chat.ts";
+import { supportedThinkingLevels } from "../packages/provider/src/transport/shared.ts";
 import {
   InMemoryCredentialStore,
   type AssistantMessage,
@@ -44,7 +44,7 @@ import {
   type ToolDefinition,
   type TranscriptMessage,
   type TransportEvent,
-} from "../packages/provider-pi/src/types.ts";
+} from "../packages/provider/src/types.ts";
 import {
   closeServers,
   completed,

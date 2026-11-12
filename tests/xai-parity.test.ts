@@ -7,14 +7,14 @@ import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import {
   builtinProviders,
   streamBuiltin,
-} from "../packages/provider-pi/src/providers.ts";
-import { login } from "../packages/provider-pi/src/auth.ts";
-import { createPiProvider } from "../packages/provider-pi/src/index.ts";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
+} from "../packages/provider/src/providers.ts";
+import { login } from "../packages/provider/src/auth.ts";
+import { createProvider } from "../packages/provider/src/index.ts";
+import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ResponsesModel } from "../packages/provider-pi/src/transport/openai-responses.ts";
+import type { ResponsesModel } from "../packages/provider/src/transport/openai-responses.ts";
 import {
   InMemoryCredentialStore,
   type AssistantMessage,
@@ -23,7 +23,7 @@ import {
   type ToolDefinition,
   type TranscriptMessage,
   type TransportEvent,
-} from "../packages/provider-pi/src/types.ts";
+} from "../packages/provider/src/types.ts";
 import {
   call,
   closeServers,
@@ -784,7 +784,7 @@ describe("xAI through Ogma's provider", () => {
     }) as typeof fetch;
     const credentials = new InMemoryCredentialStore();
     await credentials.modify("xai", async () => key);
-    const provider = await createPiProvider({
+    const provider = await createProvider({
       provider: "xai",
       model: "grok-4.3",
       credentials,

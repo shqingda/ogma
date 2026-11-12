@@ -43,7 +43,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.81",
-    "@earendil-works/pi-ai": "1.5.2",
     "@earendil-works/pi-tui": "1.5.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/keyring": "2.1.2",
@@ -54,6 +53,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@earendil-works/pi-ai": "1.5.2",
     "@types/node": "26.6.5",
     "esbuild": "0.28.2",
     "prettier": "3.9.10",

@@ -88,13 +88,11 @@ it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 10])(
 );
 
 it("bounds all evidence content, including a final oversized page", async () => {
-  const read = vi
-    .fn()
-    .mockResolvedValue({
-      data: "x".repeat(128001),
-      nextOffset: null,
-      truncated: false,
-    });
+  const read = vi.fn().mockResolvedValue({
+    data: "x".repeat(128001),
+    nextOffset: null,
+    truncated: false,
+  });
   await expect(
     readPlanEvidence(read, new AbortController().signal),
   ).rejects.toThrow("Invalid evidence page");

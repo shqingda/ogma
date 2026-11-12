@@ -5,13 +5,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { streamBuiltin } from "../packages/provider-pi/src/providers.ts";
-import { createPiProvider } from "../packages/provider-pi/src/index.ts";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
+import { streamBuiltin } from "../packages/provider/src/providers.ts";
+import { createProvider } from "../packages/provider/src/index.ts";
+import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AnthropicModel } from "../packages/provider-pi/src/transport/anthropic-messages.ts";
+import type { AnthropicModel } from "../packages/provider/src/transport/anthropic-messages.ts";
 import {
   InMemoryCredentialStore,
   type AssistantMessage,
@@ -20,7 +20,7 @@ import {
   type ToolDefinition,
   type TranscriptMessage,
   type TransportEvent,
-} from "../packages/provider-pi/src/types.ts";
+} from "../packages/provider/src/types.ts";
 import {
   closeServers,
   server,
@@ -834,7 +834,7 @@ describe("Anthropic through Ogma's provider", () => {
     }) as typeof fetch;
     const credentials = new InMemoryCredentialStore();
     await credentials.modify("anthropic", async () => key);
-    const provider = await createPiProvider({
+    const provider = await createProvider({
       provider: "anthropic",
       model: "claude-sonnet-4-6",
       credentials,

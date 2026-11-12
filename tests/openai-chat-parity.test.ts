@@ -9,11 +9,10 @@ import {
 } from "node:http";
 import { createModels } from "@earendil-works/pi-ai/models";
 import {
-  compatibleEndpointProvider,
   endpointCredentialId,
   endpointModel,
-} from "../packages/provider-pi/src/endpoint.ts";
-import { streamEndpoint } from "../packages/provider-pi/src/index.ts";
+} from "../packages/provider/src/endpoint.ts";
+import { streamEndpoint } from "../packages/provider/src/index.ts";
 import {
   InMemoryCredentialStore,
   type AssistantMessage,
@@ -21,8 +20,8 @@ import {
   type ToolDefinition,
   type TranscriptMessage,
   type TransportEvent,
-} from "../packages/provider-pi/src/types.ts";
-import type { ChatModel } from "../packages/provider-pi/src/transport/openai-chat.ts";
+} from "../packages/provider/src/types.ts";
+import type { ChatModel } from "../packages/provider/src/transport/openai-chat.ts";
 import type { EndpointCapabilities } from "../packages/core/src/types.ts";
 
 type Reply = (res: ServerResponse) => void;
@@ -149,7 +148,7 @@ async function run(
     const models = createModels();
     models.setProvider(await compatibleEndpointProvider(model, credentials));
     const stream = models.streamSimple(
-      model,
+      model as any,
       {
         systemPrompt: c.systemPrompt,
         messages: c.messages as any,
@@ -693,3 +692,39 @@ describe("Chat Completions transport", () => {
     });
   });
 });
+
+/** pi-ai's provider for a custom endpoint, as Ogma used it before C1. */
+async function compatibleEndpointProvider(
+  model: ReturnType<typeof endpointModel>,
+  credentials?: InMemoryCredentialStore,
+): Promise<any> {
+  const { stream, streamSimple } =
+    await import("@earendil-works/pi-ai/api/openai-completions");
+  const id = endpointCredentialId(model.baseUrl);
+  return {
+    id: model.provider,
+    name: model.provider,
+    baseUrl: model.baseUrl,
+    getModels: () => [model],
+    auth: {
+      apiKey: {
+        name: "Endpoint API key",
+        async resolve({ credential, signal }: any) {
+          signal.throwIfAborted();
+          const stored =
+            credential ?? (await credentials?.read(id, { signal }));
+          signal.throwIfAborted();
+          if (stored && (stored.type !== "api_key" || !stored.key?.trim()))
+            throw Error("Invalid saved endpoint API key.");
+          return {
+            auth: stored?.key
+              ? { apiKey: stored.key }
+              : { apiKey: "local", headers: { Authorization: null } },
+          };
+        },
+      },
+    },
+    stream,
+    streamSimple,
+  };
+}

@@ -6,18 +6,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
-import { createPiProvider } from "../packages/provider-pi/src/index.ts";
+import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
+import { createProvider } from "../packages/provider/src/index.ts";
 import {
   CLAUDE_SUBSCRIPTION_UNSUPPORTED,
   streamBuiltin,
-} from "../packages/provider-pi/src/providers.ts";
-import type { AnthropicModel } from "../packages/provider-pi/src/transport/anthropic-messages.ts";
+} from "../packages/provider/src/providers.ts";
+import type { AnthropicModel } from "../packages/provider/src/transport/anthropic-messages.ts";
 import {
   InMemoryCredentialStore,
   type Credential,
   type TransportEvent,
-} from "../packages/provider-pi/src/types.ts";
+} from "../packages/provider/src/types.ts";
 
 const ENV = [
   "ANTHROPIC_API_KEY",
@@ -146,7 +146,7 @@ describe("Claude subscriptions", () => {
   it("explains the refusal through Ogma's provider", async () => {
     const credentials = new InMemoryCredentialStore();
     await credentials.modify("anthropic", async () => subscription);
-    const provider = await createPiProvider({
+    const provider = await createProvider({
       provider: "anthropic",
       model: "claude-sonnet-4-6",
       credentials,

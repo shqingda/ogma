@@ -136,9 +136,11 @@ The shared host supports local TUI connections over authenticated Unix sockets, 
 
 ## Pi libraries
 
-Ogma uses [`pi-ai`](https://github.com/earendil-works/pi) for model access and
-credentials and `pi-tui` for terminal rendering. It runs its own agent loop and
-does not launch, embed or talk to the Pi coding agent.
+Ogma uses [`pi-tui`](https://github.com/earendil-works/pi) for terminal
+rendering. Model access and credentials are Ogma's own (fetch and SSE, no
+vendor SDK); `pi-ai` was replaced in 2026-11 and is kept only as a dev
+dependency for parity tests. Ogma runs its own agent loop and does not launch,
+embed or talk to the Pi coding agent.
 
 Ogma owns its workbench presentation: a single horizon above the editor,
 YOU/OGMA message labels, compact tool summaries, searchable menus and a

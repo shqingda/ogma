@@ -50,7 +50,7 @@ node --test labs/03-runner.mjs
 | 消息与 Provider 类型 | `packages/core/src/types.ts` |
 | 上下文裁剪与摘要 | `packages/core/src/context.ts` |
 | 任务图 | `packages/core/src/task-graph.ts` |
-| Pi 模型适配 | `packages/provider-pi/src/index.ts` |
+| Pi 模型适配 | `packages/provider/src/index.ts` |
 | 文件、搜索、进程、终端工具 | `packages/tools/src/` |
 | 安全文件操作（C） | `packages/tools/native/secure-file.c` |
 | 子 Agent、MCP 接入、运行时 | `packages/runtime/src/index.ts`、`packages/tools/src/mcp.ts` |

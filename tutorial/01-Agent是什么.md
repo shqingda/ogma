@@ -169,7 +169,7 @@ if (!parsed.success)
 
 ## 1.7 内部格式和厂商格式要分开
 
-上面的 `Message` 是 Ogma **自己的**格式，不是哪家模型 API 的格式。发请求前，`provider-pi` 里的 `toPi()` 会把它转成 Pi 模型库的格式，比如 `role: "tool"` 变成 `role: "toolResult"`、`callId` 变成 `toolCallId`（第 2 章细讲）。
+上面的 `Message` 是 Ogma **自己的**格式，不是哪家模型 API 的格式。发请求前，`provider` 里的 `toPi()` 会把它转成 Pi 模型库的格式，比如 `role: "tool"` 变成 `role: "toolResult"`、`callId` 变成 `toolCallId`（第 2 章细讲）。
 
 这样分开的好处：换一家模型接口，只改适配层；执行循环、工具、存储都不用动。
 

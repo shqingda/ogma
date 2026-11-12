@@ -8,11 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
 import { builtinModels as piCatalog } from "@earendil-works/pi-ai/providers/all";
-import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
-import { builtinModels } from "../packages/provider-pi/src/models.ts";
-import { builtinProviders } from "../packages/provider-pi/src/providers.ts";
-import { supportedThinkingLevels } from "../packages/provider-pi/src/transport/shared.ts";
-import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
+import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
+import { builtinModels } from "../packages/provider/src/models.ts";
+import { builtinProviders } from "../packages/provider/src/providers.ts";
+import { supportedThinkingLevels } from "../packages/provider/src/transport/shared.ts";
+import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
 
 /** The models scripts/export-model-catalog.mjs exports: pi-ai's, in its order. */
 const piModels = () =>
@@ -49,7 +49,7 @@ describe("Ogma's model table", () => {
       ]);
   });
 
-  it("lists every model in pi-ai's order", async () => {
+  it("lists every model of the table, in its order", async () => {
     const home = await mkdtemp(join(tmpdir(), "ogma-catalog-"));
     try {
       const catalog = new ProviderCatalog(home, new InMemoryCredentialStore());
@@ -57,11 +57,9 @@ describe("Ogma's model table", () => {
         (m) => `${m.provider}/${m.id}`,
       );
       expect(listed).toEqual(
-        [
-          ...piCatalog().getModels(),
-          ...builtinModels().filter((m) => !inPi(m.provider)),
-        ].map((m) => `${m.provider}/${m.id}`),
+        builtinModels().map((m) => `${m.provider}/${m.id}`),
       );
+      expect(await catalog.available("mistral")).toEqual([]);
       expect((await catalog.available("google")).map((m) => m.id)).toEqual(
         builtinModels("google").map((m) => m.id),
       );

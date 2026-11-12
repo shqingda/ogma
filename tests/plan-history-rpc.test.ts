@@ -7,9 +7,7 @@ import { serveSharedHost } from "../packages/cli/src/shared-host.ts";
 import { SharedHostClient } from "../packages/host/src/client.ts";
 
 it("reads local plan history by session and never approves a historical revision", async () => {
-  const home = await realpath(
-      await mkdtemp(join(tmpdir(), "ogma-plan-rpc-")),
-    ),
+  const home = await realpath(await mkdtemp(join(tmpdir(), "ogma-plan-rpc-"))),
     cwd = join(home, "workspace");
   await mkdir(cwd);
   const seed = await Runtime.open({
