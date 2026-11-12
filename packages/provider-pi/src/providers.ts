@@ -1,7 +1,8 @@
 // Built-in providers that Ogma serves with its own transports instead of
 // pi-ai. Each entry names the wire API it implements; a model of that provider
-// with a different API (none today) still goes through pi-ai.
-import { resolveApiKey, type ProviderAuth } from "./auth.ts";
+// with a different API still goes through pi-ai. Anthropic takes API keys
+// only: Claude subscription sign-in is refused (see resolveAnthropicAuth).
+import { authError, resolveApiKey, type ProviderAuth } from "./auth.ts";
 import { openaiChatGPTOAuth } from "./oauth/openai-chatgpt.ts";
 import { xaiOAuth } from "./oauth/xai.ts";
 import {
@@ -9,6 +10,13 @@ import {
   streamResponses,
   type ResponsesModel,
 } from "./transport/openai-responses.ts";
+import {
+  ANTHROPIC_API,
+  anthropicSimpleOptions,
+  streamAnthropic,
+  type AnthropicModel,
+  type AnthropicRequest,
+} from "./transport/anthropic-messages.ts";
 import { elapsed, emptyUsage, simpleOptions } from "./transport/shared.ts";
 import type {
   AssistantMessage,
@@ -22,6 +30,13 @@ import type {
 export type BuiltinProvider = ProviderAuth & { api: string };
 
 export const builtinProviders: Readonly<Record<string, BuiltinProvider>> = {
+  anthropic: {
+    id: "anthropic",
+    name: "Anthropic",
+    api: ANTHROPIC_API,
+    // Resolved by resolveAnthropicAuth; the name words the login prompt.
+    apiKey: { name: "Anthropic API key", envVars: ["ANTHROPIC_API_KEY"] },
+  },
   openai: {
     id: "openai",
     name: "OpenAI",
@@ -49,8 +64,73 @@ export function ownProvider(model: {
   return provider && provider.api === model.api ? provider : undefined;
 }
 
+type Env = Record<string, string | undefined>;
+
+const envValue = (env: Env, name: string) => {
+  const value = env[name];
+  return typeof value === "string" && value.trim().length > 0
+    ? value
+    : undefined;
+};
+
+/** Claude subscription tokens, which Anthropic accepts only from Claude Code. */
+const isClaudeSubscriptionToken = (key: string) => key.includes("sk-ant-oat");
+
+/**
+ * Anthropic's terms allow a Claude subscription only in Anthropic's own apps,
+ * and using one elsewhere means posing as Claude Code, so Ogma refuses it.
+ */
+export const CLAUDE_SUBSCRIPTION_UNSUPPORTED =
+  "Ogma does not support Claude subscription sign-in (Claude Pro/Max). Use an Anthropic API key: run /login, or set ANTHROPIC_API_KEY.";
+
+/** The environment variable an Anthropic request would take its credential from. */
+export function anthropicEnvSource(env: Env = process.env) {
+  return ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"].find((name) => {
+    const value = envValue(env, name);
+    return value !== undefined && !isClaudeSubscriptionToken(value);
+  });
+}
+
+/**
+ * The credential an Anthropic request sends, in pi-ai's order: an explicit
+ * key, the stored credential, then ANTHROPIC_AUTH_TOKEN (sent as a bearer
+ * token, as for a gateway) and ANTHROPIC_API_KEY. A Claude subscription
+ * (a stored sign-in, an `sk-ant-oat` token or ANTHROPIC_OAUTH_TOKEN) is
+ * rejected with CLAUDE_SUBSCRIPTION_UNSUPPORTED instead of being ignored.
+ */
+export async function resolveAnthropicAuth(
+  credentials: CredentialStore | undefined,
+  options: { apiKey?: string; signal?: AbortSignal; env?: Env } = {},
+): Promise<AnthropicRequest["auth"] | undefined> {
+  const env = options.env ?? process.env;
+  const signal = options.signal ?? new AbortController().signal;
+  signal.throwIfAborted();
+  const key = (value: string) => {
+    if (isClaudeSubscriptionToken(value))
+      throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
+    return { apiKey: value };
+  };
+  if (options.apiKey) return key(options.apiKey);
+  let stored;
+  try {
+    stored = await credentials?.read("anthropic", { signal });
+  } catch (error) {
+    throw authError("Credential store read failed for anthropic", error);
+  }
+  if (stored?.type === "oauth")
+    throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
+  if (stored?.type === "api_key" && stored.key) return key(stored.key);
+  const bearer = envValue(env, "ANTHROPIC_AUTH_TOKEN");
+  if (bearer) return { bearer };
+  const apiKey = envValue(env, "ANTHROPIC_API_KEY");
+  if (apiKey) return key(apiKey);
+  if (envValue(env, "ANTHROPIC_OAUTH_TOKEN"))
+    throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
+  return undefined;
+}
+
 export type BuiltinRequest = {
-  model: ResponsesModel;
+  model: ResponsesModel | AnthropicModel;
   systemPrompt?: string;
   messages: TranscriptMessage[];
   tools?: ToolDefinition[];
@@ -79,17 +159,26 @@ export async function* streamBuiltin(
   const provider = ownProvider(model);
   const startedAt = Date.now();
   const startedClock = performance.now();
-  let apiKey: string | undefined;
+  let auth: AnthropicRequest["auth"] | undefined;
   try {
     if (!provider)
       throw new Error(`Provider ${model.provider} is not served by Ogma`);
-    apiKey = await resolveApiKey(provider, request.credentials, {
+    const options = {
       apiKey: request.apiKey,
       signal: request.signal,
       env: request.env,
-    });
-    if (!apiKey)
-      throw new Error(`Provider is not configured: ${model.provider}`);
+    };
+    if (provider.api === ANTHROPIC_API)
+      auth = await resolveAnthropicAuth(request.credentials, options);
+    else {
+      const apiKey = await resolveApiKey(
+        provider,
+        request.credentials,
+        options,
+      );
+      auth = apiKey ? { apiKey } : undefined;
+    }
+    if (!auth) throw new Error(`Provider is not configured: ${model.provider}`);
   } catch (error) {
     // Failures before the request are reported as pi-ai reports them: the
     // message alone, without its cause.
@@ -97,7 +186,7 @@ export async function* streamBuiltin(
     const message: AssistantMessage = {
       role: "assistant",
       content: [],
-      api: model.api ?? RESPONSES_API,
+      api: model.api ?? provider?.api ?? RESPONSES_API,
       provider: model.provider,
       model: model.id,
       usage: emptyUsage(),
@@ -109,6 +198,19 @@ export async function* streamBuiltin(
     yield { type: "error", reason, error: message };
     return;
   }
+  if (provider!.api === ANTHROPIC_API) {
+    yield* streamAnthropic({
+      ...request,
+      model: model as AnthropicModel,
+      ...anthropicSimpleOptions(
+        { ...request, model: model as AnthropicModel },
+        { reasoning: request.reasoning, maxTokens: request.maxTokens },
+      ),
+      auth,
+    });
+    return;
+  }
+  const apiKey = "apiKey" in auth ? auth.apiKey : auth.bearer;
   const resolved =
     request.serviceTier !== undefined
       ? { reasoningEffort: request.speedEffort, maxTokens: request.maxTokens }
@@ -116,5 +218,10 @@ export async function* streamBuiltin(
           reasoning: request.reasoning,
           maxTokens: request.maxTokens,
         });
-  yield* streamResponses({ ...request, ...resolved, apiKey });
+  yield* streamResponses({
+    ...request,
+    model: model as ResponsesModel,
+    ...resolved,
+    apiKey,
+  });
 }

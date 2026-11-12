@@ -7,14 +7,20 @@
 
 import { ProviderError, errorText } from "./http.ts";
 
-export type ServerSentEvent = { event: string | null; data: string };
+export type ServerSentEvent = {
+  event: string | null;
+  data: string;
+  /** The event's lines as received, comments included; only with `keepRaw`. */
+  raw?: string[];
+};
 
 /** Splits a byte stream into server-sent events. */
 export async function* readServerSentEvents(
   body: ReadableStream<Uint8Array>,
+  options: { flushTrailing?: boolean; keepRaw?: boolean } = {},
 ): AsyncGenerator<ServerSentEvent> {
   const decoder = new TextDecoder();
-  const parser = new SseParser();
+  const parser = new SseParser(options.keepRaw);
   const reader = body.getReader();
   try {
     for (;;) {
@@ -23,7 +29,10 @@ export async function* readServerSentEvents(
       const events = parser.push(decoder.decode(value, { stream: true }));
       for (let i = 0; i < events.length; i++) yield events[i]!;
     }
-    const events = [...parser.push(decoder.decode()), ...parser.end()];
+    const events = [
+      ...parser.push(decoder.decode()),
+      ...parser.end(options.flushTrailing),
+    ];
     for (let i = 0; i < events.length; i++) yield events[i]!;
   } finally {
     // Stop the body when the consumer leaves early (a break, an abort or an error).
@@ -36,6 +45,12 @@ export class SseParser {
   private buffer = "";
   private event: string | null = null;
   private data: string[] = [];
+  private raw: string[] | undefined;
+
+  /** With `keepRaw`, each event also carries its lines as received. */
+  constructor(keepRaw = false) {
+    if (keepRaw) this.raw = [];
+  }
 
   push(text: string): ServerSentEvent[] {
     const out: ServerSentEvent[] = [];
@@ -70,19 +85,41 @@ export class SseParser {
     return out;
   }
 
-  /** Ends the stream: a final \r held back as a possible \r\n is a line ending. */
-  end(): ServerSentEvent[] {
-    return this.buffer.endsWith("\r") ? this.push("\n") : [];
+  /**
+   * Ends the stream: a final \r held back as a possible \r\n is a line ending.
+   * With `flush` (as the Anthropic SDK reads), an unterminated last line and
+   * an event left without its closing blank line are dispatched too.
+   */
+  end(flush = false): ServerSentEvent[] {
+    const out = this.buffer.endsWith("\r") ? this.push("\n") : [];
+    if (!flush) return out;
+    if (this.buffer.length > 0) {
+      this.line(this.buffer, out);
+      this.buffer = "";
+    }
+    this.line("", out);
+    return out;
   }
 
   private line(line: string, out: ServerSentEvent[]) {
     if (line.length === 0) {
-      if (this.event !== null || this.data.length > 0)
-        out.push({ event: this.event, data: this.data.join("\n") });
+      if (this.event !== null || this.data.length > 0) {
+        const event: ServerSentEvent = {
+          event: this.event,
+          data: this.data.join("\n"),
+        };
+        // Lines before an event, such as comments, stay with the next one.
+        if (this.raw) {
+          event.raw = this.raw;
+          this.raw = [];
+        }
+        out.push(event);
+      }
       this.event = null;
       this.data = [];
       return;
     }
+    this.raw?.push(line);
     if (line.charCodeAt(0) === 58) return; // ':' comment
     const colon = line.indexOf(":");
     const field = colon === -1 ? line : line.slice(0, colon);

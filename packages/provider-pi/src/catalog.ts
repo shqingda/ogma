@@ -16,7 +16,11 @@ import {
 } from "./settings.ts";
 import { endpointModel } from "./endpoint.ts";
 import { login as ownLogin } from "./auth.ts";
-import { builtinProviders } from "./providers.ts";
+import {
+  anthropicEnvSource,
+  builtinProviders,
+  CLAUDE_SUBSCRIPTION_UNSUPPORTED,
+} from "./providers.ts";
 import type { ModelSelection } from "../../core/src/types.ts";
 import * as z from "zod";
 import {
@@ -57,6 +61,11 @@ import {
   type AuthType,
   type CredentialStore,
 } from "./types.ts";
+function anthropicCheck() {
+  const source = anthropicEnvSource();
+  return source === undefined ? undefined : { source };
+}
+
 export type ProviderChoice = {
   id: string;
   name: string;
@@ -174,11 +183,20 @@ export class ProviderCatalog {
     );
     const choices = await Promise.all(
       models.getProviders().map(async (p) => {
+        // Providers Ogma serves itself sign in only the ways Ogma offers.
+        const own = Object.hasOwn(builtinProviders, p.id)
+          ? builtinProviders[p.id]
+          : undefined;
+        const oauth = own ? own.oauth : p.auth.oauth;
         let ambientSource: string | undefined;
         let ambient = false;
         let statusReason: string | undefined;
         try {
-          const check = await this.browsing!.checkAuth(p.id);
+          // pi-ai would also count a Claude subscription token or federation.
+          const check =
+            p.id === "anthropic"
+              ? anthropicCheck()
+              : await this.browsing!.checkAuth(p.id);
           ambient = !!check;
           ambientSource = check?.source;
         } catch {
@@ -200,11 +218,11 @@ export class ProviderCatalog {
           ambientSource,
           statusReason,
           methods: [
-            ...(p.auth.oauth
+            ...(oauth
               ? [
                   {
                     id: "oauth" as const,
-                    label: p.auth.oauth.loginLabel ?? "Sign in with an account",
+                    label: oauth.loginLabel ?? "Sign in with an account",
                   },
                 ]
               : []),
@@ -236,15 +254,17 @@ export class ProviderCatalog {
     return result.errors.get(provider)?.message;
   }
   async login(provider: string, type: AuthType, interaction: AuthInteraction) {
-    // Providers Ogma serves itself also log in through Ogma's own flows.
-    if (Object.hasOwn(builtinProviders, provider)) {
-      await ownLogin(
-        builtinProviders[provider]!,
-        type,
-        interaction,
-        this.credentials,
-        { deviceId: await installationId(this.home) },
-      );
+    // Providers Ogma serves itself also log in through Ogma's own flows,
+    // where Ogma has one for this kind of login.
+    const own = Object.hasOwn(builtinProviders, provider)
+      ? builtinProviders[provider]
+      : undefined;
+    if (own) {
+      if (provider === "anthropic" && type === "oauth")
+        throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
+      await ownLogin(own, type, interaction, this.credentials, {
+        deviceId: await installationId(this.home),
+      });
       return;
     }
     await (

@@ -1,9 +1,9 @@
 // Run with: node --import tsx scripts/bench-provider-stream.mjs [--check]
 //
 // Per-chunk cost of turning a streamed response into a finished assistant
-// turn: pi-ai 1.5.2 (OpenAI SDK) against Ogma's own transports, on the same
-// in-memory responses, for Chat Completions (custom endpoints) and the
-// Responses API (xAI). `fetch` is stubbed, so there is no network or
+// turn: pi-ai 1.5.2 (OpenAI and Anthropic SDKs) against Ogma's own
+// transports, on the same in-memory responses, for Chat Completions (custom
+// endpoints), the Responses API (xAI) and the Messages API (Anthropic). `fetch` is stubbed, so there is no network or
 // server time in the numbers; each response is delivered as one read per
 // chunk, or as a single burst. With --check, Ogma's p50 and p95 must not be
 // slower than pi-ai's beyond measurement noise.
@@ -16,6 +16,7 @@ import { streamEndpoint } from "../packages/provider-pi/src/index.ts";
 import { streamBuiltin } from "../packages/provider-pi/src/providers.ts";
 import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
+import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 import {
   environment,
   isMain,
@@ -136,6 +137,54 @@ function responsesResponse(count, kind) {
   return parts.map((part) => encoder.encode(part));
 }
 
+/** Messages API events for one response: `count` text or tool-argument deltas. */
+function messagesResponse(count, kind) {
+  const parts = [
+    event({
+      type: "message_start",
+      message: {
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        model: "claude-sonnet-4-6",
+        content: [],
+        usage: { input_tokens: 10, output_tokens: 1 },
+      },
+    }),
+    event({
+      type: "content_block_start",
+      index: 0,
+      content_block:
+        kind === "tool"
+          ? { type: "tool_use", id: "toolu_1", name: "write", input: {} }
+          : { type: "text", text: "" },
+    }),
+  ];
+  const delta = (words) =>
+    event({
+      type: "content_block_delta",
+      index: 0,
+      delta:
+        kind === "tool"
+          ? { type: "input_json_delta", partial_json: words }
+          : { type: "text_delta", text: words },
+    });
+  if (kind === "tool") parts.push(delta('{"text":"'));
+  for (let i = 0; i < count; i++)
+    parts.push(delta(`word${i} and some more streamed text, `));
+  if (kind === "tool") parts.push(delta('"}'));
+  parts.push(
+    event({ type: "content_block_stop", index: 0 }),
+    event({
+      type: "message_delta",
+      delta: { stop_reason: kind === "tool" ? "tool_use" : "end_turn" },
+      usage: { output_tokens: count },
+    }),
+    event({ type: "message_stop" }),
+  );
+  return parts.map((part) => encoder.encode(part));
+}
+
 function stubFetch(parts, burst) {
   return async () => {
     const reads = burst ? [concat(parts)] : parts;
@@ -213,9 +262,17 @@ const xaiModel = {
 };
 const xaiKey = { type: "api_key", key: "bench-key" };
 
-async function runPiXai(models) {
+const anthropicModel = {
+  ...anthropicProvider()
+    .getModels()
+    .find((m) => m.id === "claude-sonnet-4-6"),
+  baseUrl: "http://bench.invalid",
+};
+const anthropicKey = { type: "api_key", key: "bench-key" };
+
+async function runPiBuiltin(models, builtinModel) {
   const stream = models.streamSimple(
-    xaiModel,
+    builtinModel,
     { ...context, tools },
     { maxTokens: 4096 },
   );
@@ -225,9 +282,9 @@ async function runPiXai(models) {
   }
 }
 
-async function runOgmaXai(credentials) {
+async function runOgmaBuiltin(credentials, builtinModel) {
   for await (const event of streamBuiltin({
-    model: xaiModel,
+    model: builtinModel,
     ...context,
     tools,
     credentials,
@@ -246,8 +303,11 @@ export async function runProviderStreamBench({
   models.setProvider(await compatibleEndpointProvider(model));
   const credentials = new InMemoryCredentialStore();
   await credentials.modify("xai", async () => xaiKey);
+  await credentials.modify("anthropic", async () => anthropicKey);
   const xaiModels = createModels({ credentials });
   xaiModels.setProvider(xaiProvider());
+  const anthropicModels = createModels({ credentials });
+  anthropicModels.setProvider(anthropicProvider());
   const protocols = {
     chat: {
       build: response,
@@ -256,8 +316,13 @@ export async function runProviderStreamBench({
     },
     responses: {
       build: responsesResponse,
-      pi: () => runPiXai(xaiModels),
-      ogma: () => runOgmaXai(credentials),
+      pi: () => runPiBuiltin(xaiModels, xaiModel),
+      ogma: () => runOgmaBuiltin(credentials, xaiModel),
+    },
+    messages: {
+      build: messagesResponse,
+      pi: () => runPiBuiltin(anthropicModels, anthropicModel),
+      ogma: () => runOgmaBuiltin(credentials, anthropicModel),
     },
   };
   const workloads = [

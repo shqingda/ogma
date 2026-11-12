@@ -36,6 +36,11 @@ export type PostOptions = {
   signal?: AbortSignal;
   timeoutMs?: number;
   fetch?: typeof globalThis.fetch;
+  /**
+   * How a JSON error body is worded: "openai" (default) uses its `error`
+   * field; "anthropic", as the Anthropic SDK does, keeps the whole body.
+   */
+  errorStyle?: "openai" | "anthropic";
 };
 
 /**
@@ -82,11 +87,14 @@ export async function postJson(options: PostOptions): Promise<Response> {
   // streams aborts `controller`, which ends the body read.
   if (response.ok) return response;
   signal?.removeEventListener("abort", onAbort);
-  throw await responseError(response);
+  throw await responseError(response, options.errorStyle);
 }
 
-/** Builds the error for a non-2xx response the way the OpenAI SDK words it. */
-async function responseError(response: Response): Promise<ProviderError> {
+/** Builds the error for a non-2xx response the way the provider's SDK words it. */
+async function responseError(
+  response: Response,
+  style: PostOptions["errorStyle"] = "openai",
+): Promise<ProviderError> {
   const text = await response.text().catch(() => "");
   let json: unknown;
   try {
@@ -101,7 +109,12 @@ async function responseError(response: Response): Promise<ProviderError> {
       json && typeof json === "object"
         ? (json as { error?: unknown })
         : undefined;
-    const error = object ? (object.error ?? object) : undefined;
+    const error =
+      style === "anthropic"
+        ? json
+        : object
+          ? (object.error ?? object)
+          : undefined;
     return new ProviderError(
       `${status} ${errorText(error) ?? "status code (no body)"}`,
       status,

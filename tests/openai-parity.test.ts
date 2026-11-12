@@ -174,7 +174,7 @@ async function run(
   } finally {
     delete process.env.OPENAI_API_KEY;
   }
-  return { turn: settle(events), credentials };
+  return { turn: settle(events, transport === "ogma"), credentials };
 }
 
 /** Runs a case through both providers and checks the wire and the result match. */

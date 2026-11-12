@@ -422,20 +422,24 @@ function repairJson(text: string): string {
   return out;
 }
 
+/** JSON.parse, retried once on the repaired text when that differs. */
+export function parseJsonWithRepair(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const repaired = repairJson(text);
+    if (repaired === text) throw error;
+    return JSON.parse(repaired);
+  }
+}
+
 /** Parses a finished call's arguments; malformed text gives `{}` and an explanation. */
 export function parseToolArguments(
   text: string,
 ): Pick<ToolCall, "arguments" | "argumentsError"> {
   if (!text?.trim()) return { arguments: {} };
   try {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      const repaired = repairJson(text);
-      if (repaired === text) throw error;
-      parsed = JSON.parse(repaired);
-    }
+    const parsed = parseJsonWithRepair(text);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
       throw new Error("Tool arguments must be a JSON object");
     return { arguments: parsed as Record<string, unknown> };
@@ -475,10 +479,14 @@ export function calculateCost(model: TransportModel, usage: Usage): void {
       matched = tier.inputTokensAbove;
     }
   const cost = usage.cost as Usage["cost"] & { totalFromProvider?: boolean };
+  // Anthropic charges twice the base input rate for one-hour cache writes.
+  const longWrite = usage.cacheWrite1h ?? 0;
+  const shortWrite = usage.cacheWrite - longWrite;
   cost.input = (rates.input / 1_000_000) * usage.input;
   cost.output = (rates.output / 1_000_000) * usage.output;
   cost.cacheRead = (rates.cacheRead / 1_000_000) * usage.cacheRead;
-  cost.cacheWrite = (rates.cacheWrite * usage.cacheWrite) / 1_000_000;
+  cost.cacheWrite =
+    (rates.cacheWrite * shortWrite + rates.input * 2 * longWrite) / 1_000_000;
   cost.total = cost.input + cost.output + cost.cacheRead + cost.cacheWrite;
   cost.totalFromProvider = false;
 }

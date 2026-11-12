@@ -222,6 +222,8 @@ export type Usage = {
   output: number;
   cacheRead: number;
   cacheWrite: number;
+  /** The part of `cacheWrite` cached for one hour (Anthropic), priced higher. */
+  cacheWrite1h?: number;
   reasoning?: number;
   totalTokens: number;
   cost: {
@@ -263,6 +265,15 @@ export interface AssistantMessage {
    * can replay it in place.
    */
   providerThinkingLevel?: string;
+  /** Recoverable events of the request, such as a resend after a rejection. */
+  diagnostics?: Diagnostic[];
+}
+
+export interface Diagnostic {
+  type: string;
+  timestamp: number;
+  error?: { message: string };
+  details?: Record<string, unknown>;
 }
 
 export interface ToolResultMessage {

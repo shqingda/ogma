@@ -164,7 +164,12 @@ export type Turn = {
   end: { type: string; reason: string; message: AssistantMessage };
 };
 
-export function settle(events: TransportEvent[]): Turn {
+/**
+ * The turn's deltas and end, with its timing zeroed. `timed` requires a
+ * duration: Ogma always reports one, while pi-ai leaves it out when a
+ * failure's message was made in an earlier millisecond than its stream.
+ */
+export function settle(events: TransportEvent[], timed = true): Turn {
   const deltas: string[] = [];
   let end: Turn["end"] | undefined;
   for (const event of events) {
@@ -176,7 +181,7 @@ export function settle(events: TransportEvent[]): Turn {
     else end = { type: "error", reason: event.reason, message: event.error };
   }
   if (!end) throw Error("turn did not end");
-  expect(end.message.durationMs).toBeTypeOf("number");
+  if (timed) expect(end.message.durationMs).toBeTypeOf("number");
   return {
     deltas,
     end: { ...end, message: { ...end.message, timestamp: 0, durationMs: 0 } },

@@ -15,6 +15,7 @@ const provider = join("packages", "provider-pi") + "/";
 // prove it is not loaded, and the parity tests that compare Ogma's own
 // transports with pi-ai's (until C8). Shrink this list as each piece is replaced.
 const allowedTests = [
+  "tests/anthropic-parity.test.ts",
   "tests/openai-chat-parity.test.ts",
   "tests/openai-parity.test.ts",
   "tests/performance-startup.test.ts",
