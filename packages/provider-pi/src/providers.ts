@@ -17,6 +17,12 @@ import {
   type AnthropicModel,
   type AnthropicRequest,
 } from "./transport/anthropic-messages.ts";
+import {
+  GOOGLE_API,
+  googleSimpleOptions,
+  streamGoogle,
+  type GoogleModel,
+} from "./transport/google-generative-ai.ts";
 import { elapsed, emptyUsage, simpleOptions } from "./transport/shared.ts";
 import type {
   AssistantMessage,
@@ -36,6 +42,12 @@ export const builtinProviders: Readonly<Record<string, BuiltinProvider>> = {
     api: ANTHROPIC_API,
     // Resolved by resolveAnthropicAuth; the name words the login prompt.
     apiKey: { name: "Anthropic API key", envVars: ["ANTHROPIC_API_KEY"] },
+  },
+  google: {
+    id: "google",
+    name: "Google",
+    api: GOOGLE_API,
+    apiKey: { name: "Gemini API key", envVars: ["GEMINI_API_KEY"] },
   },
   openai: {
     id: "openai",
@@ -130,7 +142,7 @@ export async function resolveAnthropicAuth(
 }
 
 export type BuiltinRequest = {
-  model: ResponsesModel | AnthropicModel;
+  model: ResponsesModel | AnthropicModel | GoogleModel;
   systemPrompt?: string;
   messages: TranscriptMessage[];
   tools?: ToolDefinition[];
@@ -211,6 +223,18 @@ export async function* streamBuiltin(
     return;
   }
   const apiKey = "apiKey" in auth ? auth.apiKey : auth.bearer;
+  if (provider!.api === GOOGLE_API) {
+    yield* streamGoogle({
+      ...request,
+      model: model as GoogleModel,
+      ...googleSimpleOptions(
+        { ...request, model: model as GoogleModel },
+        { reasoning: request.reasoning, maxTokens: request.maxTokens },
+      ),
+      apiKey,
+    });
+    return;
+  }
   const resolved =
     request.serviceTier !== undefined
       ? { reasoningEffort: request.speedEffort, maxTokens: request.maxTokens }

@@ -1,9 +1,10 @@
 // Run with: node --import tsx scripts/bench-provider-stream.mjs [--check]
 //
 // Per-chunk cost of turning a streamed response into a finished assistant
-// turn: pi-ai 1.5.2 (OpenAI and Anthropic SDKs) against Ogma's own
+// turn: pi-ai 1.5.2 (OpenAI, Anthropic and Google SDKs) against Ogma's own
 // transports, on the same in-memory responses, for Chat Completions (custom
-// endpoints), the Responses API (xAI) and the Messages API (Anthropic). `fetch` is stubbed, so there is no network or
+// endpoints), the Responses API (xAI), the Messages API (Anthropic) and the
+// Gemini API (Google). `fetch` is stubbed, so there is no network or
 // server time in the numbers; each response is delivered as one read per
 // chunk, or as a single burst. With --check, Ogma's p50 and p95 must not be
 // slower than pi-ai's beyond measurement noise.
@@ -17,6 +18,7 @@ import { streamBuiltin } from "../packages/provider-pi/src/providers.ts";
 import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
 import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
+import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import {
   environment,
   isMain,
@@ -185,6 +187,47 @@ function messagesResponse(count, kind) {
   return parts.map((part) => encoder.encode(part));
 }
 
+/**
+ * Gemini chunks for one response: `count` text deltas, or `count` function
+ * calls (Gemini sends each call whole, never its arguments in pieces).
+ */
+function geminiResponse(count, kind) {
+  const chunk = (parts, extra = {}) =>
+    `data: ${JSON.stringify({
+      candidates: [{ content: { role: "model", parts }, index: 0, ...extra }],
+      responseId: "resp_1",
+    })}\r\n\r\n`;
+  const parts = [];
+  for (let i = 0; i < count; i++)
+    parts.push(
+      chunk([
+        kind === "tool"
+          ? {
+              functionCall: {
+                id: `call_${i}`,
+                name: "write",
+                args: { text: `word${i} and some more streamed text, ` },
+              },
+            }
+          : { text: `word${i} and some more streamed text, ` },
+      ]),
+    );
+  parts.push(
+    `data: ${JSON.stringify({
+      candidates: [
+        { content: { role: "model", parts: [] }, finishReason: "STOP" },
+      ],
+      usageMetadata: {
+        promptTokenCount: 10,
+        candidatesTokenCount: count,
+        totalTokenCount: 10 + count,
+      },
+      responseId: "resp_1",
+    })}\r\n\r\n`,
+  );
+  return parts.map((part) => encoder.encode(part));
+}
+
 function stubFetch(parts, burst) {
   return async () => {
     const reads = burst ? [concat(parts)] : parts;
@@ -270,6 +313,14 @@ const anthropicModel = {
 };
 const anthropicKey = { type: "api_key", key: "bench-key" };
 
+const geminiModel = {
+  ...googleProvider()
+    .getModels()
+    .find((m) => m.id === "gemini-3-flash-preview"),
+  baseUrl: "http://bench.invalid/v1beta",
+};
+const geminiKey = { type: "api_key", key: "bench-key" };
+
 async function runPiBuiltin(models, builtinModel) {
   const stream = models.streamSimple(
     builtinModel,
@@ -304,6 +355,9 @@ export async function runProviderStreamBench({
   const credentials = new InMemoryCredentialStore();
   await credentials.modify("xai", async () => xaiKey);
   await credentials.modify("anthropic", async () => anthropicKey);
+  await credentials.modify("google", async () => geminiKey);
+  const geminiModels = createModels({ credentials });
+  geminiModels.setProvider(googleProvider());
   const xaiModels = createModels({ credentials });
   xaiModels.setProvider(xaiProvider());
   const anthropicModels = createModels({ credentials });
@@ -323,6 +377,11 @@ export async function runProviderStreamBench({
       build: messagesResponse,
       pi: () => runPiBuiltin(anthropicModels, anthropicModel),
       ogma: () => runOgmaBuiltin(credentials, anthropicModel),
+    },
+    gemini: {
+      build: geminiResponse,
+      pi: () => runPiBuiltin(geminiModels, geminiModel),
+      ogma: () => runOgmaBuiltin(credentials, geminiModel),
     },
   };
   const workloads = [

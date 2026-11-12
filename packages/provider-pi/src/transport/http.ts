@@ -38,9 +38,11 @@ export type PostOptions = {
   fetch?: typeof globalThis.fetch;
   /**
    * How a JSON error body is worded: "openai" (default) uses its `error`
-   * field; "anthropic", as the Anthropic SDK does, keeps the whole body.
+   * field; "anthropic", as the Anthropic SDK does, keeps the whole body;
+   * "google", as @google/genai does, is the body as JSON, without the status
+   * in front, and a failed connection keeps fetch's own message.
    */
-  errorStyle?: "openai" | "anthropic";
+  errorStyle?: "openai" | "anthropic" | "google";
 };
 
 /**
@@ -71,8 +73,11 @@ export async function postJson(options: PostOptions): Promise<Response> {
     signal?.removeEventListener("abort", onAbort);
     if (signal?.aborted) throw new AbortedError();
     if (timedOut) throw new ProviderError("Request timed out.");
+    const google = options.errorStyle === "google" && error instanceof Error;
     throw new ProviderError(
-      withCauseDetail("Connection error.", error),
+      google
+        ? withCauseDetail(error.message, error.cause)
+        : withCauseDetail("Connection error.", error),
       undefined,
       undefined,
       undefined,
@@ -94,7 +99,8 @@ export async function postJson(options: PostOptions): Promise<Response> {
 async function responseError(
   response: Response,
   style: PostOptions["errorStyle"] = "openai",
-): Promise<ProviderError> {
+): Promise<Error> {
+  if (style === "google") return googleResponseError(response);
   const text = await response.text().catch(() => "");
   let json: unknown;
   try {
@@ -127,6 +133,25 @@ async function responseError(
     status,
     response.headers,
   );
+}
+
+/**
+ * As @google/genai words a non-2xx response: a JSON body as it came (a JSON
+ * content type with a malformed body fails with the parse error), any other
+ * body wrapped as `{error: {message, code, status}}`.
+ */
+async function googleResponseError(response: Response): Promise<Error> {
+  const status = response.status;
+  const text = await response.text().catch(() => "");
+  const body = response.headers
+    .get("content-type")
+    ?.includes("application/json")
+    ? JSON.parse(text)
+    : { error: { message: text, code: status, status: response.statusText } };
+  const message = JSON.stringify(body);
+  return status >= 400 && status < 600
+    ? new ProviderError(message, status, response.headers)
+    : new Error(message);
 }
 
 /** The message of an error object: its `message`, or the object as JSON. */
