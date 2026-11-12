@@ -11,7 +11,7 @@ import { serveRpc } from "../packages/cli/src/rpc.ts";
 import type { AgentEvent } from "../packages/core/src/index.ts";
 
 it("reconciles durable RPC outcomes after restart without replaying or crossing scopes", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-rpc-receipts-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-rpc-receipts-"));
   const start = () =>
     new ProcessClient(process.execPath, [
       "--import",
@@ -107,7 +107,7 @@ it("reconciles durable RPC outcomes after restart without replaying or crossing 
 }, 15000);
 
 it("does not attribute another scope's run to a queued command with the same ID", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-scoped-run-receipts-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-scoped-run-receipts-"));
   const deferred = <T = void>() => {
     let resolve!: (value: T) => void;
     const promise = new Promise<T>((done) => (resolve = done));

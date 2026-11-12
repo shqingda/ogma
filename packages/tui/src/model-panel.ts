@@ -56,7 +56,7 @@ type PanelAction = {
   enabled?: ActionCapability;
 };
 
-/** Selection state belongs to Hikaro; the editor still owns text input. */
+/** Selection state belongs to Ogma; the editor still owns text input. */
 class MenuSelection {
   private index = 0;
   onSelect?: (item: SelectItem) => void;

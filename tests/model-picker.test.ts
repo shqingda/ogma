@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { spawn } from "node-pty";
 import { stripVTControlCharacters } from "node:util";
 it("browses models and providers without reading secrets, then reads only the used provider", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-catalog-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-catalog-"));
   const credentials = new InMemoryCredentialStore();
   await credentials.modify("xai", async () => ({
     type: "api_key",
@@ -69,7 +69,7 @@ it("renders picker errors before options and never displays secret input", async
   expect(await secret).toBe("private-token-123");
 });
 it("uses supported provider authentication methods", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-catalog-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-catalog-"));
   try {
     const catalog = new ProviderCatalog(home, new InMemoryCredentialStore());
     const providers = await catalog.providers();
@@ -91,7 +91,7 @@ it("uses supported provider authentication methods", async () => {
   }
 });
 it("opens provider authentication from the model center and cancels back to input", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-picker-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-picker-"));
   const term = spawn(
     process.execPath,
     [

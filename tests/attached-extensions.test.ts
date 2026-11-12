@@ -14,7 +14,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 
 it("runs local extensions and manual tools, exports results and refuses Plan side effects", async () => {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-extensions-")),
+    await mkdtemp(join(tmpdir(), "ogma-extensions-")),
   );
   const cwd = join(home, "workspace");
   await mkdir(cwd);

@@ -27,7 +27,7 @@ export function checkForgeSignatures(forge) {
   const publicPem = keys.publicKey.export({ type: "spki", format: "pem" });
   const privatePem = keys.privateKey.export({ type: "pkcs8", format: "pem" });
   const verifier = forge.pki.publicKeyFromPem(publicPem.toString());
-  const message = Buffer.from("hikaro official forge regression fixture");
+  const message = Buffer.from("ogma official forge regression fixture");
   const sign = (bytes) =>
     privateEncrypt(
       { key: keys.privateKey, padding: constants.RSA_PKCS1_PADDING },

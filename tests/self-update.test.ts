@@ -27,11 +27,11 @@ describe("self update", () => {
   });
 
   it("returns the retained executable and refuses a launcher outside its release", async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "hk-previous-")));
-    const env = { HIKARO_INSTALL_ROOT: root };
+    const root = await realpath(await mkdtemp(join(tmpdir(), "og-previous-")));
+    const env = { OGMA_INSTALL_ROOT: root };
     const older = join(root, "releases", "1.0");
     const newer = join(root, "releases", "2.0");
-    const launcher = join(older, "bin", "hikaro");
+    const launcher = join(older, "bin", "ogma");
     try {
       await mkdir(join(older, "bin"), { recursive: true });
       await mkdir(newer);
@@ -50,8 +50,8 @@ describe("self update", () => {
   });
 
   it("rejects a truncated download before executing any installer commands", async () => {
-    const root = await mkdtemp(join(tmpdir(), "hk-update-"));
-    const script = 'touch "$HIKARO_INSTALL_DIR/ran"\n';
+    const root = await mkdtemp(join(tmpdir(), "og-update-"));
+    const script = 'touch "$OGMA_INSTALL_DIR/ran"\n';
     const server = createServer((_request, response) => {
       response.writeHead(200, {
         "Content-Length": Buffer.byteLength(script) + 1,
@@ -72,8 +72,8 @@ describe("self update", () => {
           ...process.env,
           TMPDIR: root,
           NO_PROXY: "*",
-          HIKARO_INSTALL_ROOT: root,
-          HIKARO_DOWNLOAD_BASE: `http://127.0.0.1:${address.port}`,
+          OGMA_INSTALL_ROOT: root,
+          OGMA_DOWNLOAD_BASE: `http://127.0.0.1:${address.port}`,
         }),
       ).rejects.toThrow(/exit 18/);
       expect(await readdir(root)).toEqual(["install.json"]);
@@ -84,30 +84,30 @@ describe("self update", () => {
   });
 
   it("uses the recorded install directories and checks a local mirror without its installer", async () => {
-    const root = await mkdtemp(join(tmpdir(), "hk-update-"));
+    const root = await mkdtemp(join(tmpdir(), "og-update-"));
     try {
       await writeFile(
         join(root, "install.json"),
         JSON.stringify({ binDir: "/custom/bin", base: "" }),
       );
-      const plan = await updatePlan({ HIKARO_INSTALL_ROOT: root });
+      const plan = await updatePlan({ OGMA_INSTALL_ROOT: root });
       expect(plan.url).toBe(installerUrl);
       expect(plan.env).toMatchObject({
-        HIKARO_INSTALL_DIR: root,
-        HIKARO_BIN_DIR: "/custom/bin",
+        OGMA_INSTALL_DIR: root,
+        OGMA_BIN_DIR: "/custom/bin",
       });
       const base = pathToFileURL(root).href;
       await writeFile(
         join(root, "install.json"),
         JSON.stringify({ binDir: "/b", base }),
       );
-      const env = { HIKARO_INSTALL_ROOT: root };
+      const env = { OGMA_INSTALL_ROOT: root };
       const mirrored = await updatePlan(env);
       expect(mirrored.url).toBe(`${base}/install.sh`);
-      expect(mirrored.env.HIKARO_DOWNLOAD_BASE).toBe(base);
+      expect(mirrored.env.OGMA_DOWNLOAD_BASE).toBe(base);
       const manifest = join(root, "latest-darwin-arm64.txt");
       const version = "0.1.0";
-      const release = `${version} ${"a".repeat(64)} hikaro-${version}-darwin-arm64.tar.gz\n`;
+      const release = `${version} ${"a".repeat(64)} ogma-${version}-darwin-arm64.tar.gz\n`;
       await writeFile(manifest, release);
       expect(await checkUpdate(env)).toBe(
         `Installed: ${metadata.version}\nRelease at source: ${version}`,

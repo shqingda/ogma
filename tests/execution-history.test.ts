@@ -6,7 +6,7 @@ import { SQLiteStore } from "../packages/storage/src/index.ts";
 import { executionHistory } from "../packages/runtime/src/execution-history.ts";
 
 it("reads persisted run outcomes without treating a missing end as completion", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-run-history-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-run-history-"));
   let store = await SQLiteStore.open(join(home, "db.sqlite"));
   try {
     const session = await store.createSession(home),

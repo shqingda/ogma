@@ -2,7 +2,7 @@ import type { ReviewEntry } from "../../runtime/src/change-review.ts";
 import { realpath } from "node:fs/promises";
 import { relative } from "node:path";
 import type { FileChange } from "../../tools/src/changes.ts";
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 
 import { changeDiff } from "../../core/src/change-diff.ts";
 import { errorMessage } from "../../core/src/util.ts";
@@ -59,7 +59,7 @@ export async function runBatchRollback(
 }
 
 export async function openChangeReview(
-  view: HikaroView,
+  view: OgmaView,
   source: {
     cwd: string;
     list(): Promise<DisplayChange[]>;

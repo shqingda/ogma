@@ -18,7 +18,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 it.each(["native", "attached"])(
   "%s switches running sessions, retains drafts and defers background approval focus",
   async (mode) => {
-    const home = await mkdtemp(join(tmpdir(), "hikaro-multisession-"));
+    const home = await mkdtemp(join(tmpdir(), "ogma-multisession-"));
     await mkdir(join(home, "workspace"));
     const cwd = await realpath(join(home, "workspace"));
     const gate = join(home, "continue");
@@ -230,7 +230,7 @@ export default { id: "multi", apiVersion: 1, setup(host) {
 );
 
 it("exits successfully when Ctrl+D arrives with the first native frame", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-first-frame-exit-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-first-frame-exit-"));
   const terminal = spawn(
     process.execPath,
     [

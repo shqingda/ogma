@@ -17,7 +17,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 import { ClientConnection } from "../packages/client-core/src/connection.ts";
 import { AttachedWorkflows } from "../packages/cli/src/attached-workflows.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 import { stripVTControlCharacters } from "node:util";
 
 it("monitors eight event-driven views without idle timers or background plan reads", async () => {
@@ -43,7 +43,7 @@ it("monitors eight event-driven views without idle timers or background plan rea
           setPermissionLabel() {},
           closeModelPanel() {},
           setError() {},
-        } as unknown as HikaroView,
+        } as unknown as OgmaView,
         "/tmp",
         { polling: false, active: () => index === 0 },
       ),
@@ -93,7 +93,7 @@ it("rechecks a persisted background question when its notification arrives durin
       state: { canAct: true, session: { id: "session" }, sessionRole: "owner" },
       request,
     } as unknown as ClientConnection,
-    { closeModelPanel() {}, setError() {} } as unknown as HikaroView,
+    { closeModelPanel() {}, setError() {} } as unknown as OgmaView,
     "/tmp",
     { polling: false, active: () => false, attentionChanged: attention },
   );
@@ -157,13 +157,13 @@ it("does not send an old answer after the same question changes to recovered dur
       return { panel, signal: current.signal, close: () => current.abort() };
     },
     closeModelPanel: () => controller?.abort(),
-    openQuestionPanel(this: HikaroView) {
+    openQuestionPanel(this: OgmaView) {
       return this.openModelPanel();
     },
     notice: vi.fn(),
     setError: vi.fn(),
     setPermissionLabel: vi.fn(),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const workflows = new AttachedWorkflows(client, view, "/tmp");
   const screen = () => stripVTControlCharacters(panel.render(110).join("\n"));
   try {
@@ -228,13 +228,13 @@ it.each(["poll", "response"] as const)(
         return { panel, signal: current.signal, close: () => current.abort() };
       },
       closeModelPanel: () => controller?.abort(),
-      openQuestionPanel(this: HikaroView) {
+      openQuestionPanel(this: OgmaView) {
         return this.openModelPanel();
       },
       notice,
       setError: vi.fn(),
       setPermissionLabel: vi.fn(),
-    } as unknown as HikaroView;
+    } as unknown as OgmaView;
     const workflows = new AttachedWorkflows(client, view, "/tmp");
     const screen = () => stripVTControlCharacters(panel.render(110).join("\n"));
     try {
@@ -269,7 +269,7 @@ it.each(["poll", "response"] as const)(
 
 it("chunks snapshots, scopes pending questions, and expires abandoned queue holds", async () => {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-workflows-")),
+    await mkdtemp(join(tmpdir(), "ogma-workflows-")),
   );
   const runtime = await Runtime.open({
     home,
@@ -375,7 +375,7 @@ it("chunks snapshots, scopes pending questions, and expires abandoned queue hold
 
 it("uses durable host receipts and rejects cross-selection workflow commands", async () => {
   const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-workflow-host-")),
+      await mkdtemp(join(tmpdir(), "ogma-workflow-host-")),
     ),
     cwd = join(home, "workspace");
   await mkdir(cwd);
@@ -480,7 +480,7 @@ it("discards delayed workflow reads after disconnection", async () => {
   const view = {
     closeModelPanel: vi.fn(),
     notice: vi.fn(),
-  } as unknown as import("../packages/tui/src/index.ts").HikaroView;
+  } as unknown as import("../packages/tui/src/index.ts").OgmaView;
   const workflows = new AttachedWorkflows(client, view, "/tmp");
   try {
     const command = workflows.command("/plan", "");
@@ -553,7 +553,7 @@ it("reads attached plan evidence through the shared bounded reader while retaini
     }),
     closeModelPanel: () => controller.abort(),
     setError,
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const workflows = new AttachedWorkflows(client, view, "/tmp");
   try {
     await workflows.command("/plan", "progress");
@@ -628,13 +628,13 @@ it.each([
         return { panel, signal: next.signal, close: () => next.abort() };
       },
       closeModelPanel: () => controller?.abort(),
-      openQuestionPanel(this: HikaroView) {
+      openQuestionPanel(this: OgmaView) {
         return this.openModelPanel();
       },
       notice: vi.fn(),
       setError,
       setPermissionLabel: vi.fn(),
-    } as unknown as HikaroView;
+    } as unknown as OgmaView;
     const workflows = new AttachedWorkflows(client, view, "/tmp");
     try {
       const command = workflows.command("/plan", "progress");
@@ -668,7 +668,7 @@ it.each([
 
 it("returns approved plan progress from the shared host plan.read", async () => {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-plan-progress-rpc-")),
+    await mkdtemp(join(tmpdir(), "ogma-plan-progress-rpc-")),
   );
   const runtime = await Runtime.open({
     home,

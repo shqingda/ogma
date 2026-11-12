@@ -8,7 +8,7 @@ import { stripVTControlCharacters } from "node:util";
 import { savePermissionMode } from "../packages/runtime/src/permissions.ts";
 
 it("explores read-only, answers a question, revises and approves a plan before writing in the TUI", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   await writeFile(join(cwd, "sample.txt"), "original");

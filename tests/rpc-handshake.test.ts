@@ -13,7 +13,7 @@ afterEach(async () => {
   for (const close of cleanup.splice(0)) await close();
 });
 async function rpc() {
-  const cwd = await mkdtemp(join(tmpdir(), "hikaro-handshake-"));
+  const cwd = await mkdtemp(join(tmpdir(), "ogma-handshake-"));
   const input = new PassThrough();
   const output = new PassThrough();
   const pending = new Map<string, (value: any) => void>();

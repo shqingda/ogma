@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { TerminalManager } from "../packages/tools/src/terminal.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { openExecutionControl } from "../packages/tui/src/execution-control.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 it("manages a queued message through the panel and resumes dispatch on close", async () => {
   const abort = new AbortController();
   const panel = new ModelPanel(abort.signal, () => {});
@@ -51,7 +51,7 @@ it("manages a queued message through the panel and resumes dispatch on close", a
     openModelPanel: () => ({ panel, signal: abort.signal, close: () => {} }),
     notice: vi.fn(),
     setError: vi.fn(),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const work = openExecutionControl(view, source);
   const wait = async (text: string) =>
     vi.waitFor(() => expect(panel.render(100).join("\n")).toContain(text));
@@ -101,7 +101,7 @@ it("shows loading between asynchronous screens and ignores premature input", asy
     openModelPanel: () => ({ panel, signal: abort.signal, close: () => {} }),
     notice: vi.fn(),
     setError: vi.fn(),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const work = openExecutionControl(view, {
     hold: async () => release,
     list: () => listed.promise,

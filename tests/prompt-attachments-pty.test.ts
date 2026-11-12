@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("keeps a rejected attachment draft, then sends file and image bytes through the real TUI", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-input-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-input-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   const png =

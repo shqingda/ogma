@@ -6,7 +6,7 @@ import {
   visibleWidth,
   type Terminal,
 } from "@earendil-works/pi-tui";
-import { HikaroView } from "../packages/tui/src/index.ts";
+import { OgmaView } from "../packages/tui/src/index.ts";
 import { defaultTuiPreferences } from "../packages/tui/src/preferences.ts";
 import type { AgentBackend } from "../packages/core/src/types.ts";
 
@@ -31,8 +31,8 @@ function fixture(columns = 80, rows = 24) {
   };
   const tui = new TuiAltScreen(terminal);
   vi.spyOn(tui, "requestRender").mockImplementation(() => {});
-  const view = new HikaroView(tui, {
-    cwd: "/tmp/hikaro",
+  const view = new OgmaView(tui, {
+    cwd: "/tmp/ogma",
     model: "test-model",
     onPrompt: async () => {},
     onCommand: async () => {},

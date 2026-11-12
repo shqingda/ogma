@@ -33,7 +33,7 @@ const png = Buffer.from(
 );
 async function fixture() {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-attachments-")),
+    await mkdtemp(join(tmpdir(), "ogma-attachments-")),
   );
   roots.push(root);
   const cwd = join(root, "workspace");

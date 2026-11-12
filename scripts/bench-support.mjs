@@ -77,7 +77,7 @@ export function warnBudget(budget) {
 }
 
 export async function withBenchmarkHome(work, root = tmpdir()) {
-  const home = await mkdtemp(join(root, "hikaro-bench-"));
+  const home = await mkdtemp(join(root, "ogma-bench-"));
   try {
     return await work(home);
   } finally {

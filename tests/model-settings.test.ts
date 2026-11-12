@@ -11,7 +11,7 @@ import {
   openModelControl,
   parseModelControl,
 } from "../packages/tui/src/model-settings.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 import type { ModelSelection } from "../packages/core/src/types.ts";
 
 it.each(["active", "default"])(
@@ -20,7 +20,7 @@ it.each(["active", "default"])(
     const view = {
       notice: vi.fn(),
       openModelPanel: vi.fn(),
-    } as unknown as HikaroView;
+    } as unknown as OgmaView;
     const catalog = { capabilities: vi.fn() };
     const apply = vi.fn().mockResolvedValue(undefined);
     const saveDefault = vi.fn().mockResolvedValue(undefined);
@@ -107,7 +107,7 @@ it("passes the complete endpoint selection and scope to the picker and labels un
     }),
     notice() {},
     setError: vi.fn(),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const capabilities = vi.fn().mockResolvedValue({
     contextWindow: 32768,
     reasoning: ["off"],
@@ -229,7 +229,7 @@ it("draws user turns on a neutral bar without role headings", () => {
     expect(a).not.toContain("/tmp/shot.png");
     expect(a).not.toContain("YOU");
     expect(a).toContain(userMessageStyle()!.background);
-    expect(b).not.toContain("HIKARO");
+    expect(b).not.toContain("OGMA");
     expect(b).not.toContain(userMessageStyle()!.background);
   } finally {
     if (previous === undefined) delete process.env.NO_COLOR;

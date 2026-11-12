@@ -8,7 +8,7 @@ import { SQLiteStore } from "../packages/storage/src/index.ts";
 import * as history from "../packages/runtime/src/execution-history.ts";
 
 it("pages every retained run beyond the old limit and reads old details after reopening storage", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-run-pages-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-run-pages-"));
   const path = join(home, "sessions.sqlite");
   let store = await SQLiteStore.open(path);
   try {
@@ -260,7 +260,7 @@ it("keeps list responses small even when run details need JSON escaping", async 
 });
 
 it("uses range and run-identity indexes after upgrading a database containing history", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-run-index-")),
+  const home = await mkdtemp(join(tmpdir(), "ogma-run-index-")),
     path = join(home, "db.sqlite");
   let store = await SQLiteStore.open(path);
   const session = await store.createSession(home);
@@ -298,7 +298,7 @@ it("uses range and run-identity indexes after upgrading a database containing hi
 });
 
 it("serializes two first-upgrade connections and rolls back a failed index migration", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-run-migration-")),
+  const home = await mkdtemp(join(tmpdir(), "ogma-run-migration-")),
     path = join(home, "db.sqlite");
   const original = await SQLiteStore.open(path);
   const session = await original.createSession(home);

@@ -10,7 +10,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 
 it("keeps the host available after history with maximally escaped IDs and details", async () => {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-history-frame-")),
+    await mkdtemp(join(tmpdir(), "ogma-history-frame-")),
   );
   const cwd = join(home, "workspace");
   await mkdir(cwd);

@@ -129,7 +129,7 @@ class ScrollToEnd implements Component {
   }
 }
 
-export class HikaroView {
+export class OgmaView {
   readonly content = new Container();
   readonly scroll = new TranscriptScroll(this.content, () => {
     if (this.scroll.atEnd && this.pendingMessages) {
@@ -280,7 +280,7 @@ export class HikaroView {
       commands?: Array<{ name: string; description: string }>;
       /** Which built-in commands from the registry this client runs. */
       commandMode?: CommandMode;
-      /** An explicit backend capability set; omitted by full Hikaro clients. */
+      /** An explicit backend capability set; omitted by full Ogma clients. */
       availableActions?: readonly string[];
       active?: boolean;
       previewAttachment?: (

@@ -8,7 +8,7 @@ import {
 } from "../packages/tui/src/planning.ts";
 import { QuestionDraftSaver } from "../packages/tui/src/question-drafts.ts";
 import type { QuestionDraft } from "../packages/protocol/src/contracts.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 function fixture() {
   const abort = new AbortController();
   const panel = new ModelPanel(abort.signal, () => {});
@@ -23,7 +23,7 @@ function fixture() {
         close: () => {},
       }),
       notice: vi.fn(),
-    } as unknown as HikaroView,
+    } as unknown as OgmaView,
     wait: async (text: string) =>
       vi.waitFor(() =>
         expect(
@@ -155,9 +155,9 @@ it("collects a choice and custom answer, then requires explicit submission", asy
   await wait("Which color?");
   panel.handleInput("\r");
   await wait("Your answer");
-  panel.handleInput("Hikaro");
+  panel.handleInput("Ogma");
   panel.handleInput("\r");
-  expect(await work).toEqual({ color: "Red", name: "Hikaro" });
+  expect(await work).toEqual({ color: "Red", name: "Ogma" });
 });
 it("cancels questions without fabricating answers and leaves a reviewed plan unapproved on Escape", async () => {
   const { view, panel, wait } = fixture();

@@ -10,7 +10,7 @@ import { stripVTControlCharacters } from "node:util";
 import { savePermissionMode } from "../packages/runtime/src/permissions.ts";
 
 it("runs Plan, questions, rollback and execution management through an attached TUI and separate host", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   await writeFile(join(cwd, "sample.txt"), "original");

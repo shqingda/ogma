@@ -1,10 +1,10 @@
-import type { HikaroView } from "../../tui/src/index.ts";
+import type { OgmaView } from "../../tui/src/index.ts";
 
 const attachUsage =
   'Use /attach PATH, then add your question and send. You can also type @file or @"path with spaces" directly.';
 
 /** /attach for both clients. Quoted or shell-escaped drag-and-drop paths are accepted. */
-export async function attachPath(view: HikaroView, arg: string) {
+export async function attachPath(view: OgmaView, arg: string) {
   if (!arg.trim()) return attachUsage;
   const { attachmentReference } =
     await import("../../runtime/src/attachments.ts");
@@ -14,7 +14,7 @@ export async function attachPath(view: HikaroView, arg: string) {
 
 /** /paste-image for both clients; a changed draft or session keeps the file but not the edit. */
 export async function pasteClipboardImage(
-  view: HikaroView,
+  view: OgmaView,
   unchanged: () => boolean,
 ) {
   const draft = view.editor.getExpandedText();
@@ -31,7 +31,7 @@ export async function pasteClipboardImage(
 
 /** Local attachment preview behind an explicit read approval. Nothing reaches the model. */
 export async function previewWithApproval(
-  view: HikaroView,
+  view: OgmaView,
   options: { cwd: string; sessionId: string; model: string },
   path: string,
   signal: AbortSignal,

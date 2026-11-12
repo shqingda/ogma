@@ -11,7 +11,7 @@ import {
 import { RpcWorkflows } from "../packages/cli/src/rpc-workflows.ts";
 import { QuestionService } from "../packages/cli/src/question-service.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 
 function ui() {
   let panel: ModelPanel | undefined;
@@ -37,7 +37,7 @@ function ui() {
         },
       };
     },
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   return {
     view,
     notice,
@@ -53,7 +53,7 @@ function ui() {
 }
 
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-local-questions-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-local-questions-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,

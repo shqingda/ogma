@@ -27,7 +27,7 @@ async function fixture(t) {
     require.resolve("@anthropic-ai/sandbox-runtime"),
   );
   const source = dirname(runtime.resolve("node-forge/package.json"));
-  const directory = await mkdtemp(join(tmpdir(), "hikaro-forge-release-"));
+  const directory = await mkdtemp(join(tmpdir(), "ogma-forge-release-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const root = join(directory, "node-forge");
   await cp(source, root, { recursive: true });

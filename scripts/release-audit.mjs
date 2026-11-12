@@ -52,7 +52,7 @@ export async function auditArtifact(artifact) {
     /\s/,
   )[0];
   if (sha256 !== expected) throw Error("Artifact checksum mismatch");
-  const directory = await mkdtemp(join(tmpdir(), "hikaro-release-audit-"));
+  const directory = await mkdtemp(join(tmpdir(), "ogma-release-audit-"));
   try {
     for (const file of ["package.json", "npm-shrinkwrap.json"]) {
       const content = execFileSync(

@@ -3,7 +3,7 @@ import {
   attachedWorkspaceSources,
   nativeWorkspaceSources,
 } from "../packages/cli/src/workbench-sources.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 import type {
   ObjectDetail,
   ObjectSource,
@@ -71,7 +71,7 @@ function viewMock() {
     openWorkspaceObject: vi.fn(async (_tab: string, _id: string) => {}),
     openModelPanel: vi.fn(() => ({ panel, signal: signal(), close })),
   };
-  return { view: view as unknown as HikaroView, panel, close, raw: view };
+  return { view: view as unknown as OgmaView, panel, close, raw: view };
 }
 type Handler = (params: Record<string, unknown>) => unknown | Promise<unknown>;
 function remote(handlers: Record<string, Handler>, readonly = false) {

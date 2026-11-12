@@ -1,0 +1,4415 @@
+{
+  "schemaVersion": 1,
+  "assessmentScope": "local-provider-to-PTY-output",
+  "bundleFiles": {
+    "child-tasks.mjs": "d154ec395bb424f28aaa0d614edec081564407c46223d9fc54851a722e51f5af",
+    "chunk-4A5JPMMA.mjs": "ae6d6f2433ffd680d095ddd4c4cb4c71d432408661b2ef1d05459a461f553613",
+    "chunk-4G46YMN7.mjs": "515e31a51067616786173fd63b9f662b6abca0fdf0d45ba46bda8ef8a93237ec",
+    "chunk-4Q6N3L3J.mjs": "0097e896db5d44ffb3cd1c919a04af3a15042e9350d7c83f349da34e2feee7a0",
+    "chunk-53QUXKVX.mjs": "9e6549e27bcaadf5b3fe8456143a2e89bbd873829bb89f9a861949f053b2582f",
+    "chunk-55NQFCLB.mjs": "9583c2daf0f15fb6f2729e0abd29b15cc0ec82f3440e170ed315172c186fc7eb",
+    "chunk-5FYUWDK7.mjs": "c3fa3dd86241875b805fa2d48f592c62fba0cb0c1e420a943d8f02a1e8bf380e",
+    "chunk-5TUEDWBD.mjs": "e5d95a071ce4f672904dfbbc3ab791440f0a5197323029824da9b4810f2573b9",
+    "chunk-5XKQ5SY6.mjs": "21a37a4f347c7a3529f96ef03b9b9564ee169712c2289c6a555311ab876027f8",
+    "chunk-646RTIBM.mjs": "ad7067d7442df147bad78e312226e3ec02cc609de6eaf79f5f74b4b4504ee74d",
+    "chunk-6J6C45JK.mjs": "50e49d9fcc210753a148c6d7708991882e6fd81090ab7c9d1a9aa9028e1fb89f",
+    "chunk-6UQTYIWB.mjs": "a09ff2dc0282081eecf470b4e9d02ffda5ca5cfbc999c767a48183725168a99c",
+    "chunk-6VVRW2ZH.mjs": "a1e4f1e938d0aea6739ce12ca2ef97481017f418429d4a5627c50e4ad3763689",
+    "chunk-7CW3VBMZ.mjs": "ba1cad94e27c38291a78e4197d6d6fc068b72bbe5b2ab7b14c4d6af875a04c4d",
+    "chunk-7REITXDM.mjs": "0b202b4fe1ade053ed530141dbfeaefeb2d87789dbd18d16b60755a1e0111dee",
+    "chunk-7U2K7M5E.mjs": "d9d155d1cbe62b7ee493e328e2264a8e080de599157fd17dcd14dba069ddb970",
+    "chunk-ABAL2JBZ.mjs": "a66516090f214d6bb9bb60dba09810cf0d1693770e2e6e64ba36e688a4a53d63",
+    "chunk-ALNDSLTD.mjs": "7c1a698f85f432853c5c143f178f2482c96b73f63f9b0806e91587372ee16896",
+    "chunk-AP7AU2GG.mjs": "42ae64f8de7f240eadfbe39eb020ce9cf474b228d415210930eb87fec92ff2f0",
+    "chunk-AS6ZG7OJ.mjs": "71990b2924e34175bebbbc81ae3a85a28e4cb7004664c63e74c9be9b2e0aebd8",
+    "chunk-B5A7GLII.mjs": "11f8788afe892fb74b2f2aa29e670e896f3f57d1998379ed08c076af959f7aa7",
+    "chunk-B75MTIA3.mjs": "d625298e89c7a30ba89f0448128ddaff4b6a2bc1646d2d52cded9e6077d4c640",
+    "chunk-BHEGWTWT.mjs": "3f29065cf51ab7db5d649527306977db055d28bc3d54fb6bfeedc587a6ff0339",
+    "chunk-BOA4FSIL.mjs": "99eea7a100d80a7dddec0be07debf2fafd6d20029c7e18d01b519acbce9752bd",
+    "chunk-BUFXA3BD.mjs": "049d67d63ae725fc96b2e65fa656cc642926ee1edcec6d4b635df6e5003f00bf",
+    "chunk-C3NSPZTW.mjs": "d0db8ef80f48874c860b333852132af80c45ddb7dcb4ae1b0f7cd28434c1a417",
+    "chunk-CGAOYQ5O.mjs": "4f2415660c70078a62ecd3cf77038ccadf0aa7c957f6bfb01b1b7c7dfe7e4390",
+    "chunk-CIE2MDLW.mjs": "112d427af22875d44dc15c54bdaf43bb106ce98178f2e266368252ec390aab8f",
+    "chunk-D4LIYLK7.mjs": "c277e203026cecb8a43766b83ee91346a2493634e03f5dcc2e3f116ac73e41c0",
+    "chunk-DGMB3H7L.mjs": "00997aa06f1bd450cda0688fc1da24f78d9af11fd066859bb611d22275e692e6",
+    "chunk-DHMBGMOD.mjs": "d128efee3aade04bb44e5b1b67c62f50c8dc724d91d22e9f7e02859e073c7935",
+    "chunk-DSFITGLG.mjs": "007d1f4ce4774b3ca985812ffac0298bcb8cea2cecf855c43918117a8c439040",
+    "chunk-EBP65XGW.mjs": "48130fd06d34773d6f4e589cd49058fdb0c13d0ef5cf8624be04b07f42bfe397",
+    "chunk-EEYHZPTS.mjs": "35d204099a8617e0a723b86da21544299539fe6cfbbf4f916b7c5412d977b1d5",
+    "chunk-EFOSVFR3.mjs": "02a07f02e95db48f9606904d4aca6aa6a43aada95b4e3267c9c78861341fcfcb",
+    "chunk-EHR5NTJS.mjs": "c0f8b7d31ab1c5c671ff56ac81924d64678ffc00ecf8492b67ec14c90aee092f",
+    "chunk-F3QCLFMH.mjs": "78a1d695211b775e2924506d182f10f805323f9bf2290a949bf550e051d99fc2",
+    "chunk-FNYXDFOI.mjs": "9b9b18bc34ce60f59fe1b14bce7a55aea97fe09b40cb3a052933f6332f2ebdbf",
+    "chunk-FSZMPOU3.mjs": "6d32008864822afe02830232d527e77a78a1bbd1f9ee8433c27627529e66906c",
+    "chunk-FXLNJMNE.mjs": "649ec4b95ac0c41b6e98004f427fc7711c8c33ca5c5d203d588d79de511f2a8c",
+    "chunk-GKHOUT7G.mjs": "0a919bbbf35e1c5f820e291d90a605187b4bb45b794b5a284f99d951ee0e1bc5",
+    "chunk-GKXMESSX.mjs": "0219d772a76a96c6afebcdca0f8fa5eebfa1dc2ce41304ed8c20913dcdb6c0e9",
+    "chunk-GZ6H5BY2.mjs": "cfca3decd1dd7d308482aa8f2dfb3c56b2f7bdfaf11bea6ddb9f3c355a0ce4cf",
+    "chunk-HFDBMRYL.mjs": "6517df219c37d41339f04a5ea8078afcb9b657e05557cc55647d1200b3ab9aac",
+    "chunk-HQAAOGFO.mjs": "22739fc90ecfcdca939f31c39b6c321691087ab4eb16f87f12d2fd412b0ab57d",
+    "chunk-HUGJWYIC.mjs": "bcf12942927b70bae588b0b89e7fb05c7a728fa2da2272e33dc7b7134f78df9e",
+    "chunk-HVPGUQUB.mjs": "457c95c121d7d650b6b83ee9480e3867b7b5e3d2f6aeda24d860297243cff22e",
+    "chunk-I2NMIRLF.mjs": "a5dc556d386a1f4d1991646199d1313c5310ec156258487654e8172587ab1cd6",
+    "chunk-I3W6VKNX.mjs": "7217e7bf0bb429a0aa24a043fdc4d081ea7e03962aa0041ac89a27495b09f4a6",
+    "chunk-IAAAEPS3.mjs": "b0ec691350e66eea13960c159808a8f57dd6a64ee0c0a05db6436db7159a335c",
+    "chunk-ITG2YU6P.mjs": "b7feb15b7521cc307a5ddd0c5ec0c40184735081b4497b7937b11286c988e21a",
+    "chunk-IWTJ7TVG.mjs": "6ffdfb94089bf978bd0a8c83ab15f6c8145e493d222941e3189d84035f0f9fba",
+    "chunk-J7G65W2W.mjs": "3c18c0d802cf6453c2657d3e4c0fade018cb1fbfd299fd4650bcb6877201ad78",
+    "chunk-JANX34UR.mjs": "ccd78fa391cd2d8762b82c17429f85eecd5cd5cf0de5d412085152690fc797e6",
+    "chunk-JATVVWAE.mjs": "6cb99f247f949edfed04e3b4247db9b3278dbfbae2daeac2f100b50bb8b8d578",
+    "chunk-KCPQMSVT.mjs": "022ea96cf4cbe581966eef5d1e271cbb6caecad074fe13d7b6cede860e2eaa1b",
+    "chunk-KF3Q4L5U.mjs": "e8f43523ab99ded47d774f2c7cfdf824ec047551233191dc29117035edd20f70",
+    "chunk-KFFGTUCZ.mjs": "6c6f5ee5a994ebb3efaf4c777bc7b29cfef41405390f616d47411cbc8e7517ff",
+    "chunk-KGE6634V.mjs": "b319f84c584949f225d9368cba1bc6ebd23ea80ec5be45ef1f556e8fa7e81ce1",
+    "chunk-KUINTR5L.mjs": "91034b955946c75dfc5dbb86aea4194ec82ed367ead40faacdebe55d9adfb993",
+    "chunk-KVQP3CXI.mjs": "bc63f15eda498c6627366452d0b2ac0876e95c14ce01e37eb8cabaabee38c418",
+    "chunk-KYVKSRBL.mjs": "9cfb31a64b773fb721f29b2e9abb7e7ff31cde46967eb0d8f01e6056ae0f6648",
+    "chunk-KYZYFHJZ.mjs": "311058718cfd41f355151a8594541720bad61d1295798de76aef1d2f71977b7c",
+    "chunk-LIIDJWE4.mjs": "3b8c7b02820b96ef03ceb383eea2cc875846fedfc2558bccf3acc6431920da9c",
+    "chunk-LLJXNGCI.mjs": "b195ddcfe9178f50cc851d1477dca9fe700a7cc46f961196f691597d49a883b4",
+    "chunk-LSTK3ODY.mjs": "b665a5477af6f7d7c8b7e2db2b374b022563d882edbdd11915ecd20906ff29f5",
+    "chunk-M45WYRHL.mjs": "a60408bff6dc24215dc3f10d2d0a09f601e8ab354339969733d1485210d8f10f",
+    "chunk-M7N2DRKG.mjs": "919bcc71dabfd77f2345142d8cc1ef458952e9f7dba83665b5524b1ccbfc2301",
+    "chunk-MJGAQ7PY.mjs": "588c113ffeabc4970e78fb808ab5aa789a36fbd939169b832837e22f63dce5ca",
+    "chunk-MZCSO2Y2.mjs": "04932b14144956d122820c63a582081b776553847ad6c2f98f5e9401296e06d0",
+    "chunk-N23VPR4L.mjs": "e00bf3ca024fafacfd5372ced73ef577159bd5c79603284663297fe404750e11",
+    "chunk-NO75KO5O.mjs": "9af284178c9dc51f7e6256128ebee9912ed49f0b2baab71068c3acba19440e21",
+    "chunk-NR3D4FSR.mjs": "237cf21bc785665aa496dc893b3611a62aa9c230d97a3ff56053836a9aa79d45",
+    "chunk-OHVRICUY.mjs": "4f02b9ed98c4fd6f7cb94fdab98860a5c95fe44d57f1c1054e3d7e87a7d70416",
+    "chunk-OJEZHRJ3.mjs": "7c0891c05f8bdce3c840b6b7cd16d4693fdb77749fb6c5cee7e7d0326a2b135e",
+    "chunk-OWYHHDXN.mjs": "83f091ba1cc521cfe81558fc3c3f350a020543ebb13b025c647bbbc066321c3b",
+    "chunk-P3V2IE6L.mjs": "fb39c79cbc5ff085273ca63fa73e1f1f322991d3e21d6247d2e7ed51f603335d",
+    "chunk-PI43GZOI.mjs": "ca87ad848d276bf2531fd04d48adc538e10e0e334a847a35cf80778d3fa85dc4",
+    "chunk-PRS3NWXH.mjs": "41a73c4b25627075280104519f0126f164395fa8981e80668dce82987c65f7dd",
+    "chunk-QF7ZY25R.mjs": "b3aa89cdac80ae25d758fe299950c9376308431b159131e8236e81cc03ca10d5",
+    "chunk-QLBP4DG7.mjs": "96af7653b46eb584363504ba54c38f0b8597085bf5fe8715882f40081df96d6a",
+    "chunk-QXZJCDGN.mjs": "892c8e29b34dc939b6e8c9f8fa453c79b7f2065471042a2e9ff75512fd258c7d",
+    "chunk-RIL3GUU7.mjs": "38fdaeb7de6fb54fd654340425697a03e1679edadad3cadf6f3ad6a51fdca8aa",
+    "chunk-RJ3I6GVG.mjs": "7862f6d6f395f263d618dc58ba5c93d5aea2d4c5636260d6e1169a2d89ad2725",
+    "chunk-RVZOS6XD.mjs": "956101beab979f33b135a08f934f912fdf652b56cd05ddb8cb8c84f3e60f7445",
+    "chunk-RWL2HASE.mjs": "e21465d0c5ef2c8473eba98bfea5b57fee4dc980b67fe50db3e33184060bd294",
+    "chunk-RY6RE4KL.mjs": "4a35d09d87d6d8682504b6b0a9777cb2d7a356004f1491085b604483a84daa28",
+    "chunk-S27GOPY7.mjs": "2716d6f199aa51e5c7fd1dd4cc00934b5b09b2bd5bbf44d0493343d69b4fe75c",
+    "chunk-S5YSI3BZ.mjs": "d8dfa93939c475fbf6d921a0acdf75d6c712b9db630cd65ee630a0d15fd5cec0",
+    "chunk-SYCN7FWV.mjs": "382866449e1c1862aed81a2c0fcc8d9aea2dbfcc59fa7cbc88a3918e9a4b2591",
+    "chunk-T3KDDJYS.mjs": "ffaea103e651884f730b72280a7cffbdf6da896ae8c775cde2711036fa3e6a0b",
+    "chunk-TBBZK2TY.mjs": "0b7e6fada5c7f6f7aba81ee1a390445808f9e986507c4b82b94cbcf3dce11ff5",
+    "chunk-TWXBWIZH.mjs": "18e2fe73cddc4922b7edd09af41f67aaaad04329cbf2c38bd7612a1e9fa13ee5",
+    "chunk-UOLNYYKN.mjs": "43e55c0a4d45d3a1f9a720cef67a4e9475bb798a9bc35321c66e11008ff958a7",
+    "chunk-VLLCCNZO.mjs": "b3cf19d8323705a1330dc8a3c2d54e1ab56ba3a3276962baffd38a4b22d0912b",
+    "chunk-VNQ7WYO4.mjs": "790919b831c77ecb027461468353db3b01663d84e40e445f3843c1eca6979fc4",
+    "chunk-WNPTYPID.mjs": "7496a3160f922ef70b215aa73ef897426f80306d8186b11a5131c42bc1aee32d",
+    "chunk-WQPMG4W2.mjs": "61ba4560d4f0ed8f06876b857987daf62d1d86b34cdb90e323ea8387e8c87ae5",
+    "chunk-XOIQJK3J.mjs": "eeff4be80ae4c581e6006d9244a64deefc883f4fa8f1ad8046f5b2c8df895685",
+    "chunk-YPBVJTK6.mjs": "a5c69a1189589213fe2992397b34d8a7e1e8a8b9aee0535bad691871b838b998",
+    "chunk-Z2HR6CW2.mjs": "4e6869be156cadc57908cd202c7415015ba268535a60ab71b4aafb31b5346cfe",
+    "chunk-Z7RPDTMY.mjs": "e81b48553a4a48f45cc9bb95c05bb95e45067c7cb182fa52138d7fe59fc1f4fe",
+    "chunk-ZASCJE2D.mjs": "accd54ecbbe81fa18b71c9d2d1cf2ff7bccb570740b61126b9c3943aeb4ff0d6",
+    "chunk-ZFVGX4PR.mjs": "c1a45822f3f9c23e5dc3f298bb05389abf9befbb06abe80db62920e3093d327b",
+    "chunk-ZKEV3XWC.mjs": "1dbd1019f387438d4a0eb06dd5401da7eb469292d3fc505b0f74a26f871da3bc",
+    "chunk-ZTUWIXZ4.mjs": "c9de9104e4e0c02303f67b0d01e75c2e3913826d2fd60bb6b49190bae25031b3",
+    "chunk-ZWLIIBYY.mjs": "114db2ba0e1be8251916b98b0e815e3b24332dcd91c313dbb03e03d2730f6c6f",
+    "codemode-worker.mjs": "7a70287905ec208be04d52b6d9157fa5068366cb73371be8fca76cd82c64ddd5",
+    "execution-history.mjs": "2e961ba00ca5e1d4e5df70eaad1b7a434969ac6cb10024bbf05ecaf0607b4c81",
+    "hikaro.mjs": "1926ff8440d65de981f92d10b6d2869d87e033c50bb7c281031215abf4f85d0a",
+    "pending-steering.mjs": "bf8edc038eac25e5993c1464492e851a3ae4b93636dcb73f20060359d458aa48",
+    "plan-evidence.mjs": "55fe615af10e05efe22dbdd84e2b77891b9776a8dd14790288f658fef5b62f17",
+    "process-snapshot-helper": "3c5371155e539bab01f8c21003618354d354cbbac8c74e35602483f650ca679d",
+    "question-drafts.mjs": "b778e165b91edfdc1bd8c3bc58fd0297fd1e82598039272e30d7f6748e793502",
+    "sandbox-runner.mjs": "f79151e4405bc24d2adcc1e05a792967a18156eedcb4481cdb6985e3ea7ab7d3",
+    "secure-file-helper": "f118efd0fceffeeefca0154f9f4a36288ed257f63b18211c8b3514c1025c5e7f",
+    "statement-cache.mjs": "8c8caa0a0ed1307c3358316b11f126fc8c344b9bada45fe0fe04e04b4c939f90",
+    "terminal-records.mjs": "a3ddda42a4073bcffbbcde5762c95b213bca7ad7020f3ca6f0ac7f00b5dc9462",
+    "worker.mjs": "1fb0fcfd47cb239a96937286e4569ede5a36f2bf7120017b2260eb1d77b64aac"
+  },
+  "bundleSha256": "7f883647b73294f45e4f98bc4c0260f6ded0528fa6697b9b4ed3b1e4bdd3d1dc",
+  "environment": {
+    "runtime": "v26.13.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 11,
+    "loadAverage": [
+      3.44091796875,
+      4.193359375,
+      3.91162109375
+    ],
+    "freeMemoryMiB": 364.21875,
+    "revision": "d5d42d8e3502107b1b724ade7473987bd562ed5e",
+    "dirty": true
+  },
+  "runs": 3,
+  "warmups": 1,
+  "samplesPerRun": 20,
+  "results": [
+    {
+      "mode": "standalone",
+      "scenario": "normal",
+      "metrics": {
+        "streamP95Ms": 29.146458,
+        "burstP95Ms": 29.791958
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 29.146458,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "standalone",
+          "scenario": "normal",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113135984060125_113135984094458X",
+              "ms": 25.092958,
+              "burstMs": 25.127291
+            },
+            {
+              "marker": "HKB113136029937791_113136030440208X",
+              "ms": 17.441375,
+              "burstMs": 17.943792
+            },
+            {
+              "marker": "HKB113136076084666_113136076596625X",
+              "ms": 20.206291,
+              "burstMs": 20.71825
+            },
+            {
+              "marker": "HKB113136122523041_113136123223750X",
+              "ms": 17.789958,
+              "burstMs": 18.490667
+            },
+            {
+              "marker": "HKB113136168844458_113136169768416X",
+              "ms": 19.458542,
+              "burstMs": 20.3825
+            },
+            {
+              "marker": "HKB113136215350375_113136216212416X",
+              "ms": 19.031959,
+              "burstMs": 19.894
+            },
+            {
+              "marker": "HKB113136262773375_113136263703958X",
+              "ms": 18.307125,
+              "burstMs": 19.237708
+            },
+            {
+              "marker": "HKB113136309168916_113136309919958X",
+              "ms": 30.174208,
+              "burstMs": 30.92525
+            },
+            {
+              "marker": "HKB113136355261208_113136356274708X",
+              "ms": 18.508167,
+              "burstMs": 19.521667
+            },
+            {
+              "marker": "HKB113136402482375_113136403373000X",
+              "ms": 18.540208,
+              "burstMs": 19.430833
+            },
+            {
+              "marker": "HKB113136449997125_113136450874250X",
+              "ms": 17.679291,
+              "burstMs": 18.556416
+            },
+            {
+              "marker": "HKB113136496658416_113136497543083X",
+              "ms": 18.634917,
+              "burstMs": 19.519584
+            },
+            {
+              "marker": "HKB113136543238416_113136544025416X",
+              "ms": 17.952625,
+              "burstMs": 18.739625
+            },
+            {
+              "marker": "HKB113136590100250_113136590911750X",
+              "ms": 18.884916,
+              "burstMs": 19.696416
+            },
+            {
+              "marker": "HKB113136636382708_113136636929708X",
+              "ms": 27.080292,
+              "burstMs": 27.627292
+            },
+            {
+              "marker": "HKB113136683053083_113136683617208X",
+              "ms": 19.547208,
+              "burstMs": 20.111333
+            },
+            {
+              "marker": "HKB113136729757375_113136730777041X",
+              "ms": 21.652834,
+              "burstMs": 22.6725
+            },
+            {
+              "marker": "HKB113136775688791_113136776744083X",
+              "ms": 19.493625,
+              "burstMs": 20.548917
+            },
+            {
+              "marker": "HKB113136821521750_113136822400916X",
+              "ms": 18.883167,
+              "burstMs": 19.762333
+            },
+            {
+              "marker": "HKB113136868209583_113136868926583X",
+              "ms": 19.002667,
+              "burstMs": 19.719667
+            }
+          ],
+          "outputBytes": 71228,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "normal",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113137259016166_113137259054833X",
+              "ms": 25.213375,
+              "burstMs": 25.252042
+            },
+            {
+              "marker": "HKB113137304884458_113137305352333X",
+              "ms": 17.74325,
+              "burstMs": 18.211125
+            },
+            {
+              "marker": "HKB113137351568833_113137352098791X",
+              "ms": 18.918292,
+              "burstMs": 19.44825
+            },
+            {
+              "marker": "HKB113137397513041_113137398028000X",
+              "ms": 17.685916,
+              "burstMs": 18.200875
+            },
+            {
+              "marker": "HKB113137443571541_113137444446875X",
+              "ms": 19.801333,
+              "burstMs": 20.676667
+            },
+            {
+              "marker": "HKB113137489454583_113137490186791X",
+              "ms": 18.4045,
+              "burstMs": 19.136708
+            },
+            {
+              "marker": "HKB113137536420875_113137537236291X",
+              "ms": 17.919459,
+              "burstMs": 18.734875
+            },
+            {
+              "marker": "HKB113137582543583_113137583130500X",
+              "ms": 29.828375,
+              "burstMs": 30.415292
+            },
+            {
+              "marker": "HKB113137630048958_113137630582916X",
+              "ms": 18.403292,
+              "burstMs": 18.93725
+            },
+            {
+              "marker": "HKB113137675585458_113137676449208X",
+              "ms": 20.950917,
+              "burstMs": 21.814667
+            },
+            {
+              "marker": "HKB113137721852291_113137722650041X",
+              "ms": 18.762,
+              "burstMs": 19.55975
+            },
+            {
+              "marker": "HKB113137768559041_113137769479833X",
+              "ms": 18.953167,
+              "burstMs": 19.873959
+            },
+            {
+              "marker": "HKB113137815449916_113137816141708X",
+              "ms": 18.4035,
+              "burstMs": 19.095292
+            },
+            {
+              "marker": "HKB113137861913041_113137862806583X",
+              "ms": 18.515875,
+              "burstMs": 19.409417
+            },
+            {
+              "marker": "HKB113137908224375_113137909686791X",
+              "ms": 27.298875,
+              "burstMs": 28.761291
+            },
+            {
+              "marker": "HKB113137956045375_113137957177916X",
+              "ms": 19.088084,
+              "burstMs": 20.220625
+            },
+            {
+              "marker": "HKB113138003807208_113138005101500X",
+              "ms": 20.720708,
+              "burstMs": 22.015
+            },
+            {
+              "marker": "HKB113138051869500_113138053391500X",
+              "ms": 19.9935,
+              "burstMs": 21.5155
+            },
+            {
+              "marker": "HKB113138099601708_113138100391666X",
+              "ms": 18.501709,
+              "burstMs": 19.291667
+            },
+            {
+              "marker": "HKB113138146000791_113138146932875X",
+              "ms": 30.369666,
+              "burstMs": 31.30175
+            }
+          ],
+          "outputBytes": 71257,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "normal",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113138541723583_113138541763916X",
+              "ms": 26.438709,
+              "burstMs": 26.479042
+            },
+            {
+              "marker": "HKB113138587320708_113138587728125X",
+              "ms": 17.4025,
+              "burstMs": 17.809917
+            },
+            {
+              "marker": "HKB113138633613166_113138634042125X",
+              "ms": 18.261375,
+              "burstMs": 18.690334
+            },
+            {
+              "marker": "HKB113138680372958_113138680830500X",
+              "ms": 18.073666,
+              "burstMs": 18.531208
+            },
+            {
+              "marker": "HKB113138726512750_113138727193833X",
+              "ms": 20.323167,
+              "burstMs": 21.00425
+            },
+            {
+              "marker": "HKB113138773577291_113138774205750X",
+              "ms": 17.849291,
+              "burstMs": 18.47775
+            },
+            {
+              "marker": "HKB113138820791083_113138821537625X",
+              "ms": 18.088291,
+              "burstMs": 18.834833
+            },
+            {
+              "marker": "HKB113138866761958_113138867464125X",
+              "ms": 28.906333,
+              "burstMs": 29.6085
+            },
+            {
+              "marker": "HKB113138913387166_113138914448541X",
+              "ms": 17.968542,
+              "burstMs": 19.029917
+            },
+            {
+              "marker": "HKB113138959305125_113138960232333X",
+              "ms": 21.087292,
+              "burstMs": 22.0145
+            },
+            {
+              "marker": "HKB113139005895750_113139007193833X",
+              "ms": 19.473458,
+              "burstMs": 20.771541
+            },
+            {
+              "marker": "HKB113139053884208_113139055373958X",
+              "ms": 19.561125,
+              "burstMs": 21.050875
+            },
+            {
+              "marker": "HKB113139102105958_113139103389958X",
+              "ms": 17.410208,
+              "burstMs": 18.694208
+            },
+            {
+              "marker": "HKB113139149163500_113139150480458X",
+              "ms": 18.382208,
+              "burstMs": 19.699166
+            },
+            {
+              "marker": "HKB113139196622125_113139197524875X",
+              "ms": 21.39425,
+              "burstMs": 22.297
+            },
+            {
+              "marker": "HKB113139244007666_113139245338166X",
+              "ms": 18.135125,
+              "burstMs": 19.465625
+            },
+            {
+              "marker": "HKB113139291738125_113139292581958X",
+              "ms": 16.839833,
+              "burstMs": 17.683666
+            },
+            {
+              "marker": "HKB113139338195958_113139338927500X",
+              "ms": 17.825375,
+              "burstMs": 18.556917
+            },
+            {
+              "marker": "HKB113139384902875_113139385638375X",
+              "ms": 17.87325,
+              "burstMs": 18.60875
+            },
+            {
+              "marker": "HKB113139430711833_113139431357333X",
+              "ms": 29.146458,
+              "burstMs": 29.791958
+            }
+          ],
+          "outputBytes": 71257,
+          "exits": {
+            "terminal": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "standalone",
+      "scenario": "burst100",
+      "metrics": {
+        "streamP95Ms": 27.521166,
+        "burstP95Ms": 28.426541
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 27.521166,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "standalone",
+          "scenario": "burst100",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 2740,
+            "markers": 20,
+            "providerChunks": 2020
+          },
+          "latency": [
+            {
+              "marker": "HKB113141110971791_113141111221166X",
+              "ms": 24.382,
+              "burstMs": 24.631375
+            },
+            {
+              "marker": "HKB113141157192541_113141157875041X",
+              "ms": 17.462959,
+              "burstMs": 18.145459
+            },
+            {
+              "marker": "HKB113141203781875_113141204319958X",
+              "ms": 17.639292,
+              "burstMs": 18.177375
+            },
+            {
+              "marker": "HKB113141250999625_113141251590500X",
+              "ms": 16.940125,
+              "burstMs": 17.531
+            },
+            {
+              "marker": "HKB113141297321833_113141297918083X",
+              "ms": 17.707792,
+              "burstMs": 18.304042
+            },
+            {
+              "marker": "HKB113141343086916_113141343619208X",
+              "ms": 17.304708,
+              "burstMs": 17.837
+            },
+            {
+              "marker": "HKB113141389998250_113141390651125X",
+              "ms": 18.397041,
+              "burstMs": 19.049916
+            },
+            {
+              "marker": "HKB113141436701333_113141437173375X",
+              "ms": 25.432458,
+              "burstMs": 25.9045
+            },
+            {
+              "marker": "HKB113141483719250_113141484443833X",
+              "ms": 18.460208,
+              "burstMs": 19.184791
+            },
+            {
+              "marker": "HKB113141530641166_113141531504958X",
+              "ms": 21.37,
+              "burstMs": 22.233792
+            },
+            {
+              "marker": "HKB113141577955250_113141578785791X",
+              "ms": 18.331292,
+              "burstMs": 19.161833
+            },
+            {
+              "marker": "HKB113141624228375_113141624875541X",
+              "ms": 18.444709,
+              "burstMs": 19.091875
+            },
+            {
+              "marker": "HKB113141670478083_113141671313041X",
+              "ms": 17.196584,
+              "burstMs": 18.031542
+            },
+            {
+              "marker": "HKB113141717569750_113141718355625X",
+              "ms": 18.893041,
+              "burstMs": 19.678916
+            },
+            {
+              "marker": "HKB113141764413708_113141765267583X",
+              "ms": 20.029208,
+              "burstMs": 20.883083
+            },
+            {
+              "marker": "HKB113141811348000_113141812373416X",
+              "ms": 17.991334,
+              "burstMs": 19.01675
+            },
+            {
+              "marker": "HKB113141858134666_113141858789958X",
+              "ms": 20.055917,
+              "burstMs": 20.711209
+            },
+            {
+              "marker": "HKB113141904897208_113141905687333X",
+              "ms": 19.522292,
+              "burstMs": 20.312417
+            },
+            {
+              "marker": "HKB113141950877166_113141951750291X",
+              "ms": 18.452417,
+              "burstMs": 19.325542
+            },
+            {
+              "marker": "HKB113141996913375_113141997760083X",
+              "ms": 31.063708,
+              "burstMs": 31.910416
+            }
+          ],
+          "outputBytes": 87553,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "burst100",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 2740,
+            "markers": 20,
+            "providerChunks": 2020
+          },
+          "latency": [
+            {
+              "marker": "HKB113142388736541_113142388968333X",
+              "ms": 25.55,
+              "burstMs": 25.781792
+            },
+            {
+              "marker": "HKB113142433335791_113142433866958X",
+              "ms": 18.470292,
+              "burstMs": 19.001459
+            },
+            {
+              "marker": "HKB113142479637333_113142480176500X",
+              "ms": 19.135125,
+              "burstMs": 19.674292
+            },
+            {
+              "marker": "HKB113142526494125_113142527216541X",
+              "ms": 18.375584,
+              "burstMs": 19.098
+            },
+            {
+              "marker": "HKB113142573551416_113142574813375X",
+              "ms": 20.72525,
+              "burstMs": 21.987209
+            },
+            {
+              "marker": "HKB113142620538750_113142621762041X",
+              "ms": 18.388375,
+              "burstMs": 19.611666
+            },
+            {
+              "marker": "HKB113142667264708_113142668063250X",
+              "ms": 18.862166,
+              "burstMs": 19.660708
+            },
+            {
+              "marker": "HKB113142714628250_113142715533625X",
+              "ms": 27.521166,
+              "burstMs": 28.426541
+            },
+            {
+              "marker": "HKB113142761137625_113142762536000X",
+              "ms": 19.049083,
+              "burstMs": 20.447458
+            },
+            {
+              "marker": "HKB113142808233791_113142809346375X",
+              "ms": 23.936916,
+              "burstMs": 25.0495
+            },
+            {
+              "marker": "HKB113142855928583_113142857528916X",
+              "ms": 17.123417,
+              "burstMs": 18.72375
+            },
+            {
+              "marker": "HKB113142903777166_113142904449791X",
+              "ms": 17.90575,
+              "burstMs": 18.578375
+            },
+            {
+              "marker": "HKB113142949182208_113142949875875X",
+              "ms": 15.190583,
+              "burstMs": 15.88425
+            },
+            {
+              "marker": "HKB113142995140708_113142995799166X",
+              "ms": 18.995084,
+              "burstMs": 19.653542
+            },
+            {
+              "marker": "HKB113143041135041_113143041856125X",
+              "ms": 22.385,
+              "burstMs": 23.106084
+            },
+            {
+              "marker": "HKB113143087936291_113143088880916X",
+              "ms": 18.625125,
+              "burstMs": 19.56975
+            },
+            {
+              "marker": "HKB113143134604000_113143135771833X",
+              "ms": 21.120208,
+              "burstMs": 22.288041
+            },
+            {
+              "marker": "HKB113143181860583_113143182831541X",
+              "ms": 19.284375,
+              "burstMs": 20.255333
+            },
+            {
+              "marker": "HKB113143228285791_113143229204625X",
+              "ms": 18.934916,
+              "burstMs": 19.85375
+            },
+            {
+              "marker": "HKB113143274865375_113143275644958X",
+              "ms": 30.881333,
+              "burstMs": 31.660916
+            }
+          ],
+          "outputBytes": 82997,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "burst100",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 2740,
+            "markers": 20,
+            "providerChunks": 2020
+          },
+          "latency": [
+            {
+              "marker": "HKB113143652746750_113143652965250X",
+              "ms": 26.086375,
+              "burstMs": 26.304875
+            },
+            {
+              "marker": "HKB113143697461000_113143697956416X",
+              "ms": 18.35225,
+              "burstMs": 18.847666
+            },
+            {
+              "marker": "HKB113143743810791_113143744339333X",
+              "ms": 19.452167,
+              "burstMs": 19.980709
+            },
+            {
+              "marker": "HKB113143790009958_113143790862541X",
+              "ms": 17.890875,
+              "burstMs": 18.743458
+            },
+            {
+              "marker": "HKB113143836680916_113143837776250X",
+              "ms": 20.856041,
+              "burstMs": 21.951375
+            },
+            {
+              "marker": "HKB113143883844541_113143885305000X",
+              "ms": 17.5765,
+              "burstMs": 19.036959
+            },
+            {
+              "marker": "HKB113143932041791_113143933167708X",
+              "ms": 18.788208,
+              "burstMs": 19.914125
+            },
+            {
+              "marker": "HKB113143979402416_113143980787375X",
+              "ms": 26.471625,
+              "burstMs": 27.856584
+            },
+            {
+              "marker": "HKB113144026354333_113144027668125X",
+              "ms": 18.91925,
+              "burstMs": 20.233042
+            },
+            {
+              "marker": "HKB113144073508875_113144075258125X",
+              "ms": 21.727416,
+              "burstMs": 23.476666
+            },
+            {
+              "marker": "HKB113144122053083_113144123189875X",
+              "ms": 18.362208,
+              "burstMs": 19.499
+            },
+            {
+              "marker": "HKB113144169692250_113144170708541X",
+              "ms": 18.891834,
+              "burstMs": 19.908125
+            },
+            {
+              "marker": "HKB113144215867541_113144216909000X",
+              "ms": 15.705291,
+              "burstMs": 16.74675
+            },
+            {
+              "marker": "HKB113144262710958_113144263894916X",
+              "ms": 20.417875,
+              "burstMs": 21.601833
+            },
+            {
+              "marker": "HKB113144310071625_113144311289583X",
+              "ms": 21.676875,
+              "burstMs": 22.894833
+            },
+            {
+              "marker": "HKB113144357800666_113144358814833X",
+              "ms": 19.70825,
+              "burstMs": 20.722417
+            },
+            {
+              "marker": "HKB113144404728083_113144405616583X",
+              "ms": 18.843458,
+              "burstMs": 19.731958
+            },
+            {
+              "marker": "HKB113144451467666_113144452387666X",
+              "ms": 18.652834,
+              "burstMs": 19.572834
+            },
+            {
+              "marker": "HKB113144498168666_113144498954583X",
+              "ms": 19.01175,
+              "burstMs": 19.797667
+            },
+            {
+              "marker": "HKB113144543738250_113144544536375X",
+              "ms": 30.542875,
+              "burstMs": 31.341
+            }
+          ],
+          "outputBytes": 82968,
+          "exits": {
+            "terminal": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "standalone",
+      "scenario": "burst1000",
+      "metrics": {
+        "streamP95Ms": 26.815584,
+        "burstP95Ms": 28.820875
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 26.815584,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "standalone",
+          "scenario": "burst1000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 20740,
+            "markers": 20,
+            "providerChunks": 20020
+          },
+          "latency": [
+            {
+              "marker": "HKB113146199297916_113146200391583X",
+              "ms": 25.625708,
+              "burstMs": 26.719375
+            },
+            {
+              "marker": "HKB113146246788416_113146248114583X",
+              "ms": 18.02225,
+              "burstMs": 19.348417
+            },
+            {
+              "marker": "HKB113146294474333_113146296231833X",
+              "ms": 18.465292,
+              "burstMs": 20.222792
+            },
+            {
+              "marker": "HKB113146342761541_113146344594125X",
+              "ms": 17.531208,
+              "burstMs": 19.363792
+            },
+            {
+              "marker": "HKB113146390188208_113146392871041X",
+              "ms": 19.148334,
+              "burstMs": 21.831167
+            },
+            {
+              "marker": "HKB113146438398833_113146440703000X",
+              "ms": 19.304583,
+              "burstMs": 21.60875
+            },
+            {
+              "marker": "HKB113146486150666_113146488798291X",
+              "ms": 20.771709,
+              "burstMs": 23.419334
+            },
+            {
+              "marker": "HKB113146534643875_113146536735833X",
+              "ms": 19.709583,
+              "burstMs": 21.801541
+            },
+            {
+              "marker": "HKB113146582181125_113146583971750X",
+              "ms": 18.788833,
+              "burstMs": 20.579458
+            },
+            {
+              "marker": "HKB113146629735541_113146631367958X",
+              "ms": 19.775417,
+              "burstMs": 21.407834
+            },
+            {
+              "marker": "HKB113146677051750_113146679356083X",
+              "ms": 21.250333,
+              "burstMs": 23.554666
+            },
+            {
+              "marker": "HKB113146724890041_113146726574583X",
+              "ms": 19.551125,
+              "burstMs": 21.235667
+            },
+            {
+              "marker": "HKB113146771403208_113146773430708X",
+              "ms": 24.582583,
+              "burstMs": 26.610083
+            },
+            {
+              "marker": "HKB113146818726000_113146820793750X",
+              "ms": 20.493541,
+              "burstMs": 22.561291
+            },
+            {
+              "marker": "HKB113146866536791_113146868351333X",
+              "ms": 22.841792,
+              "burstMs": 24.656334
+            },
+            {
+              "marker": "HKB113146913698250_113146916012166X",
+              "ms": 22.035292,
+              "burstMs": 24.349208
+            },
+            {
+              "marker": "HKB113146962120291_113146964338916X",
+              "ms": 22.622334,
+              "burstMs": 24.840959
+            },
+            {
+              "marker": "HKB113147010506875_113147012193791X",
+              "ms": 29.999125,
+              "burstMs": 31.686041
+            },
+            {
+              "marker": "HKB113147058152291_113147059519208X",
+              "ms": 21.449292,
+              "burstMs": 22.816209
+            },
+            {
+              "marker": "HKB113147105096333_113147106433625X",
+              "ms": 24.655458,
+              "burstMs": 25.99275
+            }
+          ],
+          "outputBytes": 39408,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "burst1000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 20740,
+            "markers": 20,
+            "providerChunks": 20020
+          },
+          "latency": [
+            {
+              "marker": "HKB113147500054875_113147501135375X",
+              "ms": 24.383791,
+              "burstMs": 25.464291
+            },
+            {
+              "marker": "HKB113147547350625_113147548793000X",
+              "ms": 18.295458,
+              "burstMs": 19.737833
+            },
+            {
+              "marker": "HKB113147594583791_113147596382333X",
+              "ms": 18.204417,
+              "burstMs": 20.002959
+            },
+            {
+              "marker": "HKB113147642708333_113147644503500X",
+              "ms": 17.589541,
+              "burstMs": 19.384708
+            },
+            {
+              "marker": "HKB113147690236125_113147692522625X",
+              "ms": 18.381166,
+              "burstMs": 20.667666
+            },
+            {
+              "marker": "HKB113147737118041_113147738516083X",
+              "ms": 18.115875,
+              "burstMs": 19.513917
+            },
+            {
+              "marker": "HKB113147784742541_113147785967416X",
+              "ms": 17.569875,
+              "burstMs": 18.79475
+            },
+            {
+              "marker": "HKB113147831808416_113147833204041X",
+              "ms": 20.194292,
+              "burstMs": 21.589917
+            },
+            {
+              "marker": "HKB113147879581708_113147881308291X",
+              "ms": 19.9895,
+              "burstMs": 21.716083
+            },
+            {
+              "marker": "HKB113147927493208_113147929065125X",
+              "ms": 20.306916,
+              "burstMs": 21.878833
+            },
+            {
+              "marker": "HKB113147975415958_113147977157666X",
+              "ms": 19.384042,
+              "burstMs": 21.12575
+            },
+            {
+              "marker": "HKB113148023730625_113148025551208X",
+              "ms": 20.538542,
+              "burstMs": 22.359125
+            },
+            {
+              "marker": "HKB113148071028125_113148073033416X",
+              "ms": 26.815584,
+              "burstMs": 28.820875
+            },
+            {
+              "marker": "HKB113148119961333_113148122205083X",
+              "ms": 22.016667,
+              "burstMs": 24.260417
+            },
+            {
+              "marker": "HKB113148168239875_113148170221250X",
+              "ms": 23.536666,
+              "burstMs": 25.518041
+            },
+            {
+              "marker": "HKB113148216031666_113148217801083X",
+              "ms": 19.847167,
+              "burstMs": 21.616584
+            },
+            {
+              "marker": "HKB113148263730208_113148265026500X",
+              "ms": 19.982375,
+              "burstMs": 21.278667
+            },
+            {
+              "marker": "HKB113148311539000_113148312926458X",
+              "ms": 28.902667,
+              "burstMs": 30.290125
+            },
+            {
+              "marker": "HKB113148358937791_113148360298000X",
+              "ms": 19.221,
+              "burstMs": 20.581209
+            },
+            {
+              "marker": "HKB113148406220833_113148407687958X",
+              "ms": 20.241208,
+              "burstMs": 21.708333
+            }
+          ],
+          "outputBytes": 39408,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "burst1000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 20740,
+            "markers": 20,
+            "providerChunks": 20020
+          },
+          "latency": [
+            {
+              "marker": "HKB113148814020333_113148815057375X",
+              "ms": 25.8775,
+              "burstMs": 26.914542
+            },
+            {
+              "marker": "HKB113148861280916_113148862787791X",
+              "ms": 18.3795,
+              "burstMs": 19.886375
+            },
+            {
+              "marker": "HKB113148908481291_113148910091583X",
+              "ms": 18.418542,
+              "burstMs": 20.028834
+            },
+            {
+              "marker": "HKB113148956613875_113148958226416X",
+              "ms": 18.898042,
+              "burstMs": 20.510583
+            },
+            {
+              "marker": "HKB113149004196125_113149006253291X",
+              "ms": 19.133417,
+              "burstMs": 21.190583
+            },
+            {
+              "marker": "HKB113149051492000_113149053227291X",
+              "ms": 19.90675,
+              "burstMs": 21.642041
+            },
+            {
+              "marker": "HKB113149099266375_113149101024000X",
+              "ms": 19.9555,
+              "burstMs": 21.713125
+            },
+            {
+              "marker": "HKB113149148047541_113149150153666X",
+              "ms": 19.854917,
+              "burstMs": 21.961042
+            },
+            {
+              "marker": "HKB113149197103708_113149199134041X",
+              "ms": 18.80525,
+              "burstMs": 20.835583
+            },
+            {
+              "marker": "HKB113149245798416_113149247477708X",
+              "ms": 20.026917,
+              "burstMs": 21.706209
+            },
+            {
+              "marker": "HKB113149293591833_113149295420375X",
+              "ms": 18.97,
+              "burstMs": 20.798542
+            },
+            {
+              "marker": "HKB113149341431458_113149342823916X",
+              "ms": 19.806375,
+              "burstMs": 21.198833
+            },
+            {
+              "marker": "HKB113149387620708_113149389207041X",
+              "ms": 26.4265,
+              "burstMs": 28.012833
+            },
+            {
+              "marker": "HKB113149434814791_113149436729291X",
+              "ms": 20.041125,
+              "burstMs": 21.955625
+            },
+            {
+              "marker": "HKB113149482585416_113149484424375X",
+              "ms": 22.286,
+              "burstMs": 24.124959
+            },
+            {
+              "marker": "HKB113149530829083_113149532933708X",
+              "ms": 22.866417,
+              "burstMs": 24.971042
+            },
+            {
+              "marker": "HKB113149578965416_113149581341416X",
+              "ms": 21.22475,
+              "burstMs": 23.60075
+            },
+            {
+              "marker": "HKB113149627135666_113149629333833X",
+              "ms": 28.976792,
+              "burstMs": 31.174959
+            },
+            {
+              "marker": "HKB113149675579625_113149677181666X",
+              "ms": 21.896584,
+              "burstMs": 23.498625
+            },
+            {
+              "marker": "HKB113149722389875_113149723945250X",
+              "ms": 24.4985,
+              "burstMs": 26.053875
+            }
+          ],
+          "outputBytes": 39408,
+          "exits": {
+            "terminal": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "standalone",
+      "scenario": "markdown",
+      "metrics": {
+        "streamP95Ms": 30.323583,
+        "burstP95Ms": 30.329375
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 30.323583,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "standalone",
+          "scenario": "markdown",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 12322,
+            "markers": 20,
+            "providerChunks": 41
+          },
+          "latency": [
+            {
+              "marker": "HKB113151389607291_113151389612708X",
+              "ms": 32.524417,
+              "burstMs": 32.529834
+            },
+            {
+              "marker": "HKB113151435630000_113151436179916X",
+              "ms": 17.949709,
+              "burstMs": 18.499625
+            },
+            {
+              "marker": "HKB113151481633583_113151482115083X",
+              "ms": 18.967167,
+              "burstMs": 19.448667
+            },
+            {
+              "marker": "HKB113151527236666_113151527669333X",
+              "ms": 18.364792,
+              "burstMs": 18.797459
+            },
+            {
+              "marker": "HKB113151573407583_113151573925291X",
+              "ms": 21.214959,
+              "burstMs": 21.732667
+            },
+            {
+              "marker": "HKB113151619217375_113151619621958X",
+              "ms": 18.275625,
+              "burstMs": 18.680208
+            },
+            {
+              "marker": "HKB113151666005541_113151666392916X",
+              "ms": 18.49775,
+              "burstMs": 18.885125
+            },
+            {
+              "marker": "HKB113151711523958_113151711896375X",
+              "ms": 15.937833,
+              "burstMs": 16.31025
+            },
+            {
+              "marker": "HKB113151757819833_113151758205750X",
+              "ms": 17.535208,
+              "burstMs": 17.921125
+            },
+            {
+              "marker": "HKB113151804003416_113151804466250X",
+              "ms": 20.748625,
+              "burstMs": 21.211459
+            },
+            {
+              "marker": "HKB113151850287208_113151850805541X",
+              "ms": 17.594209,
+              "burstMs": 18.112542
+            },
+            {
+              "marker": "HKB113151895430458_113151895987958X",
+              "ms": 20.152167,
+              "burstMs": 20.709667
+            },
+            {
+              "marker": "HKB113151942172125_113151942645583X",
+              "ms": 18.041333,
+              "burstMs": 18.514791
+            },
+            {
+              "marker": "HKB113151988830666_113151989660291X",
+              "ms": 18.596084,
+              "burstMs": 19.425709
+            },
+            {
+              "marker": "HKB113152034509416_113152035160583X",
+              "ms": 14.949875,
+              "burstMs": 15.601042
+            },
+            {
+              "marker": "HKB113152082125583_113152082901958X",
+              "ms": 19.142958,
+              "burstMs": 19.919333
+            },
+            {
+              "marker": "HKB113152129054000_113152129665375X",
+              "ms": 18.471,
+              "burstMs": 19.082375
+            },
+            {
+              "marker": "HKB113152175081708_113152175641541X",
+              "ms": 18.007625,
+              "burstMs": 18.567458
+            },
+            {
+              "marker": "HKB113152221207916_113152221860458X",
+              "ms": 19.409917,
+              "burstMs": 20.062459
+            },
+            {
+              "marker": "HKB113152267235041_113152267877625X",
+              "ms": 18.376291,
+              "burstMs": 19.018875
+            }
+          ],
+          "outputBytes": 111683,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "markdown",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 12322,
+            "markers": 20,
+            "providerChunks": 41
+          },
+          "latency": [
+            {
+              "marker": "HKB113152635028666_113152635034458X",
+              "ms": 30.323583,
+              "burstMs": 30.329375
+            },
+            {
+              "marker": "HKB113152680842250_113152681240208X",
+              "ms": 17.768458,
+              "burstMs": 18.166416
+            },
+            {
+              "marker": "HKB113152727252375_113152727721875X",
+              "ms": 18.720666,
+              "burstMs": 19.190166
+            },
+            {
+              "marker": "HKB113152772284416_113152772706500X",
+              "ms": 17.784666,
+              "burstMs": 18.20675
+            },
+            {
+              "marker": "HKB113152818514791_113152819105166X",
+              "ms": 20.1245,
+              "burstMs": 20.714875
+            },
+            {
+              "marker": "HKB113152865302833_113152865834333X",
+              "ms": 18.201667,
+              "burstMs": 18.733167
+            },
+            {
+              "marker": "HKB113152911312541_113152911808875X",
+              "ms": 18.429791,
+              "burstMs": 18.926125
+            },
+            {
+              "marker": "HKB113152957055750_113152957458416X",
+              "ms": 14.280459,
+              "burstMs": 14.683125
+            },
+            {
+              "marker": "HKB113153003748375_113153004206166X",
+              "ms": 18.26925,
+              "burstMs": 18.727041
+            },
+            {
+              "marker": "HKB113153050437041_113153050872166X",
+              "ms": 19.486042,
+              "burstMs": 19.921167
+            },
+            {
+              "marker": "HKB113153096429083_113153096851291X",
+              "ms": 17.774834,
+              "burstMs": 18.197042
+            },
+            {
+              "marker": "HKB113153142222541_113153142658125X",
+              "ms": 21.503583,
+              "burstMs": 21.939167
+            },
+            {
+              "marker": "HKB113153188148958_113153188686500X",
+              "ms": 18.871416,
+              "burstMs": 19.408958
+            },
+            {
+              "marker": "HKB113153234670458_113153235365083X",
+              "ms": 19.513167,
+              "burstMs": 20.207792
+            },
+            {
+              "marker": "HKB113153280321041_113153280984791X",
+              "ms": 14.400834,
+              "burstMs": 15.064584
+            },
+            {
+              "marker": "HKB113153327342625_113153327837500X",
+              "ms": 18.386125,
+              "burstMs": 18.881
+            },
+            {
+              "marker": "HKB113153373211666_113153373929166X",
+              "ms": 20.34275,
+              "burstMs": 21.06025
+            },
+            {
+              "marker": "HKB113153419130208_113153419866541X",
+              "ms": 18.675792,
+              "burstMs": 19.412125
+            },
+            {
+              "marker": "HKB113153466102000_113153466840666X",
+              "ms": 19.967459,
+              "burstMs": 20.706125
+            },
+            {
+              "marker": "HKB113153512294125_113153512830833X",
+              "ms": 18.115958,
+              "burstMs": 18.652666
+            }
+          ],
+          "outputBytes": 111683,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "markdown",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 12322,
+            "markers": 20,
+            "providerChunks": 41
+          },
+          "latency": [
+            {
+              "marker": "HKB113153864673000_113153864678250X",
+              "ms": 31.22775,
+              "burstMs": 31.233
+            },
+            {
+              "marker": "HKB113153910153583_113153910523666X",
+              "ms": 18.352292,
+              "burstMs": 18.722375
+            },
+            {
+              "marker": "HKB113153956279000_113153956754791X",
+              "ms": 19.204709,
+              "burstMs": 19.6805
+            },
+            {
+              "marker": "HKB113154001366875_113154001827250X",
+              "ms": 17.780333,
+              "burstMs": 18.240708
+            },
+            {
+              "marker": "HKB113154047710458_113154048247000X",
+              "ms": 18.897875,
+              "burstMs": 19.434417
+            },
+            {
+              "marker": "HKB113154094222000_113154094856791X",
+              "ms": 18.888792,
+              "burstMs": 19.523583
+            },
+            {
+              "marker": "HKB113154141019416_113154142205083X",
+              "ms": 19.011125,
+              "burstMs": 20.196792
+            },
+            {
+              "marker": "HKB113154187365083_113154188279666X",
+              "ms": 16.404209,
+              "burstMs": 17.318792
+            },
+            {
+              "marker": "HKB113154234641791_113154235624083X",
+              "ms": 19.361292,
+              "burstMs": 20.343584
+            },
+            {
+              "marker": "HKB113154281422166_113154282243583X",
+              "ms": 19.836417,
+              "burstMs": 20.657834
+            },
+            {
+              "marker": "HKB113154329068458_113154329936541X",
+              "ms": 17.496542,
+              "burstMs": 18.364625
+            },
+            {
+              "marker": "HKB113154374729333_113154375516583X",
+              "ms": 19.557875,
+              "burstMs": 20.345125
+            },
+            {
+              "marker": "HKB113154421545750_113154422461750X",
+              "ms": 19.147791,
+              "burstMs": 20.063791
+            },
+            {
+              "marker": "HKB113154468765208_113154469826208X",
+              "ms": 19.3275,
+              "burstMs": 20.3885
+            },
+            {
+              "marker": "HKB113154514803333_113154515896500X",
+              "ms": 30.850583,
+              "burstMs": 31.94375
+            },
+            {
+              "marker": "HKB113154562026666_113154563004291X",
+              "ms": 18.580375,
+              "burstMs": 19.558
+            },
+            {
+              "marker": "HKB113154609921541_113154610944833X",
+              "ms": 18,
+              "burstMs": 19.023292
+            },
+            {
+              "marker": "HKB113154656759916_113154657787250X",
+              "ms": 19.405041,
+              "burstMs": 20.432375
+            },
+            {
+              "marker": "HKB113154703360166_113154704155125X",
+              "ms": 19.618208,
+              "burstMs": 20.413167
+            },
+            {
+              "marker": "HKB113154749576333_113154750425750X",
+              "ms": 20.171041,
+              "burstMs": 21.020458
+            }
+          ],
+          "outputBytes": 115785,
+          "exits": {
+            "terminal": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "standalone",
+      "scenario": "history10000",
+      "metrics": {
+        "streamP95Ms": 23.011084,
+        "burstP95Ms": 23.527917
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 23.011084,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "standalone",
+          "scenario": "history10000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113156580360416_113156580407541X",
+              "ms": 14.797042,
+              "burstMs": 14.844167
+            },
+            {
+              "marker": "HKB113156625520541_113156625944875X",
+              "ms": 17.513375,
+              "burstMs": 17.937709
+            },
+            {
+              "marker": "HKB113156671716750_113156672134833X",
+              "ms": 17.37425,
+              "burstMs": 17.792333
+            },
+            {
+              "marker": "HKB113156718306500_113156718704583X",
+              "ms": 22.946125,
+              "burstMs": 23.344208
+            },
+            {
+              "marker": "HKB113156763891291_113156764311750X",
+              "ms": 17.304875,
+              "burstMs": 17.725334
+            },
+            {
+              "marker": "HKB113156810198541_113156810663166X",
+              "ms": 17.814584,
+              "burstMs": 18.279209
+            },
+            {
+              "marker": "HKB113156856613208_113156857015833X",
+              "ms": 17.470083,
+              "burstMs": 17.872708
+            },
+            {
+              "marker": "HKB113156903573416_113156903987916X",
+              "ms": 17.2445,
+              "burstMs": 17.659
+            },
+            {
+              "marker": "HKB113156949276875_113156949643750X",
+              "ms": 17.333458,
+              "burstMs": 17.700333
+            },
+            {
+              "marker": "HKB113156996001291_113156996421750X",
+              "ms": 18.457833,
+              "burstMs": 18.878292
+            },
+            {
+              "marker": "HKB113157042115708_113157042632541X",
+              "ms": 23.011084,
+              "burstMs": 23.527917
+            },
+            {
+              "marker": "HKB113157088368375_113157088712208X",
+              "ms": 16.387083,
+              "burstMs": 16.730916
+            },
+            {
+              "marker": "HKB113157134725166_113157135095416X",
+              "ms": 18.985375,
+              "burstMs": 19.355625
+            },
+            {
+              "marker": "HKB113157181677666_113157182063583X",
+              "ms": 17.618458,
+              "burstMs": 18.004375
+            },
+            {
+              "marker": "HKB113157228666625_113157229097708X",
+              "ms": 18.215208,
+              "burstMs": 18.646291
+            },
+            {
+              "marker": "HKB113157274509958_113157275561875X",
+              "ms": 15.131291,
+              "burstMs": 16.183208
+            },
+            {
+              "marker": "HKB113157321578791_113157322102375X",
+              "ms": 16.956291,
+              "burstMs": 17.479875
+            },
+            {
+              "marker": "HKB113157368023291_113157368411500X",
+              "ms": 20.689916,
+              "burstMs": 21.078125
+            },
+            {
+              "marker": "HKB113157415034291_113157415507166X",
+              "ms": 18.361959,
+              "burstMs": 18.834834
+            },
+            {
+              "marker": "HKB113157461387625_113157461808166X",
+              "ms": 21.742334,
+              "burstMs": 22.162875
+            }
+          ],
+          "outputBytes": 112992,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "history10000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113157939402541_113157939455791X",
+              "ms": 14.692917,
+              "burstMs": 14.746167
+            },
+            {
+              "marker": "HKB113157984403208_113157984803541X",
+              "ms": 17.894167,
+              "burstMs": 18.2945
+            },
+            {
+              "marker": "HKB113158030972458_113158031486625X",
+              "ms": 18.376083,
+              "burstMs": 18.89025
+            },
+            {
+              "marker": "HKB113158077760250_113158078279916X",
+              "ms": 21.029917,
+              "burstMs": 21.549583
+            },
+            {
+              "marker": "HKB113158124292833_113158125181583X",
+              "ms": 18.784417,
+              "burstMs": 19.673167
+            },
+            {
+              "marker": "HKB113158172016833_113158172948083X",
+              "ms": 18.786,
+              "burstMs": 19.71725
+            },
+            {
+              "marker": "HKB113158218928291_113158219868333X",
+              "ms": 17.230875,
+              "burstMs": 18.170917
+            },
+            {
+              "marker": "HKB113158264273250_113158264830750X",
+              "ms": 18.939375,
+              "burstMs": 19.496875
+            },
+            {
+              "marker": "HKB113158310382375_113158311427000X",
+              "ms": 15.251333,
+              "burstMs": 16.295958
+            },
+            {
+              "marker": "HKB113158357471250_113158358588875X",
+              "ms": 19.0055,
+              "burstMs": 20.123125
+            },
+            {
+              "marker": "HKB113158404669291_113158405545500X",
+              "ms": 19.827166,
+              "burstMs": 20.703375
+            },
+            {
+              "marker": "HKB113158451393250_113158452266291X",
+              "ms": 19.047167,
+              "burstMs": 19.920208
+            },
+            {
+              "marker": "HKB113158498289166_113158499309916X",
+              "ms": 18.569917,
+              "burstMs": 19.590667
+            },
+            {
+              "marker": "HKB113158545866250_113158547088291X",
+              "ms": 18.386417,
+              "burstMs": 19.608458
+            },
+            {
+              "marker": "HKB113158593409333_113158594320583X",
+              "ms": 19.271208,
+              "burstMs": 20.182458
+            },
+            {
+              "marker": "HKB113158640402833_113158641071916X",
+              "ms": 24.514584,
+              "burstMs": 25.183667
+            },
+            {
+              "marker": "HKB113158687381625_113158688416875X",
+              "ms": 19.2305,
+              "burstMs": 20.26575
+            },
+            {
+              "marker": "HKB113158734535250_113158735647208X",
+              "ms": 22.413042,
+              "burstMs": 23.525
+            },
+            {
+              "marker": "HKB113158781670083_113158782747375X",
+              "ms": 19.714166,
+              "burstMs": 20.791458
+            },
+            {
+              "marker": "HKB113158828203583_113158829051333X",
+              "ms": 19.287292,
+              "burstMs": 20.135042
+            }
+          ],
+          "outputBytes": 113418,
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "history10000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113159324565666_113159324612291X",
+              "ms": 14.140792,
+              "burstMs": 14.187417
+            },
+            {
+              "marker": "HKB113159370135000_113159370518291X",
+              "ms": 27.911334,
+              "burstMs": 28.294625
+            },
+            {
+              "marker": "HKB113159416505666_113159417041416X",
+              "ms": 18.241042,
+              "burstMs": 18.776792
+            },
+            {
+              "marker": "HKB113159464069416_113159464994333X",
+              "ms": 20.147417,
+              "burstMs": 21.072334
+            },
+            {
+              "marker": "HKB113159510546541_113159511664250X",
+              "ms": 19.175125,
+              "burstMs": 20.292834
+            },
+            {
+              "marker": "HKB113159558015291_113159559149875X",
+              "ms": 18.505458,
+              "burstMs": 19.640042
+            },
+            {
+              "marker": "HKB113159605765791_113159606875958X",
+              "ms": 17.778833,
+              "burstMs": 18.889
+            },
+            {
+              "marker": "HKB113159652702958_113159653469375X",
+              "ms": 18.455541,
+              "burstMs": 19.221958
+            },
+            {
+              "marker": "HKB113159698741875_113159699518791X",
+              "ms": 21.003042,
+              "burstMs": 21.779958
+            },
+            {
+              "marker": "HKB113159745749583_113159746928291X",
+              "ms": 19.722667,
+              "burstMs": 20.901375
+            },
+            {
+              "marker": "HKB113159793071916_113159794492083X",
+              "ms": 20.304167,
+              "burstMs": 21.724334
+            },
+            {
+              "marker": "HKB113159839910708_113159840890750X",
+              "ms": 18.260291,
+              "burstMs": 19.240333
+            },
+            {
+              "marker": "HKB113159887110291_113159888071166X",
+              "ms": 17.960917,
+              "burstMs": 18.921792
+            },
+            {
+              "marker": "HKB113159934313500_113159935096208X",
+              "ms": 30.706958,
+              "burstMs": 31.489666
+            },
+            {
+              "marker": "HKB113159981754916_113159982757916X",
+              "ms": 19.389125,
+              "burstMs": 20.392125
+            },
+            {
+              "marker": "HKB113160028469708_113160029845500X",
+              "ms": 20.506166,
+              "burstMs": 21.881958
+            },
+            {
+              "marker": "HKB113160075061333_113160075905625X",
+              "ms": 19.889583,
+              "burstMs": 20.733875
+            },
+            {
+              "marker": "HKB113160121657083_113160122723333X",
+              "ms": 19.881333,
+              "burstMs": 20.947583
+            },
+            {
+              "marker": "HKB113160168490041_113160170023208X",
+              "ms": 19.543917,
+              "burstMs": 21.077084
+            },
+            {
+              "marker": "HKB113160216407333_113160217163083X",
+              "ms": 19.669542,
+              "burstMs": 20.425292
+            }
+          ],
+          "outputBytes": 117326,
+          "exits": {
+            "terminal": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "standalone",
+      "scenario": "interaction",
+      "metrics": {
+        "inputP95Ms": 1.189375
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "inputP95Ms": {
+            "value": 1.189375,
+            "max": 16,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "standalone",
+          "scenario": "interaction",
+          "correctness": {
+            "completed": false,
+            "cancelled": true,
+            "persistedChars": 11866
+          },
+          "latency": [
+            {
+              "marker": "HKB113161315693875_113161315700541X",
+              "ms": 32.034792,
+              "burstMs": 32.041458
+            },
+            {
+              "marker": "HKB113161360845958_113161361349791X",
+              "ms": 17.524584,
+              "burstMs": 18.028417
+            },
+            {
+              "marker": "HKB113161407296416_113161407758458X",
+              "ms": 18.821208,
+              "burstMs": 19.28325
+            },
+            {
+              "marker": "HKB113161452687583_113161453175458X",
+              "ms": 18.441333,
+              "burstMs": 18.929208
+            },
+            {
+              "marker": "HKB113161499074791_113161500058291X",
+              "ms": 16.651,
+              "burstMs": 17.6345
+            },
+            {
+              "marker": "HKB113161545324458_113161545938541X",
+              "ms": 122.268459,
+              "burstMs": 122.882542
+            },
+            {
+              "marker": "HKB113161591490375_113161592280958X",
+              "ms": 75.926042,
+              "burstMs": 76.716625
+            },
+            {
+              "marker": "HKB113161638228875_113161638858833X",
+              "ms": 29.348167,
+              "burstMs": 29.978125
+            }
+          ],
+          "outputBytes": 44224,
+          "interaction": {
+            "inputMs": [
+              1.52875,
+              1.205042,
+              1.022833,
+              1.08675,
+              1.157459,
+              0.708208,
+              0.672417,
+              1.060916,
+              0.850375,
+              1.189375,
+              0.790958,
+              0.893875,
+              0.950416,
+              1.041875,
+              0.844209,
+              1.108916,
+              0.7925,
+              0.768958,
+              0.663208,
+              0.719458
+            ],
+            "scrollMs": 16.259500000000116,
+            "returnedToLatest": true,
+            "cancelMs": 5.560375000000931
+          },
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "interaction",
+          "correctness": {
+            "completed": false,
+            "cancelled": true,
+            "persistedChars": 11866
+          },
+          "latency": [
+            {
+              "marker": "HKB113162004949625_113162004955750X",
+              "ms": 32.97325,
+              "burstMs": 32.979375
+            },
+            {
+              "marker": "HKB113162050618666_113162051034916X",
+              "ms": 17.706042,
+              "burstMs": 18.122292
+            },
+            {
+              "marker": "HKB113162096732166_113162097184875X",
+              "ms": 19.474708,
+              "burstMs": 19.927417
+            },
+            {
+              "marker": "HKB113162142909625_113162143284166X",
+              "ms": 15.384542,
+              "burstMs": 15.759083
+            },
+            {
+              "marker": "HKB113162188428291_113162188832583X",
+              "ms": 18.325167,
+              "burstMs": 18.729459
+            },
+            {
+              "marker": "HKB113162233407791_113162233806583X",
+              "ms": 124.29925,
+              "burstMs": 124.698042
+            },
+            {
+              "marker": "HKB113162279922500_113162280337875X",
+              "ms": 77.767958,
+              "burstMs": 78.183333
+            },
+            {
+              "marker": "HKB113162325842625_113162326220041X",
+              "ms": 31.885792,
+              "burstMs": 32.263208
+            }
+          ],
+          "outputBytes": 44224,
+          "interaction": {
+            "inputMs": [
+              1.067125,
+              0.725083,
+              0.7535,
+              0.7975,
+              0.794125,
+              0.845084,
+              0.582375,
+              0.936458,
+              0.619541,
+              0.719291,
+              0.613041,
+              0.640458,
+              0.543542,
+              0.7395,
+              0.551583,
+              0.511375,
+              0.878584,
+              0.711375,
+              0.587709,
+              0.638083
+            ],
+            "scrollMs": 10.660915999997087,
+            "returnedToLatest": true,
+            "cancelMs": 5.026750000000902
+          },
+          "exits": {
+            "terminal": 0
+          }
+        },
+        {
+          "mode": "standalone",
+          "scenario": "interaction",
+          "correctness": {
+            "completed": false,
+            "cancelled": true,
+            "persistedChars": 11866
+          },
+          "latency": [
+            {
+              "marker": "HKB113162715844416_113162715851041X",
+              "ms": 33.434292,
+              "burstMs": 33.440917
+            },
+            {
+              "marker": "HKB113162761756875_113162762171875X",
+              "ms": 18.038208,
+              "burstMs": 18.453208
+            },
+            {
+              "marker": "HKB113162808543625_113162809039458X",
+              "ms": 17.315292,
+              "burstMs": 17.811125
+            },
+            {
+              "marker": "HKB113162855215208_113162855682333X",
+              "ms": 13.362625,
+              "burstMs": 13.82975
+            },
+            {
+              "marker": "HKB113162901603458_113162902338500X",
+              "ms": 15.700625,
+              "burstMs": 16.435667
+            },
+            {
+              "marker": "HKB113162948130833_113162949275708X",
+              "ms": 119.584625,
+              "burstMs": 120.7295
+            },
+            {
+              "marker": "HKB113162996167166_113162997108416X",
+              "ms": 71.751917,
+              "burstMs": 72.693167
+            },
+            {
+              "marker": "HKB113163043732500_113163044403791X",
+              "ms": 24.456542,
+              "burstMs": 25.127833
+            }
+          ],
+          "outputBytes": 46271,
+          "interaction": {
+            "inputMs": [
+              1.085083,
+              0.895208,
+              0.995042,
+              0.918042,
+              0.779209,
+              0.975834,
+              0.713542,
+              1.032917,
+              0.97475,
+              0.90175,
+              0.820209,
+              0.877583,
+              0.698375,
+              0.695584,
+              1.345542,
+              0.759875,
+              1.136875,
+              0.793541,
+              0.746875,
+              0.882459
+            ],
+            "scrollMs": 16.17070799999783,
+            "returnedToLatest": true,
+            "cancelMs": 6.505333000000974
+          },
+          "exits": {
+            "terminal": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "attached",
+      "scenario": "normal",
+      "metrics": {
+        "streamP95Ms": 26.084542,
+        "burstP95Ms": 26.839458
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 26.084542,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "attached",
+          "scenario": "normal",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113165091435958_113165091493000X",
+              "ms": 17.333958,
+              "burstMs": 17.391
+            },
+            {
+              "marker": "HKB113165137288458_113165138084625X",
+              "ms": 18.676958,
+              "burstMs": 19.473125
+            },
+            {
+              "marker": "HKB113165184264666_113165184722958X",
+              "ms": 19.112208,
+              "burstMs": 19.5705
+            },
+            {
+              "marker": "HKB113165230404375_113165230886583X",
+              "ms": 17.586792,
+              "burstMs": 18.069
+            },
+            {
+              "marker": "HKB113165276437458_113165276883916X",
+              "ms": 20.021417,
+              "burstMs": 20.467875
+            },
+            {
+              "marker": "HKB113165322498250_113165323002458X",
+              "ms": 17.58725,
+              "burstMs": 18.091458
+            },
+            {
+              "marker": "HKB113165369561916_113165370135750X",
+              "ms": 18.805,
+              "burstMs": 19.378834
+            },
+            {
+              "marker": "HKB113165416161291_113165416719125X",
+              "ms": 12.971041,
+              "burstMs": 13.528875
+            },
+            {
+              "marker": "HKB113165462304125_113165462923541X",
+              "ms": 18.145375,
+              "burstMs": 18.764791
+            },
+            {
+              "marker": "HKB113165508982791_113165509722541X",
+              "ms": 19.424917,
+              "burstMs": 20.164667
+            },
+            {
+              "marker": "HKB113165555608250_113165556088000X",
+              "ms": 18.368416,
+              "burstMs": 18.848166
+            },
+            {
+              "marker": "HKB113165602850625_113165603386041X",
+              "ms": 18.062709,
+              "burstMs": 18.598125
+            },
+            {
+              "marker": "HKB113165648837666_113165649544333X",
+              "ms": 18.195667,
+              "burstMs": 18.902334
+            },
+            {
+              "marker": "HKB113165695162708_113165695926125X",
+              "ms": 18.135166,
+              "burstMs": 18.898583
+            },
+            {
+              "marker": "HKB113165741426625_113165742181541X",
+              "ms": 26.084542,
+              "burstMs": 26.839458
+            },
+            {
+              "marker": "HKB113165788355875_113165789054666X",
+              "ms": 18.809084,
+              "burstMs": 19.507875
+            },
+            {
+              "marker": "HKB113165836088041_113165836861625X",
+              "ms": 19.696125,
+              "burstMs": 20.469709
+            },
+            {
+              "marker": "HKB113165882661541_113165883365708X",
+              "ms": 18.617875,
+              "burstMs": 19.322042
+            },
+            {
+              "marker": "HKB113165929211833_113165929800875X",
+              "ms": 18.219208,
+              "burstMs": 18.80825
+            },
+            {
+              "marker": "HKB113165975739541_113165976220583X",
+              "ms": 18.803625,
+              "burstMs": 19.284667
+            }
+          ],
+          "outputBytes": 78951,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "normal",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113166646589333_113166646638000X",
+              "ms": 19.600125,
+              "burstMs": 19.648792
+            },
+            {
+              "marker": "HKB113166692384416_113166692820291X",
+              "ms": 17.744209,
+              "burstMs": 18.180084
+            },
+            {
+              "marker": "HKB113166738458666_113166738929708X",
+              "ms": 19.680333,
+              "burstMs": 20.151375
+            },
+            {
+              "marker": "HKB113166784616708_113166785034750X",
+              "ms": 17.52775,
+              "burstMs": 17.945792
+            },
+            {
+              "marker": "HKB113166831363041_113166831862541X",
+              "ms": 18.923667,
+              "burstMs": 19.423167
+            },
+            {
+              "marker": "HKB113166877983291_113166878468166X",
+              "ms": 16.48125,
+              "burstMs": 16.966125
+            },
+            {
+              "marker": "HKB113166925062375_113166925474416X",
+              "ms": 18.009417,
+              "burstMs": 18.421458
+            },
+            {
+              "marker": "HKB113166971060666_113166971439166X",
+              "ms": 12.939542,
+              "burstMs": 13.318042
+            },
+            {
+              "marker": "HKB113167017958125_113167018396375X",
+              "ms": 18.221083,
+              "burstMs": 18.659333
+            },
+            {
+              "marker": "HKB113167063827791_113167064246083X",
+              "ms": 20.009625,
+              "burstMs": 20.427917
+            },
+            {
+              "marker": "HKB113167110778083_113167111153833X",
+              "ms": 17.624375,
+              "burstMs": 18.000125
+            },
+            {
+              "marker": "HKB113167157514458_113167158003291X",
+              "ms": 17.348959,
+              "burstMs": 17.837792
+            },
+            {
+              "marker": "HKB113167204215083_113167204773625X",
+              "ms": 19.712375,
+              "burstMs": 20.270917
+            },
+            {
+              "marker": "HKB113167250564750_113167251132416X",
+              "ms": 18.674709,
+              "burstMs": 19.242375
+            },
+            {
+              "marker": "HKB113167297094750_113167297827416X",
+              "ms": 27.421334,
+              "burstMs": 28.154
+            },
+            {
+              "marker": "HKB113167344010125_113167344787375X",
+              "ms": 18.073708,
+              "burstMs": 18.850958
+            },
+            {
+              "marker": "HKB113167390731416_113167391374291X",
+              "ms": 20.910542,
+              "burstMs": 21.553417
+            },
+            {
+              "marker": "HKB113167437347333_113167438250833X",
+              "ms": 18.323792,
+              "burstMs": 19.227292
+            },
+            {
+              "marker": "HKB113167484686666_113167485303166X",
+              "ms": 18.2825,
+              "burstMs": 18.899
+            },
+            {
+              "marker": "HKB113167531175291_113167531594041X",
+              "ms": 18.841709,
+              "burstMs": 19.260459
+            }
+          ],
+          "outputBytes": 78980,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "normal",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113168128059000_113168128103541X",
+              "ms": 21.672959,
+              "burstMs": 21.7175
+            },
+            {
+              "marker": "HKB113168174099958_113168174509291X",
+              "ms": 17.499042,
+              "burstMs": 17.908375
+            },
+            {
+              "marker": "HKB113168221057625_113168221471125X",
+              "ms": 18.97225,
+              "burstMs": 19.38575
+            },
+            {
+              "marker": "HKB113168267233458_113168267742500X",
+              "ms": 18.208833,
+              "burstMs": 18.717875
+            },
+            {
+              "marker": "HKB113168313659708_113168314516125X",
+              "ms": 21.117875,
+              "burstMs": 21.974292
+            },
+            {
+              "marker": "HKB113168360541125_113168361220916X",
+              "ms": 17.112834,
+              "burstMs": 17.792625
+            },
+            {
+              "marker": "HKB113168407098625_113168407690916X",
+              "ms": 17.364167,
+              "burstMs": 17.956458
+            },
+            {
+              "marker": "HKB113168453430291_113168453943125X",
+              "ms": 29.591833,
+              "burstMs": 30.104667
+            },
+            {
+              "marker": "HKB113168499326875_113168499906458X",
+              "ms": 17.880958,
+              "burstMs": 18.460541
+            },
+            {
+              "marker": "HKB113168545621166_113168546148208X",
+              "ms": 19.114833,
+              "burstMs": 19.641875
+            },
+            {
+              "marker": "HKB113168592911291_113168593456333X",
+              "ms": 17.788667,
+              "burstMs": 18.333709
+            },
+            {
+              "marker": "HKB113168638771250_113168639413916X",
+              "ms": 17.693292,
+              "burstMs": 18.335958
+            },
+            {
+              "marker": "HKB113168685103875_113168685717250X",
+              "ms": 17.385166,
+              "burstMs": 17.998541
+            },
+            {
+              "marker": "HKB113168731573916_113168732408958X",
+              "ms": 18.704917,
+              "burstMs": 19.539959
+            },
+            {
+              "marker": "HKB113168778373166_113168779031875X",
+              "ms": 27.764333,
+              "burstMs": 28.423042
+            },
+            {
+              "marker": "HKB113168826049375_113168826690541X",
+              "ms": 16.997792,
+              "burstMs": 17.638958
+            },
+            {
+              "marker": "HKB113168872103416_113168872670958X",
+              "ms": 18.098333,
+              "burstMs": 18.665875
+            },
+            {
+              "marker": "HKB113168918746083_113168919634458X",
+              "ms": 18.461875,
+              "burstMs": 19.35025
+            },
+            {
+              "marker": "HKB113168964754458_113168965424916X",
+              "ms": 19.008167,
+              "burstMs": 19.678625
+            },
+            {
+              "marker": "HKB113169011722375_113169013295500X",
+              "ms": 17.417083,
+              "burstMs": 18.990208
+            }
+          ],
+          "outputBytes": 79130,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "attached",
+      "scenario": "burst100",
+      "metrics": {
+        "streamP95Ms": 26.595667,
+        "burstP95Ms": 27.536334
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 26.595667,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "attached",
+          "scenario": "burst100",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 2740,
+            "markers": 20,
+            "providerChunks": 2020
+          },
+          "latency": [
+            {
+              "marker": "HKB113171166531750_113171166795125X",
+              "ms": 22.21675,
+              "burstMs": 22.480125
+            },
+            {
+              "marker": "HKB113171211647916_113171212187750X",
+              "ms": 17.806666,
+              "burstMs": 18.3465
+            },
+            {
+              "marker": "HKB113171258806333_113171259411458X",
+              "ms": 17.823583,
+              "burstMs": 18.428708
+            },
+            {
+              "marker": "HKB113171305814333_113171306789750X",
+              "ms": 18.401583,
+              "burstMs": 19.377
+            },
+            {
+              "marker": "HKB113171352512166_113171353551583X",
+              "ms": 18.652167,
+              "burstMs": 19.691584
+            },
+            {
+              "marker": "HKB113171399609125_113171400434625X",
+              "ms": 17.687166,
+              "burstMs": 18.512666
+            },
+            {
+              "marker": "HKB113171446323291_113171447405708X",
+              "ms": 19.134042,
+              "burstMs": 20.216459
+            },
+            {
+              "marker": "HKB113171493457666_113171494687083X",
+              "ms": 26.306917,
+              "burstMs": 27.536334
+            },
+            {
+              "marker": "HKB113171540920708_113171541631041X",
+              "ms": 18.217459,
+              "burstMs": 18.927792
+            },
+            {
+              "marker": "HKB113171587933416_113171588892333X",
+              "ms": 20.292667,
+              "burstMs": 21.251584
+            },
+            {
+              "marker": "HKB113171634663041_113171635946000X",
+              "ms": 19.782708,
+              "burstMs": 21.065667
+            },
+            {
+              "marker": "HKB113171681944708_113171682955083X",
+              "ms": 19.27975,
+              "burstMs": 20.290125
+            },
+            {
+              "marker": "HKB113171728255541_113171729441541X",
+              "ms": 16.839459,
+              "burstMs": 18.025459
+            },
+            {
+              "marker": "HKB113171775355500_113171776537583X",
+              "ms": 18.892708,
+              "burstMs": 20.074791
+            },
+            {
+              "marker": "HKB113171823052083_113171824484083X",
+              "ms": 18.397042,
+              "burstMs": 19.829042
+            },
+            {
+              "marker": "HKB113171870647958_113171871681416X",
+              "ms": 18.358417,
+              "burstMs": 19.391875
+            },
+            {
+              "marker": "HKB113171917347666_113171918215958X",
+              "ms": 18.573417,
+              "burstMs": 19.441709
+            },
+            {
+              "marker": "HKB113171963730833_113171964452875X",
+              "ms": 19.123,
+              "burstMs": 19.845042
+            },
+            {
+              "marker": "HKB113172010202458_113172011234958X",
+              "ms": 19.278667,
+              "burstMs": 20.311167
+            },
+            {
+              "marker": "HKB113172057127458_113172057953958X",
+              "ms": 26.595667,
+              "burstMs": 27.422167
+            }
+          ],
+          "outputBytes": 87692,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "burst100",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 2740,
+            "markers": 20,
+            "providerChunks": 2020
+          },
+          "latency": [
+            {
+              "marker": "HKB113172721153166_113172721421291X",
+              "ms": 20.4145,
+              "burstMs": 20.682625
+            },
+            {
+              "marker": "HKB113172767993041_113172768517750X",
+              "ms": 18.114791,
+              "burstMs": 18.6395
+            },
+            {
+              "marker": "HKB113172813767208_113172814345958X",
+              "ms": 20.382375,
+              "burstMs": 20.961125
+            },
+            {
+              "marker": "HKB113172860387291_113172861108291X",
+              "ms": 18.562125,
+              "burstMs": 19.283125
+            },
+            {
+              "marker": "HKB113172907953791_113172908744208X",
+              "ms": 19.633417,
+              "burstMs": 20.423834
+            },
+            {
+              "marker": "HKB113172954683125_113172955455083X",
+              "ms": 18.422792,
+              "burstMs": 19.19475
+            },
+            {
+              "marker": "HKB113173001629291_113173002372333X",
+              "ms": 18.1305,
+              "burstMs": 18.873542
+            },
+            {
+              "marker": "HKB113173048048458_113173048750291X",
+              "ms": 26.487209,
+              "burstMs": 27.189042
+            },
+            {
+              "marker": "HKB113173094344291_113173094920375X",
+              "ms": 18.875083,
+              "burstMs": 19.451167
+            },
+            {
+              "marker": "HKB113173141057333_113173141875958X",
+              "ms": 21.61575,
+              "burstMs": 22.434375
+            },
+            {
+              "marker": "HKB113173187290833_113173188276458X",
+              "ms": 19.017542,
+              "burstMs": 20.003167
+            },
+            {
+              "marker": "HKB113173234197416_113173235303125X",
+              "ms": 18.122791,
+              "burstMs": 19.2285
+            },
+            {
+              "marker": "HKB113173281341416_113173282006958X",
+              "ms": 19.040208,
+              "burstMs": 19.70575
+            },
+            {
+              "marker": "HKB113173328434958_113173329145708X",
+              "ms": 18.211208,
+              "burstMs": 18.921958
+            },
+            {
+              "marker": "HKB113173375529166_113173376523875X",
+              "ms": 20.840791,
+              "burstMs": 21.8355
+            },
+            {
+              "marker": "HKB113173423015958_113173423623333X",
+              "ms": 18.125042,
+              "burstMs": 18.732417
+            },
+            {
+              "marker": "HKB113173469755833_113173470553208X",
+              "ms": 18.776542,
+              "burstMs": 19.573917
+            },
+            {
+              "marker": "HKB113173516189625_113173516939166X",
+              "ms": 18.757042,
+              "burstMs": 19.506583
+            },
+            {
+              "marker": "HKB113173561828958_113173562511041X",
+              "ms": 18.443625,
+              "burstMs": 19.125708
+            },
+            {
+              "marker": "HKB113173608421958_113173608981833X",
+              "ms": 29.582667,
+              "burstMs": 30.142542
+            }
+          ],
+          "outputBytes": 92306,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "burst100",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 2740,
+            "markers": 20,
+            "providerChunks": 2020
+          },
+          "latency": [
+            {
+              "marker": "HKB113174243206583_113174243465291X",
+              "ms": 21.473375,
+              "burstMs": 21.732083
+            },
+            {
+              "marker": "HKB113174288539000_113174289083458X",
+              "ms": 17.827708,
+              "burstMs": 18.372166
+            },
+            {
+              "marker": "HKB113174335589375_113174336155166X",
+              "ms": 18.885375,
+              "burstMs": 19.451166
+            },
+            {
+              "marker": "HKB113174382695958_113174383236208X",
+              "ms": 18.069833,
+              "burstMs": 18.610083
+            },
+            {
+              "marker": "HKB113174429940208_113174430527875X",
+              "ms": 18.548541,
+              "burstMs": 19.136208
+            },
+            {
+              "marker": "HKB113174476126333_113174476685750X",
+              "ms": 18.198875,
+              "burstMs": 18.758292
+            },
+            {
+              "marker": "HKB113174522315916_113174522843000X",
+              "ms": 16.457333,
+              "burstMs": 16.984417
+            },
+            {
+              "marker": "HKB113174567879250_113174568503958X",
+              "ms": 29.252792,
+              "burstMs": 29.8775
+            },
+            {
+              "marker": "HKB113174613934583_113174615031000X",
+              "ms": 18.980416,
+              "burstMs": 20.076833
+            },
+            {
+              "marker": "HKB113174661731625_113174662454500X",
+              "ms": 18.92225,
+              "burstMs": 19.645125
+            },
+            {
+              "marker": "HKB113174708506208_113174708996083X",
+              "ms": 17.009708,
+              "burstMs": 17.499583
+            },
+            {
+              "marker": "HKB113174754506375_113174755018125X",
+              "ms": 18.010916,
+              "burstMs": 18.522666
+            },
+            {
+              "marker": "HKB113174800507000_113174801076916X",
+              "ms": 18.65375,
+              "burstMs": 19.223666
+            },
+            {
+              "marker": "HKB113174847168708_113174847617000X",
+              "ms": 17.8595,
+              "burstMs": 18.307792
+            },
+            {
+              "marker": "HKB113174893124041_113174893678875X",
+              "ms": 27.010916,
+              "burstMs": 27.56575
+            },
+            {
+              "marker": "HKB113174938773833_113174939683875X",
+              "ms": 19.05,
+              "burstMs": 19.960042
+            },
+            {
+              "marker": "HKB113174985763958_113174986530250X",
+              "ms": 21.120291,
+              "burstMs": 21.886583
+            },
+            {
+              "marker": "HKB113175031397916_113175032073333X",
+              "ms": 17.684,
+              "burstMs": 18.359417
+            },
+            {
+              "marker": "HKB113175078618625_113175079264833X",
+              "ms": 19.32575,
+              "burstMs": 19.971958
+            },
+            {
+              "marker": "HKB113175125244625_113175125906291X",
+              "ms": 19.167875,
+              "burstMs": 19.829541
+            }
+          ],
+          "outputBytes": 92277,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "attached",
+      "scenario": "burst1000",
+      "metrics": {
+        "streamP95Ms": 28.667334,
+        "burstP95Ms": 30.048209
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 28.667334,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "attached",
+          "scenario": "burst1000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 20740,
+            "markers": 20,
+            "providerChunks": 20020
+          },
+          "latency": [
+            {
+              "marker": "HKB113177379650958_113177382480625X",
+              "ms": 15.811375,
+              "burstMs": 18.641042
+            },
+            {
+              "marker": "HKB113177428327458_113177429863125X",
+              "ms": 18.953666,
+              "burstMs": 20.489333
+            },
+            {
+              "marker": "HKB113177475155708_113177476457333X",
+              "ms": 19.427833,
+              "burstMs": 20.729458
+            },
+            {
+              "marker": "HKB113177522753750_113177525104666X",
+              "ms": 16.820334,
+              "burstMs": 19.17125
+            },
+            {
+              "marker": "HKB113177572005000_113177573547916X",
+              "ms": 17.567792,
+              "burstMs": 19.110708
+            },
+            {
+              "marker": "HKB113177619207791_113177620325833X",
+              "ms": 16.054542,
+              "burstMs": 17.172584
+            },
+            {
+              "marker": "HKB113177665703750_113177667000125X",
+              "ms": 18.38075,
+              "burstMs": 19.677125
+            },
+            {
+              "marker": "HKB113177713724500_113177715505666X",
+              "ms": 18.582084,
+              "burstMs": 20.36325
+            },
+            {
+              "marker": "HKB113177761658166_113177762786375X",
+              "ms": 19.306083,
+              "burstMs": 20.434292
+            },
+            {
+              "marker": "HKB113177808421875_113177809350416X",
+              "ms": 18.2935,
+              "burstMs": 19.222041
+            },
+            {
+              "marker": "HKB113177855113833_113177856737875X",
+              "ms": 18.182291,
+              "burstMs": 19.806333
+            },
+            {
+              "marker": "HKB113177902940666_113177904315875X",
+              "ms": 17.879041,
+              "burstMs": 19.25425
+            },
+            {
+              "marker": "HKB113177950733500_113177951729083X",
+              "ms": 27.833708,
+              "burstMs": 28.829291
+            },
+            {
+              "marker": "HKB113177998022083_113177999303833X",
+              "ms": 18.39275,
+              "burstMs": 19.6745
+            },
+            {
+              "marker": "HKB113178045169166_113178046380583X",
+              "ms": 20.155542,
+              "burstMs": 21.366959
+            },
+            {
+              "marker": "HKB113178092021083_113178093139666X",
+              "ms": 18.679959,
+              "burstMs": 19.798542
+            },
+            {
+              "marker": "HKB113178139686416_113178140925041X",
+              "ms": 18.243209,
+              "burstMs": 19.481834
+            },
+            {
+              "marker": "HKB113178186608791_113178187871041X",
+              "ms": 32.012959,
+              "burstMs": 33.275209
+            },
+            {
+              "marker": "HKB113178233551708_113178234629625X",
+              "ms": 18.674208,
+              "burstMs": 19.752125
+            },
+            {
+              "marker": "HKB113178280556041_113178282259041X",
+              "ms": 18.691875,
+              "burstMs": 20.394875
+            }
+          ],
+          "outputBytes": 39505,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "burst1000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 20740,
+            "markers": 20,
+            "providerChunks": 20020
+          },
+          "latency": [
+            {
+              "marker": "HKB113178930841458_113178932561375X",
+              "ms": 21.359166,
+              "burstMs": 23.079083
+            },
+            {
+              "marker": "HKB113178978197375_113178979439708X",
+              "ms": 17.999625,
+              "burstMs": 19.241958
+            },
+            {
+              "marker": "HKB113179025562416_113179027032625X",
+              "ms": 17.601458,
+              "burstMs": 19.071667
+            },
+            {
+              "marker": "HKB113179073888291_113179075694125X",
+              "ms": 17.029625,
+              "burstMs": 18.835459
+            },
+            {
+              "marker": "HKB113179121893250_113179123420875X",
+              "ms": 18.009625,
+              "burstMs": 19.53725
+            },
+            {
+              "marker": "HKB113179168344541_113179169623916X",
+              "ms": 18.292375,
+              "burstMs": 19.57175
+            },
+            {
+              "marker": "HKB113179215695000_113179218632666X",
+              "ms": 19.2895,
+              "burstMs": 22.227166
+            },
+            {
+              "marker": "HKB113179264214875_113179267302958X",
+              "ms": 18.772625,
+              "burstMs": 21.860708
+            },
+            {
+              "marker": "HKB113179313673208_113179316008208X",
+              "ms": 18.839833,
+              "burstMs": 21.174833
+            },
+            {
+              "marker": "HKB113179362291375_113179363411166X",
+              "ms": 18.762667,
+              "burstMs": 19.882458
+            },
+            {
+              "marker": "HKB113179409313708_113179410686083X",
+              "ms": 18.01,
+              "burstMs": 19.382375
+            },
+            {
+              "marker": "HKB113179455854500_113179457576000X",
+              "ms": 18.730875,
+              "burstMs": 20.452375
+            },
+            {
+              "marker": "HKB113179503088750_113179504176375X",
+              "ms": 24.598208,
+              "burstMs": 25.685833
+            },
+            {
+              "marker": "HKB113179551012291_113179552081833X",
+              "ms": 17.509583,
+              "burstMs": 18.579125
+            },
+            {
+              "marker": "HKB113179597970000_113179599219666X",
+              "ms": 18.741042,
+              "burstMs": 19.990708
+            },
+            {
+              "marker": "HKB113179645278125_113179646499750X",
+              "ms": 17.46825,
+              "burstMs": 18.689875
+            },
+            {
+              "marker": "HKB113179692910000_113179694029208X",
+              "ms": 19.302708,
+              "burstMs": 20.421916
+            },
+            {
+              "marker": "HKB113179740880166_113179741879000X",
+              "ms": 29.049375,
+              "burstMs": 30.048209
+            },
+            {
+              "marker": "HKB113179787103833_113179788278000X",
+              "ms": 18.851,
+              "burstMs": 20.025167
+            },
+            {
+              "marker": "HKB113179835047916_113179836219541X",
+              "ms": 19.545209,
+              "burstMs": 20.716834
+            }
+          ],
+          "outputBytes": 39389,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "burst1000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 20740,
+            "markers": 20,
+            "providerChunks": 20020
+          },
+          "latency": [
+            {
+              "marker": "HKB113180486772958_113180488591916X",
+              "ms": 19.184792,
+              "burstMs": 21.00375
+            },
+            {
+              "marker": "HKB113180534305916_113180535563416X",
+              "ms": 17.82125,
+              "burstMs": 19.07875
+            },
+            {
+              "marker": "HKB113180581258291_113180582596666X",
+              "ms": 19.297292,
+              "burstMs": 20.635667
+            },
+            {
+              "marker": "HKB113180628973875_113180630870083X",
+              "ms": 17.819917,
+              "burstMs": 19.716125
+            },
+            {
+              "marker": "HKB113180676746416_113180678631750X",
+              "ms": 18.770041,
+              "burstMs": 20.655375
+            },
+            {
+              "marker": "HKB113180724932416_113180726152583X",
+              "ms": 18.24325,
+              "burstMs": 19.463417
+            },
+            {
+              "marker": "HKB113180772001083_113180773599708X",
+              "ms": 19.303375,
+              "burstMs": 20.902
+            },
+            {
+              "marker": "HKB113180819166916_113180820429458X",
+              "ms": 22.897208,
+              "burstMs": 24.15975
+            },
+            {
+              "marker": "HKB113180867058000_113180868252166X",
+              "ms": 17.783709,
+              "burstMs": 18.977875
+            },
+            {
+              "marker": "HKB113180913224125_113180914396375X",
+              "ms": 20.079583,
+              "burstMs": 21.251833
+            },
+            {
+              "marker": "HKB113180960018083_113180961920458X",
+              "ms": 19.5305,
+              "burstMs": 21.432875
+            },
+            {
+              "marker": "HKB113181006486083_113181008162375X",
+              "ms": 19.140333,
+              "burstMs": 20.816625
+            },
+            {
+              "marker": "HKB113181054971541_113181056744041X",
+              "ms": 28.667334,
+              "burstMs": 30.439834
+            },
+            {
+              "marker": "HKB113181102525541_113181104667791X",
+              "ms": 20.034667,
+              "burstMs": 22.176917
+            },
+            {
+              "marker": "HKB113181149826250_113181152329458X",
+              "ms": 21.905333,
+              "burstMs": 24.408541
+            },
+            {
+              "marker": "HKB113181198166375_113181200749666X",
+              "ms": 18.833459,
+              "burstMs": 21.41675
+            },
+            {
+              "marker": "HKB113181246667958_113181248918833X",
+              "ms": 19.376792,
+              "burstMs": 21.627667
+            },
+            {
+              "marker": "HKB113181294658125_113181296897208X",
+              "ms": 30.857708,
+              "burstMs": 33.096791
+            },
+            {
+              "marker": "HKB113181342256375_113181344428958X",
+              "ms": 19.124917,
+              "burstMs": 21.2975
+            },
+            {
+              "marker": "HKB113181390944916_113181393059916X",
+              "ms": 19.083667,
+              "burstMs": 21.198667
+            }
+          ],
+          "outputBytes": 40773,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "attached",
+      "scenario": "markdown",
+      "metrics": {
+        "streamP95Ms": 27.504958,
+        "burstP95Ms": 28.264125
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 27.504958,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "attached",
+          "scenario": "markdown",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 12322,
+            "markers": 20,
+            "providerChunks": 41
+          },
+          "latency": [
+            {
+              "marker": "HKB113183567557458_113183567562625X",
+              "ms": 25.495625,
+              "burstMs": 25.500792
+            },
+            {
+              "marker": "HKB113183613536541_113183614325750X",
+              "ms": 18.769916,
+              "burstMs": 19.559125
+            },
+            {
+              "marker": "HKB113183660607708_113183661088333X",
+              "ms": 19.451917,
+              "burstMs": 19.932542
+            },
+            {
+              "marker": "HKB113183707841583_113183708315791X",
+              "ms": 18.355292,
+              "burstMs": 18.8295
+            },
+            {
+              "marker": "HKB113183755113833_113183755666791X",
+              "ms": 18.313,
+              "burstMs": 18.865958
+            },
+            {
+              "marker": "HKB113183801456666_113183802096375X",
+              "ms": 17.514208,
+              "burstMs": 18.153917
+            },
+            {
+              "marker": "HKB113183847985375_113183848500541X",
+              "ms": 18.271417,
+              "burstMs": 18.786583
+            },
+            {
+              "marker": "HKB113183894073583_113183894617708X",
+              "ms": 26.480208,
+              "burstMs": 27.024333
+            },
+            {
+              "marker": "HKB113183940942041_113183941601041X",
+              "ms": 18.787334,
+              "burstMs": 19.446334
+            },
+            {
+              "marker": "HKB113183987714791_113183988393250X",
+              "ms": 21.119833,
+              "burstMs": 21.798292
+            },
+            {
+              "marker": "HKB113184034406916_113184035163958X",
+              "ms": 18.655417,
+              "burstMs": 19.412459
+            },
+            {
+              "marker": "HKB113184080956791_113184081619208X",
+              "ms": 18.82475,
+              "burstMs": 19.487167
+            },
+            {
+              "marker": "HKB113184127701958_113184128390708X",
+              "ms": 18.875125,
+              "burstMs": 19.563875
+            },
+            {
+              "marker": "HKB113184173484125_113184175424000X",
+              "ms": 19.205583,
+              "burstMs": 21.145458
+            },
+            {
+              "marker": "HKB113184221505833_113184222154458X",
+              "ms": 22.130625,
+              "burstMs": 22.77925
+            },
+            {
+              "marker": "HKB113184269027875_113184269654458X",
+              "ms": 18.184958,
+              "burstMs": 18.811541
+            },
+            {
+              "marker": "HKB113184315863375_113184316722375X",
+              "ms": 20.310166,
+              "burstMs": 21.169166
+            },
+            {
+              "marker": "HKB113184362718416_113184363294875X",
+              "ms": 18.921875,
+              "burstMs": 19.498334
+            },
+            {
+              "marker": "HKB113184409113083_113184409803041X",
+              "ms": 18.822834,
+              "burstMs": 19.512792
+            },
+            {
+              "marker": "HKB113184455525666_113184456113500X",
+              "ms": 13.143875,
+              "burstMs": 13.731709
+            }
+          ],
+          "outputBytes": 116950,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "markdown",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 12322,
+            "markers": 20,
+            "providerChunks": 41
+          },
+          "latency": [
+            {
+              "marker": "HKB113185091680791_113185091687875X",
+              "ms": 29.363583,
+              "burstMs": 29.370667
+            },
+            {
+              "marker": "HKB113185137265083_113185137768250X",
+              "ms": 18.016208,
+              "burstMs": 18.519375
+            },
+            {
+              "marker": "HKB113185183409541_113185183835333X",
+              "ms": 19.038,
+              "burstMs": 19.463792
+            },
+            {
+              "marker": "HKB113185229482916_113185229939500X",
+              "ms": 18.113625,
+              "burstMs": 18.570209
+            },
+            {
+              "marker": "HKB113185275745541_113185276691000X",
+              "ms": 17.095,
+              "burstMs": 18.040459
+            },
+            {
+              "marker": "HKB113185322075125_113185322627250X",
+              "ms": 18.087208,
+              "burstMs": 18.639333
+            },
+            {
+              "marker": "HKB113185369040750_113185369606916X",
+              "ms": 19.117917,
+              "burstMs": 19.684083
+            },
+            {
+              "marker": "HKB113185415603458_113185416256583X",
+              "ms": 31.472292,
+              "burstMs": 32.125417
+            },
+            {
+              "marker": "HKB113185462354291_113185463060541X",
+              "ms": 18.632709,
+              "burstMs": 19.338959
+            },
+            {
+              "marker": "HKB113185509741333_113185510248750X",
+              "ms": 18.443791,
+              "burstMs": 18.951208
+            },
+            {
+              "marker": "HKB113185556218291_113185557000375X",
+              "ms": 17.087708,
+              "burstMs": 17.869792
+            },
+            {
+              "marker": "HKB113185603638750_113185604124500X",
+              "ms": 18.013291,
+              "burstMs": 18.499041
+            },
+            {
+              "marker": "HKB113185650692625_113185651136250X",
+              "ms": 19.143625,
+              "burstMs": 19.58725
+            },
+            {
+              "marker": "HKB113185696938375_113185697461875X",
+              "ms": 18.101708,
+              "burstMs": 18.625208
+            },
+            {
+              "marker": "HKB113185743943375_113185744348166X",
+              "ms": 24.765959,
+              "burstMs": 25.17075
+            },
+            {
+              "marker": "HKB113185790971291_113185791355458X",
+              "ms": 16.93325,
+              "burstMs": 17.317417
+            },
+            {
+              "marker": "HKB113185837131208_113185837540208X",
+              "ms": 19.470458,
+              "burstMs": 19.879458
+            },
+            {
+              "marker": "HKB113185883163125_113185883561541X",
+              "ms": 18.397375,
+              "burstMs": 18.795791
+            },
+            {
+              "marker": "HKB113185929137291_113185929684208X",
+              "ms": 18.777458,
+              "burstMs": 19.324375
+            },
+            {
+              "marker": "HKB113185975334625_113185975952708X",
+              "ms": 19.397917,
+              "burstMs": 20.016
+            }
+          ],
+          "outputBytes": 121081,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "markdown",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 12322,
+            "markers": 20,
+            "providerChunks": 41
+          },
+          "latency": [
+            {
+              "marker": "HKB113186617332750_113186617337875X",
+              "ms": 27.504958,
+              "burstMs": 27.510083
+            },
+            {
+              "marker": "HKB113186663628250_113186664042791X",
+              "ms": 17.717125,
+              "burstMs": 18.131666
+            },
+            {
+              "marker": "HKB113186710616958_113186711061541X",
+              "ms": 18.200709,
+              "burstMs": 18.645292
+            },
+            {
+              "marker": "HKB113186757863625_113186758467416X",
+              "ms": 18.643459,
+              "burstMs": 19.24725
+            },
+            {
+              "marker": "HKB113186804256000_113186804916791X",
+              "ms": 18.946,
+              "burstMs": 19.606791
+            },
+            {
+              "marker": "HKB113186850323625_113186851227000X",
+              "ms": 18.36575,
+              "burstMs": 19.269125
+            },
+            {
+              "marker": "HKB113186897005541_113186898147458X",
+              "ms": 19.8655,
+              "burstMs": 21.007417
+            },
+            {
+              "marker": "HKB113186944600250_113186945651416X",
+              "ms": 28.579542,
+              "burstMs": 29.630708
+            },
+            {
+              "marker": "HKB113186991919583_113186993334166X",
+              "ms": 19.735667,
+              "burstMs": 21.15025
+            },
+            {
+              "marker": "HKB113187039668208_113187041110666X",
+              "ms": 20.877917,
+              "burstMs": 22.320375
+            },
+            {
+              "marker": "HKB113187087544916_113187088893375X",
+              "ms": 20.583375,
+              "burstMs": 21.931834
+            },
+            {
+              "marker": "HKB113187134610291_113187135675583X",
+              "ms": 19.955,
+              "burstMs": 21.020292
+            },
+            {
+              "marker": "HKB113187180961666_113187182980208X",
+              "ms": 15.180917,
+              "burstMs": 17.199459
+            },
+            {
+              "marker": "HKB113187229297166_113187230275875X",
+              "ms": 19.952291,
+              "burstMs": 20.931
+            },
+            {
+              "marker": "HKB113187276227666_113187277778291X",
+              "ms": 20.346709,
+              "burstMs": 21.897334
+            },
+            {
+              "marker": "HKB113187323550541_113187324828166X",
+              "ms": 21.020167,
+              "burstMs": 22.297792
+            },
+            {
+              "marker": "HKB113187370507416_113187371557166X",
+              "ms": 19.16725,
+              "burstMs": 20.217
+            },
+            {
+              "marker": "HKB113187417716500_113187418552250X",
+              "ms": 20.593708,
+              "burstMs": 21.429458
+            },
+            {
+              "marker": "HKB113187464570166_113187465834250X",
+              "ms": 19.818041,
+              "burstMs": 21.082125
+            },
+            {
+              "marker": "HKB113187510406666_113187511543291X",
+              "ms": 27.1275,
+              "burstMs": 28.264125
+            }
+          ],
+          "outputBytes": 115595,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "attached",
+      "scenario": "history10000",
+      "metrics": {
+        "streamP95Ms": 24.613541,
+        "burstP95Ms": 25.626166
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "streamP95Ms": {
+            "value": 24.613541,
+            "max": 33,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "attached",
+          "scenario": "history10000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113189856904416_113189856960000X",
+              "ms": 13.978583,
+              "burstMs": 14.034167
+            },
+            {
+              "marker": "HKB113189902715416_113189903118500X",
+              "ms": 19.013625,
+              "burstMs": 19.416709
+            },
+            {
+              "marker": "HKB113189949839916_113189950440541X",
+              "ms": 18.474167,
+              "burstMs": 19.074792
+            },
+            {
+              "marker": "HKB113189996491833_113189997248500X",
+              "ms": 23.94075,
+              "burstMs": 24.697417
+            },
+            {
+              "marker": "HKB113190043336291_113190044455541X",
+              "ms": 19.420042,
+              "burstMs": 20.539292
+            },
+            {
+              "marker": "HKB113190090679625_113190091630750X",
+              "ms": 20.575583,
+              "burstMs": 21.526708
+            },
+            {
+              "marker": "HKB113190137960625_113190139003750X",
+              "ms": 19.336083,
+              "burstMs": 20.379208
+            },
+            {
+              "marker": "HKB113190185402583_113190186698958X",
+              "ms": 20.2765,
+              "burstMs": 21.572875
+            },
+            {
+              "marker": "HKB113190232373291_113190233644625X",
+              "ms": 16.908958,
+              "burstMs": 18.180292
+            },
+            {
+              "marker": "HKB113190279458333_113190280490166X",
+              "ms": 20.416125,
+              "burstMs": 21.447958
+            },
+            {
+              "marker": "HKB113190326761500_113190328138125X",
+              "ms": 21.557083,
+              "burstMs": 22.933708
+            },
+            {
+              "marker": "HKB113190374965666_113190376092166X",
+              "ms": 19.504209,
+              "burstMs": 20.630709
+            },
+            {
+              "marker": "HKB113190422328666_113190424362041X",
+              "ms": 19.99925,
+              "burstMs": 22.032625
+            },
+            {
+              "marker": "HKB113190470288208_113190471740625X",
+              "ms": 20.406208,
+              "burstMs": 21.858625
+            },
+            {
+              "marker": "HKB113190517388000_113190518376250X",
+              "ms": 20.191833,
+              "burstMs": 21.180083
+            },
+            {
+              "marker": "HKB113190564644625_113190565657250X",
+              "ms": 24.613541,
+              "burstMs": 25.626166
+            },
+            {
+              "marker": "HKB113190612055166_113190613035875X",
+              "ms": 19.931625,
+              "burstMs": 20.912334
+            },
+            {
+              "marker": "HKB113190659232958_113190660370416X",
+              "ms": 22.424584,
+              "burstMs": 23.562042
+            },
+            {
+              "marker": "HKB113190706482333_113190707658750X",
+              "ms": 20.132208,
+              "burstMs": 21.308625
+            },
+            {
+              "marker": "HKB113190753263291_113190754527250X",
+              "ms": 18.691916,
+              "burstMs": 19.955875
+            }
+          ],
+          "outputBytes": 112769,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "history10000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113191490208833_113191490270458X",
+              "ms": 14.815917,
+              "burstMs": 14.877542
+            },
+            {
+              "marker": "HKB113191536813916_113191537173541X",
+              "ms": 17.770917,
+              "burstMs": 18.130542
+            },
+            {
+              "marker": "HKB113191583780833_113191584266583X",
+              "ms": 16.707083,
+              "burstMs": 17.192833
+            },
+            {
+              "marker": "HKB113191630967125_113191631862916X",
+              "ms": 23.629709,
+              "burstMs": 24.5255
+            },
+            {
+              "marker": "HKB113191677492041_113191678012916X",
+              "ms": 18.466084,
+              "burstMs": 18.986959
+            },
+            {
+              "marker": "HKB113191724282500_113191724722041X",
+              "ms": 20.972334,
+              "burstMs": 21.411875
+            },
+            {
+              "marker": "HKB113191770237291_113191770645541X",
+              "ms": 17.809834,
+              "burstMs": 18.218084
+            },
+            {
+              "marker": "HKB113191816227750_113191816672208X",
+              "ms": 17.675,
+              "burstMs": 18.119458
+            },
+            {
+              "marker": "HKB113191862379541_113191863037958X",
+              "ms": 18.277625,
+              "burstMs": 18.936042
+            },
+            {
+              "marker": "HKB113191909879875_113191910805250X",
+              "ms": 19.520458,
+              "burstMs": 20.445833
+            },
+            {
+              "marker": "HKB113191956988291_113191958257166X",
+              "ms": 20.729667,
+              "burstMs": 21.998542
+            },
+            {
+              "marker": "HKB113192004195583_113192005260166X",
+              "ms": 19.537209,
+              "burstMs": 20.601792
+            },
+            {
+              "marker": "HKB113192052125916_113192053588833X",
+              "ms": 19.018875,
+              "burstMs": 20.481792
+            },
+            {
+              "marker": "HKB113192099214458_113192100217250X",
+              "ms": 19.296875,
+              "burstMs": 20.299667
+            },
+            {
+              "marker": "HKB113192146954250_113192147858250X",
+              "ms": 19.463166,
+              "burstMs": 20.367166
+            },
+            {
+              "marker": "HKB113192193601375_113192194327250X",
+              "ms": 27.454208,
+              "burstMs": 28.180083
+            },
+            {
+              "marker": "HKB113192239515625_113192240278500X",
+              "ms": 18.504416,
+              "burstMs": 19.267291
+            },
+            {
+              "marker": "HKB113192286660375_113192287606833X",
+              "ms": 19.577333,
+              "burstMs": 20.523791
+            },
+            {
+              "marker": "HKB113192333587083_113192334276541X",
+              "ms": 20.050542,
+              "burstMs": 20.74
+            },
+            {
+              "marker": "HKB113192380399750_113192381203458X",
+              "ms": 19.275083,
+              "burstMs": 20.078791
+            }
+          ],
+          "outputBytes": 116619,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "history10000",
+          "correctness": {
+            "completed": true,
+            "persistedChars": 760,
+            "markers": 20,
+            "providerChunks": 40
+          },
+          "latency": [
+            {
+              "marker": "HKB113193110061500_113193110117625X",
+              "ms": 14.862666,
+              "burstMs": 14.918791
+            },
+            {
+              "marker": "HKB113193156088125_113193156466875X",
+              "ms": 17.796916,
+              "burstMs": 18.175666
+            },
+            {
+              "marker": "HKB113193201562041_113193202093750X",
+              "ms": 18.823708,
+              "burstMs": 19.355417
+            },
+            {
+              "marker": "HKB113193248399375_113193249099375X",
+              "ms": 26.210666,
+              "burstMs": 26.910666
+            },
+            {
+              "marker": "HKB113193296130750_113193297094875X",
+              "ms": 18.549333,
+              "burstMs": 19.513458
+            },
+            {
+              "marker": "HKB113193343500125_113193344679541X",
+              "ms": 19.51725,
+              "burstMs": 20.696666
+            },
+            {
+              "marker": "HKB113193389529791_113193390621250X",
+              "ms": 20.879333,
+              "burstMs": 21.970792
+            },
+            {
+              "marker": "HKB113193436294291_113193437663708X",
+              "ms": 20.31775,
+              "burstMs": 21.687167
+            },
+            {
+              "marker": "HKB113193483076791_113193484454666X",
+              "ms": 17.271084,
+              "burstMs": 18.648959
+            },
+            {
+              "marker": "HKB113193530461916_113193532337583X",
+              "ms": 19.997417,
+              "burstMs": 21.873084
+            },
+            {
+              "marker": "HKB113193578107333_113193579681166X",
+              "ms": 19.129334,
+              "burstMs": 20.703167
+            },
+            {
+              "marker": "HKB113193625354666_113193626835916X",
+              "ms": 19.282334,
+              "burstMs": 20.763584
+            },
+            {
+              "marker": "HKB113193672504875_113193673683125X",
+              "ms": 20.816083,
+              "burstMs": 21.994333
+            },
+            {
+              "marker": "HKB113193719468791_113193720919791X",
+              "ms": 18.813875,
+              "burstMs": 20.264875
+            },
+            {
+              "marker": "HKB113193765916666_113193767363916X",
+              "ms": 20.016417,
+              "burstMs": 21.463667
+            },
+            {
+              "marker": "HKB113193813597708_113193814865333X",
+              "ms": 28.003292,
+              "burstMs": 29.270917
+            },
+            {
+              "marker": "HKB113193860525375_113193861644416X",
+              "ms": 20.857125,
+              "burstMs": 21.976166
+            },
+            {
+              "marker": "HKB113193907974375_113193909149583X",
+              "ms": 23.636458,
+              "burstMs": 24.811666
+            },
+            {
+              "marker": "HKB113193955439833_113193956491041X",
+              "ms": 19.328292,
+              "burstMs": 20.3795
+            },
+            {
+              "marker": "HKB113194003074166_113194004328791X",
+              "ms": 19.869125,
+              "burstMs": 21.12375
+            }
+          ],
+          "outputBytes": 112798,
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        }
+      ]
+    },
+    {
+      "mode": "attached",
+      "scenario": "interaction",
+      "metrics": {
+        "inputP95Ms": 1.369292
+      },
+      "budget": {
+        "passed": true,
+        "warnings": [],
+        "checks": {
+          "inputP95Ms": {
+            "value": 1.369292,
+            "max": 16,
+            "passed": true
+          }
+        }
+      },
+      "samples": [
+        {
+          "mode": "attached",
+          "scenario": "interaction",
+          "correctness": {
+            "completed": false,
+            "cancelled": true,
+            "persistedChars": 11866
+          },
+          "latency": [
+            {
+              "marker": "HKB113195618256416_113195618261583X",
+              "ms": 25.821833,
+              "burstMs": 25.827
+            },
+            {
+              "marker": "HKB113195664100291_113195664583750X",
+              "ms": 17.91675,
+              "burstMs": 18.400209
+            },
+            {
+              "marker": "HKB113195709846750_113195710279291X",
+              "ms": 19.576459,
+              "burstMs": 20.009
+            },
+            {
+              "marker": "HKB113195755695333_113195756430083X",
+              "ms": 16.253917,
+              "burstMs": 16.988667
+            },
+            {
+              "marker": "HKB113195802204208_113195803119750X",
+              "ms": 15.347625,
+              "burstMs": 16.263167
+            },
+            {
+              "marker": "HKB113195848889250_113195849753333X",
+              "ms": 126.312875,
+              "burstMs": 127.176958
+            },
+            {
+              "marker": "HKB113195896216208_113195897518208X",
+              "ms": 78.58375,
+              "burstMs": 79.88575
+            },
+            {
+              "marker": "HKB113195943264666_113195944605250X",
+              "ms": 31.496708,
+              "burstMs": 32.837292
+            }
+          ],
+          "outputBytes": 44227,
+          "interaction": {
+            "inputMs": [
+              1.141334,
+              0.889958,
+              0.801791,
+              0.937083,
+              0.761083,
+              1.14225,
+              0.748167,
+              1.213042,
+              0.939833,
+              0.882,
+              0.851083,
+              0.850541,
+              0.8975,
+              1.638417,
+              1.079917,
+              1.427084,
+              1.116375,
+              1.119167,
+              1.014416,
+              1.262291
+            ],
+            "scrollMs": 16.143500000005588,
+            "returnedToLatest": true,
+            "cancelMs": 16.16554200000246
+          },
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "interaction",
+          "correctness": {
+            "completed": false,
+            "cancelled": true,
+            "persistedChars": 11866
+          },
+          "latency": [
+            {
+              "marker": "HKB113196557554666_113196557561750X",
+              "ms": 27.290125,
+              "burstMs": 27.297209
+            },
+            {
+              "marker": "HKB113196603526791_113196603957291X",
+              "ms": 17.763542,
+              "burstMs": 18.194042
+            },
+            {
+              "marker": "HKB113196649480791_113196649902708X",
+              "ms": 18.953542,
+              "burstMs": 19.375459
+            },
+            {
+              "marker": "HKB113196695339625_113196695979333X",
+              "ms": 17.423625,
+              "burstMs": 18.063333
+            },
+            {
+              "marker": "HKB113196742649583_113196743420833X",
+              "ms": 18.474083,
+              "burstMs": 19.245333
+            },
+            {
+              "marker": "HKB113196788824583_113196791150541X",
+              "ms": 122.215834,
+              "burstMs": 124.541792
+            },
+            {
+              "marker": "HKB113196837370791_113196838510833X",
+              "ms": 74.907917,
+              "burstMs": 76.047959
+            },
+            {
+              "marker": "HKB113196884225625_113196885553000X",
+              "ms": 27.86575,
+              "burstMs": 29.193125
+            }
+          ],
+          "outputBytes": 44227,
+          "interaction": {
+            "inputMs": [
+              1.1485,
+              0.86025,
+              0.864834,
+              0.760792,
+              0.923875,
+              1.15575,
+              0.862167,
+              1.171583,
+              0.813542,
+              0.7785,
+              0.739792,
+              0.770834,
+              0.916166,
+              1.188667,
+              0.924542,
+              1.124833,
+              1.381458,
+              0.882625,
+              0.784208,
+              0.851125
+            ],
+            "scrollMs": 16.782209000004514,
+            "returnedToLatest": true,
+            "cancelMs": 16.353250000000116
+          },
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        },
+        {
+          "mode": "attached",
+          "scenario": "interaction",
+          "correctness": {
+            "completed": false,
+            "cancelled": true,
+            "persistedChars": 11904
+          },
+          "latency": [
+            {
+              "marker": "HKB113197509760125_113197509765125X",
+              "ms": 26.707125,
+              "burstMs": 26.712125
+            },
+            {
+              "marker": "HKB113197555373458_113197555820416X",
+              "ms": 17.755209,
+              "burstMs": 18.202167
+            },
+            {
+              "marker": "HKB113197601363041_113197601770791X",
+              "ms": 20.357209,
+              "burstMs": 20.764959
+            },
+            {
+              "marker": "HKB113197647269833_113197648002875X",
+              "ms": 17.546125,
+              "burstMs": 18.279167
+            },
+            {
+              "marker": "HKB113197694749250_113197695444125X",
+              "ms": 13.011416,
+              "burstMs": 13.706291
+            },
+            {
+              "marker": "HKB113197741984958_113197742721791X",
+              "ms": 124.042167,
+              "burstMs": 124.779
+            },
+            {
+              "marker": "HKB113197789178333_113197790424500X",
+              "ms": 76.396541,
+              "burstMs": 77.642708
+            },
+            {
+              "marker": "HKB113197836422750_113197837811333X",
+              "ms": 29.009708,
+              "burstMs": 30.398291
+            },
+            {
+              "marker": "HKB113197882059458_113197882918500X",
+              "ms": 6.225416,
+              "burstMs": 7.084458
+            }
+          ],
+          "outputBytes": 44227,
+          "interaction": {
+            "inputMs": [
+              1.046291,
+              1.083292,
+              0.807084,
+              0.853584,
+              0.942292,
+              1.178125,
+              0.7725,
+              1.369292,
+              0.85725,
+              0.814917,
+              0.913666,
+              0.778834,
+              0.761875,
+              1.36,
+              0.895625,
+              1.256083,
+              0.82625,
+              0.976542,
+              0.796125,
+              1.120208
+            ],
+            "scrollMs": 16.677209000001312,
+            "returnedToLatest": true,
+            "cancelMs": 16.58154099999956
+          },
+          "exits": {
+            "terminal": 0,
+            "host": 0
+          }
+        }
+      ]
+    }
+  ],
+  "status": "passed",
+  "limitations": [
+    "Local trusted fixture yields normalized provider deltas; no external model or network latency. Provider yield is timestamped with the same-host monotonic clock, PTY output reception is the endpoint, not display pixels.",
+    "Each burst has 1/100/1000 chunks followed by a timed visible marker. Both marker-yield latency and burst-start-to-marker latency are retained; all durable chunks and final text must match.",
+    "Markers are 45ms apart to measure separate visible frames. A 10,000-message SQLite history is restored before the measured response; startup time is covered by the existing startup benchmark.",
+    "During deliberate scroll-away, new output is not expected to be visible. Interaction reports input, scroll and cancellation separately; its visible marker timings do not enter the 33ms stream budget."
+  ],
+  "endingEnvironment": {
+    "runtime": "v26.13.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 11,
+    "loadAverage": [
+      3.58544921875,
+      4.1318359375,
+      3.90673828125
+    ],
+    "freeMemoryMiB": 893.703125,
+    "revision": "d5d42d8e3502107b1b724ade7473987bd562ed5e",
+    "dirty": true
+  }
+}

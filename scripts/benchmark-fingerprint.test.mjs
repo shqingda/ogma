@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { benchmarkFingerprint } from "./bench-support.mjs";
 
 test("benchmark identity changes when the native process probe changes", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "hikaro-fingerprint-"));
+  const directory = await mkdtemp(join(tmpdir(), "ogma-fingerprint-"));
   try {
-    await writeFile(join(directory, "hikaro.mjs"), "export const version = 1;");
+    await writeFile(join(directory, "ogma.mjs"), "export const version = 1;");
     await writeFile(join(directory, "secure-file-helper"), "file helper");
     await writeFile(join(directory, "process-snapshot-helper"), "probe v1");
     const before = await benchmarkFingerprint(directory);
@@ -20,10 +20,10 @@ test("benchmark identity changes when the native process probe changes", async (
       after.bundleFiles["process-snapshot-helper"],
     );
     assert.equal(
-      before.bundleFiles["hikaro.mjs"],
-      after.bundleFiles["hikaro.mjs"],
+      before.bundleFiles["ogma.mjs"],
+      after.bundleFiles["ogma.mjs"],
     );
-    await writeFile(join(directory, "hikaro.mjs.map"), "debugging metadata");
+    await writeFile(join(directory, "ogma.mjs.map"), "debugging metadata");
     assert.deepEqual(await benchmarkFingerprint(directory), after);
     await rm(join(directory, "process-snapshot-helper"));
     await assert.rejects(benchmarkFingerprint(directory), /ENOENT/);

@@ -205,7 +205,7 @@ async function seed(entry, home, cwd, history) {
 }
 
 export async function runStreamSample({
-  entryPath = resolve("dist/hikaro.mjs"),
+  entryPath = resolve("dist/ogma.mjs"),
   mode,
   scenario,
   samples = 20,
@@ -441,10 +441,10 @@ export async function runStreamSample({
 
 export async function main() {
   const entryPath = resolve(
-    process.env.HIKARO_STREAM_ENTRY ?? "dist/hikaro.mjs",
+    process.env.OGMA_STREAM_ENTRY ?? "dist/ogma.mjs",
   );
-  const runs = integerSetting("HIKARO_STREAM_RUNS", 3, process.env, 30);
-  const warmups = integerSetting("HIKARO_STREAM_WARMUPS", 1, process.env, 3, 0);
+  const runs = integerSetting("OGMA_STREAM_RUNS", 3, process.env, 30);
+  const warmups = integerSetting("OGMA_STREAM_WARMUPS", 1, process.env, 3, 0);
   const check = process.argv.includes("--check");
   if (check && (runs < 3 || warmups < 1))
     throw Error("--check requires 3 measured runs and 1 warmup");
@@ -466,7 +466,7 @@ export async function main() {
     ],
   };
   const output =
-    process.env.HIKARO_STREAM_OUTPUT ?? "artifacts/benchmark-stream.json";
+    process.env.OGMA_STREAM_OUTPUT ?? "artifacts/benchmark-stream.json";
   try {
     for (const mode of ["standalone", "attached"])
       for (const scenario of scenarios) {

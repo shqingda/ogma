@@ -1,5 +1,5 @@
 import type { Session } from "../../core/src/types.ts";
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import { errorMessage } from "../../core/src/util.ts";
 
 /** What each TUI mode supplies; local guards and host epochs stay inside these calls. */
@@ -29,7 +29,7 @@ function sessionDay(createdAt: number) {
 
 /** `/sessions [QUERY]` and `/resume [ID]` for local and attached TUI sessions. */
 export async function sessionCommand(
-  view: HikaroView,
+  view: OgmaView,
   command: "sessions" | "resume" | "delete",
   arg: string,
   backend: SessionBackend,
@@ -58,7 +58,7 @@ export async function sessionCommand(
 }
 
 export async function openSessions(
-  view: HikaroView,
+  view: OgmaView,
   current: () => string,
   list: (offset: number, limit: number, query?: string) => Promise<Session[]>,
   resume: (id: string) => Promise<void>,

@@ -20,7 +20,7 @@ it.each([false, true])(
   "pages through more than 200 saved runs and opens an old run by ID after restart (attached=%s)",
   async (attached) => {
     const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-history-pagination-pty-")),
+      await mkdtemp(join(tmpdir(), "ogma-history-pagination-pty-")),
     );
     const cwd = join(home, "workspace");
     await mkdir(cwd);

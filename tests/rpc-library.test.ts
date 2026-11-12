@@ -7,7 +7,7 @@ import { libraryRequest } from "../packages/cli/src/rpc-library.ts";
 import { publicEvent } from "../packages/protocol/src/index.ts";
 
 it("pages large history and images without provider payloads, and only reads securely referenced session artifacts", async () => {
-  const cwd = await mkdtemp(join(tmpdir(), "hikaro-library-"));
+  const cwd = await mkdtemp(join(tmpdir(), "ogma-library-"));
   const home = join(cwd, "home");
   const runtime = await Runtime.open({
     cwd,

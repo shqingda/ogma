@@ -1,6 +1,6 @@
 import type { Runtime } from "../../../packages/runtime/src/index.ts";
 import type { Questions } from "../../../packages/runtime/src/planning.ts";
-import type { HikaroView } from "../../../packages/tui/src/index.ts";
+import type { OgmaView } from "../../../packages/tui/src/index.ts";
 import { answerQuestion } from "../../../packages/tui/src/planning.ts";
 import { QuestionDraftSaver } from "../../../packages/tui/src/question-drafts.ts";
 import { QuestionService, type QuestionView } from "./question-service.ts";
@@ -18,7 +18,7 @@ export class LocalQuestions {
   private closingDrafts?: Promise<void>;
   constructor(
     private runtime: Runtime,
-    private view: () => HikaroView,
+    private view: () => OgmaView,
   ) {
     this.service = new QuestionService(runtime);
   }

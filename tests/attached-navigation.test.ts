@@ -8,7 +8,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 
 it("changes defaults without changing the active session and exposes host configuration", async () => {
   const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-navigation-")),
+      await mkdtemp(join(tmpdir(), "ogma-navigation-")),
     ),
     cwd = join(home, "workspace");
   await mkdir(cwd);
@@ -88,7 +88,7 @@ it("signs in through the real secret-input panel without sending credentials to 
     await import("../packages/tui/src/preferences.ts");
   const { randomUUID } = await import("node:crypto");
   const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-auth-navigation-")),
+      await mkdtemp(join(tmpdir(), "ogma-auth-navigation-")),
     ),
     cwd = join(home, "workspace");
   await mkdir(cwd);
@@ -121,7 +121,7 @@ it("signs in through the real secret-input panel without sending credentials to 
     },
     notice: vi.fn(),
     setError: vi.fn(),
-  } as unknown as import("../packages/tui/src/index.ts").HikaroView;
+  } as unknown as import("../packages/tui/src/index.ts").OgmaView;
   try {
     await client.connected();
     await client.request("session.create");
@@ -167,7 +167,7 @@ it("signs in through the real secret-input panel without sending credentials to 
     const before = reloads();
     const declined = menu.command("/login", "opencode-go");
     await wait("Replace sign-in");
-    expect(screenText(panel!.render(100))).toContain("shared Hikaro host home");
+    expect(screenText(panel!.render(100))).toContain("shared Ogma host home");
     panel!.handleInput("\r");
     await wait("Select provider to configure");
     abort.abort();
@@ -209,7 +209,7 @@ it("isolates attached view preferences and rejects delayed configuration reads a
   const { defaultTuiPreferences } =
     await import("../packages/tui/src/preferences.ts");
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-view-preferences-")),
+    await mkdtemp(join(tmpdir(), "ogma-view-preferences-")),
   );
   try {
     const first = await ClientFiles.open(home, "workspace", "first"),
@@ -234,7 +234,7 @@ it("isolates attached view preferences and rejects delayed configuration reads a
     const view = {
       openModelPanel: vi.fn(),
       notice: vi.fn(),
-    } as unknown as import("../packages/tui/src/index.ts").HikaroView;
+    } as unknown as import("../packages/tui/src/index.ts").OgmaView;
     let workspacePreferences = { ...defaultTuiPreferences, showThinking: true };
     const menu = new AttachedNavigation(
       client,

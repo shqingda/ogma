@@ -22,24 +22,24 @@ test(
     skip: process.platform !== "darwin" || process.arch !== "arm64",
   },
   async (t) => {
-    const home = await mkdtemp(join(tmpdir(), "hikaro-install-"));
+    const home = await mkdtemp(join(tmpdir(), "ogma-install-"));
     t.after(() => rm(home, { recursive: true, force: true }));
     const stage = join(home, "package");
-    const app = join(stage, "app/node_modules/hikaro/dist");
+    const app = join(stage, "app/node_modules/ogma/dist");
     for (const dir of [app, join(stage, "bin"), join(stage, "runtime/bin")])
       await mkdir(dir, { recursive: true });
     await symlink(process.execPath, join(stage, "runtime/bin/node"));
-    await writeFile(join(stage, "bin/hikaro"), launcher, { mode: 0o755 });
+    await writeFile(join(stage, "bin/ogma"), launcher, { mode: 0o755 });
     const installer = fileURLToPath(
       new URL("../distribution/install.sh", import.meta.url),
     );
     const env = {
       ...process.env,
       HOME: home,
-      HIKARO_INSTALL_DIR: join(home, "installed"),
-      HIKARO_BIN_DIR: join(home, "bin"),
-      HIKARO_NO_MODIFY_PATH: "1",
-      HIKARO_DOWNLOAD_BASE: pathToFileURL(home).href,
+      OGMA_INSTALL_DIR: join(home, "installed"),
+      OGMA_BIN_DIR: join(home, "bin"),
+      OGMA_NO_MODIFY_PATH: "1",
+      OGMA_DOWNLOAD_BASE: pathToFileURL(home).href,
     };
     const install = () =>
       execFileSync("sh", [installer], { env, stdio: "pipe" });
@@ -47,10 +47,10 @@ test(
       execFileSync(path, ["--version"], { encoding: "utf8" }).trim();
     async function offer(version, reported = version) {
       await writeFile(
-        join(app, "hikaro.mjs"),
-        `console.log("hikaro ${reported}");\n`,
+        join(app, "ogma.mjs"),
+        `console.log("ogma ${reported}");\n`,
       );
-      const asset = `hikaro-${version}-darwin-arm64.tar.gz`;
+      const asset = `ogma-${version}-darwin-arm64.tar.gz`;
       execFileSync("tar", ["-czf", join(home, asset), "-C", stage, "."]);
       const sum = createHash("sha256")
         .update(await readFile(join(home, asset)))
@@ -66,7 +66,7 @@ test(
       "lockf",
       [
         "-k",
-        join(env.HIKARO_INSTALL_DIR, ".install.lock"),
+        join(env.OGMA_INSTALL_DIR, ".install.lock"),
         "sh",
         "-c",
         'if sh "$1"; then exit 1; fi',
@@ -80,19 +80,19 @@ test(
     install();
     await offer("3.0.0", "broken");
     assert.throws(install, /did not report/);
-    assert.equal(versionOf(join(home, "bin/hk")), "hikaro 2.0.0");
+    assert.equal(versionOf(join(home, "bin/og")), "ogma 2.0.0");
     assert.equal(
-      versionOf(join(home, "installed/previous/bin/hikaro")),
-      "hikaro 1.0.0",
+      versionOf(join(home, "installed/previous/bin/ogma")),
+      "ogma 1.0.0",
     );
     // Repair a damaged current release without discarding the last working rollback.
-    await rm(join(home, "installed/current/bin/hikaro"));
+    await rm(join(home, "installed/current/bin/ogma"));
     await offer("3.0.0");
     install();
-    assert.equal(versionOf(join(home, "bin/hk")), "hikaro 3.0.0");
+    assert.equal(versionOf(join(home, "bin/og")), "ogma 3.0.0");
     assert.equal(
-      versionOf(join(home, "installed/previous/bin/hikaro")),
-      "hikaro 1.0.0",
+      versionOf(join(home, "installed/previous/bin/ogma")),
+      "ogma 1.0.0",
     );
   },
 );

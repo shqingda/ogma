@@ -9,7 +9,7 @@ import type { ToolContext } from "../packages/core/src/types.ts";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("restores background terminal outcomes after restart without offering control", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-terminal-records-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-terminal-records-"));
   const open = () =>
     Runtime.open({
       home,
@@ -117,7 +117,7 @@ it("restores background terminal outcomes after restart without offering control
 });
 
 it("migrates old terminal records and bounds observation summaries", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-terminal-migration-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-terminal-migration-"));
   const path = join(home, "sessions.sqlite");
   const seed = new DatabaseSync(path);
   seed.exec(`

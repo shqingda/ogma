@@ -1,4 +1,4 @@
-# Hikaro 课程：从模型调用到可靠的 Coding Agent
+# Ogma 课程：从模型调用到可靠的 Coding Agent
 
 **读者：** 会 JavaScript / TypeScript、写过一点 Node.js 的前端或全栈开发者。用过 AI 编码工具，想弄懂原理，并能自己写出其中的小模块。
 
@@ -38,7 +38,7 @@ node --test labs/*.mjs
 node --test labs/03-runner.mjs
 ```
 
-实验是教学简化版，突出一个机制，不能替换 Hikaro 代码。第 7 章实验特意照搬了 Hikaro 当前的任务图调度循环，复现一个真实 bug。
+实验是教学简化版，突出一个机制，不能替换 Ogma 代码。第 7 章实验特意照搬了 Ogma 当前的任务图调度循环，复现一个真实 bug。
 
 ## 源码
 
@@ -57,4 +57,4 @@ node --test labs/03-runner.mjs
 | SQLite 存储 | `packages/storage/src/worker.mjs` |
 | RPC 协议 | `packages/protocol/src/index.ts` |
 
-本课程对照 Hikaro 提交 `625f920`（2026-10-24）。
+本课程对照 Ogma 提交 `625f920`（2026-10-24）。

@@ -1,5 +1,5 @@
 // The only module that imports pi-tui. Everything here is the rendering and
-// input kernel Hikaro relies on; components Hikaro owns live in its own files
+// input kernel Ogma relies on; components Ogma owns live in its own files
 // or, for code copied from pi-tui, under ./vendor/pi-tui.
 // Import the pinned leaf modules directly: the package root also initializes Markdown.
 export { TuiAltScreen } from "@earendil-works/pi-tui/dist/tui-alt-screen.js";

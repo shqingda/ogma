@@ -296,7 +296,7 @@ static int open_parent(struct update *update, const char *path,
 }
 
 static int acquire_lock(struct update *update) {
-  static const char suffix[] = ".hikaro-lock";
+  static const char suffix[] = ".ogma-lock";
   const size_t length = strlen(update->basename);
   update->lock_name = malloc(length + sizeof(suffix));
   if (update->lock_name == NULL) return -1;
@@ -418,7 +418,7 @@ static int create_temporary(struct update *update) {
     unsigned char random[16];
     if (getentropy(random, sizeof(random)) != 0) return -1;
     static const char hexadecimal[] = "0123456789abcdef";
-    memcpy(update->temporary_name, ".hikaro-", 8);
+    memcpy(update->temporary_name, ".ogma-", 8);
     for (size_t index = 0; index < sizeof(random); index++) {
       update->temporary_name[8 + index * 2] = hexadecimal[random[index] >> 4];
       update->temporary_name[9 + index * 2] = hexadecimal[random[index] & 15];

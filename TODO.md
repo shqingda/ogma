@@ -1,4 +1,4 @@
-# Hikaro 当前待办 · 2026-11-01
+# Ogma 当前待办 · 2026-11-01
 
 本文件是唯一完整活动清单。[执行计划](tasks/plan.md)记录顺序与约束，[当前切片](tasks/todo.md)记录正在实施的工作。[历史记录](docs/history/todo-through-20261024.md)保留原勾选、构建 SHA 和验收范围，不再代表当前缺口。
 
@@ -53,6 +53,62 @@
 
 - [x] R2 tutorial 清单/内容/路径完全未变；最终精简清单、性能对照及未验项准确记录。tutorial 18 个文件 SHA 与基线一致，见[收尾记录](docs/validation/final-20261026.md)。
 
+## 去除上游依赖与 codemode（2026-11-11 起）
+
+决策见 [PLAN](PLAN.md)。每步独立提交，pi-ai/pi-tui 在替换期间保留为对比基准。
+
+收尾与基线
+
+- [x] A1 当前 HEAD 全量 `pnpm check`：754 项测试、26 项脚本检查全部通过，无需修复。
+- [x] A2 冻结性能基线，见[基线记录](docs/validation/baseline-20261111.md)。
+- [ ] A3 新候选包：`release:pack`、`check:release`、`check:install`、`check:upgrade`（改名完成后再打）。
+
+改名为 Ogma、新品牌与蓝色主题（见 [PLAN](PLAN.md)，先于 B–E）
+
+- [x] R1 代码改名：包名、命令 `ogma`/`og`、标识符、`OGMA_*` 环境变量、`~/.ogma`、钥匙串 `ogma.providers`、`.ogma-lock`、`.ogma/skills`；不兼容旧名。
+- [x] R2 安装、更新、发布脚本和 CI 指向 `shqingda/ogma`（GitHub 仓库由用户改名）。
+- [x] R3 文档、tutorial、CHANGELOG 改名；`docs/history` 与带日期的验证记录保留原名。
+- [x] R4 品牌重做：Bricolage 字标、`og` 蓝色方块标志、蓝色色板、品牌页、导出图、海报、设计理念；删除太阳标志与 Dusk 方案，欧甘版归档。
+- [x] R5 TUI 强调色改蓝（深色 Night、浅色 Ogma Blue），选中项蓝底白字；同步界面规范。
+- [x] R6 `pnpm check` 全量通过，`git grep -i hikaro` 只剩历史记录，隔离目录试装通过。
+
+codemode
+
+- [ ] B1 从工具 schema 生成带类型的签名说明；报错带工具名、参数和行号。
+- [ ] B2 中间结果只留沙箱；`print` 超限转存 artifact 并返回引用。
+- [ ] B3 超时、并发、输出、参数上限可配置，调整默认值。
+- [ ] B4 测单次固定开销，有收益再做预热。
+
+去除 pi-ai（Claude、Gemini 只做离线对比）
+
+- [ ] C0 自有 provider 类型，TUI/测试不再直接引入 pi-ai；守卫测试。
+- [ ] C1 自写 fetch/SSE 传输层，替换 OpenAI 兼容 endpoint。
+- [ ] C2 xAI：API 与订阅 OAuth。
+- [ ] C3 OpenAI：Responses API 与 ChatGPT 订阅登录。
+- [ ] C4 Anthropic Messages API。
+- [ ] C5 Gemini Generative AI API。
+- [ ] C6 自有模型目录（从 pi-ai 导出一次快照）与 `/models` 刷新。
+- [ ] C7 OpenRouter、DeepSeek、Groq、Mistral、Moonshot 等兼容预设。
+- [ ] C8 移除 pi-ai，`provider-pi` 改名 `provider`。
+
+界面改版（左侧边栏标记，蓝色强调）
+
+- [ ] E1 用户消息去掉整行底色，改为左栏 `›` 标记；回复正文缩进对齐。
+- [ ] E2 工具调用折成单行（状态符号、工具名、目标、耗时），展开仍用 `/tools`。
+- [ ] E3 输入区去掉上下边框，只保留上方一条地平线；状态栏精简为一行。
+- [ ] E4 菜单、授权面板、工作台视图统一到新样式；浅色、深色、`NO_COLOR` 和 40×12 到 120×40 尺寸逐一核对。
+
+去除 pi-tui（每模块与 pi-tui 做输出与性能对比，不得更慢）
+
+- [ ] D1 宽度、截断、切片、分词、模糊匹配。
+- [ ] D2 Text、VStack、HStack、ScrollView、SelectList、Input。
+- [ ] D3 补全与键位表。
+- [ ] D4 Markdown 渲染。
+- [ ] D5 终端图片。
+- [ ] D6 按键解析（含 Kitty 协议），之后人工终端验收。
+- [ ] D7 终端、渲染循环、alt screen，之后人工终端验收。
+- [ ] D8 移除 pi-tui，编辑器并入自有代码。
+
 ## 已交付，移出活动待办
 
 批量/按轮回退、redo、会话删除快照/计划清理、运行历史分页、子任务持久索引、问题/答案草稿/steering 恢复、全文搜索、工具全文分页、图片导出及 macOS 剪贴板图片、Shell/插件观察与子任务汇总、插件协作取消、步骤执行证据、macOS 原进程组强停与前台有界收尾。
@@ -61,4 +117,4 @@
 
 ## 暂缓增强
 
-持久预算、精确 tokenizer、语义索引扩张、原生 PTC、自动跨 provider 回退、复杂 worktree、云配置同步、资源市场、公开商店及完整辅助技术专项。2026-10-26 按个人自用范围砍除：预算生命周期展示（原 C6）、大历史分页与多会话回收（原 P7，有性能证据再开）、footprint/PSS 全矩阵与多端竞争（原 P8 部分）、限流/断网/host 重启等全异常矩阵（原 R1 部分）。已有实现保留，不升级为本轮新增范围。
+持久预算、精确 tokenizer（Pi 1.5.2 同样没有，均为估算）、语义索引扩张、原生 PTC、自动跨 provider 回退、复杂 worktree、云配置同步、资源市场、公开商店及完整辅助技术专项。2026-10-26 按个人自用范围砍除：预算生命周期展示（原 C6）、大历史分页与多会话回收（原 P7，有性能证据再开）、footprint/PSS 全矩阵与多端竞争（原 P8 部分）、限流/断网/host 重启等全异常矩阵（原 R1 部分）。已有实现保留，不升级为本轮新增范围。

@@ -13,7 +13,7 @@ it.each([false, true])(
   "searches and reads full messages in TUI (attached=%s)",
   async (attached) => {
     const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-search-pty-")),
+      await mkdtemp(join(tmpdir(), "ogma-search-pty-")),
     );
     const cwd = join(home, "workspace");
     await mkdir(cwd);

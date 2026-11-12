@@ -1,9 +1,9 @@
-import type { HikaroView } from "../../tui/src/index.ts";
+import type { OgmaView } from "../../tui/src/index.ts";
 import type { WorkspaceSession } from "../../tui/src/workbench.ts";
 
 export interface WorkspaceHandle {
   id: string;
-  view: HikaroView;
+  view: OgmaView;
   title(): string;
   state(): string;
   provider?(): string | undefined;
@@ -24,7 +24,7 @@ export class SessionWorkspace {
   private transitions = 0;
   constructor(
     private create: (id: string) => Promise<WorkspaceHandle>,
-    private show: (view: HikaroView) => void,
+    private show: (view: OgmaView) => void,
     private select?: (id: string) => Promise<void>,
     readonly limit = 8,
   ) {}

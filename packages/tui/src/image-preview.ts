@@ -94,7 +94,7 @@ const sipsSize = async (path: string) => {
 
 /** Convert with `sips` into a temporary file and read the result. */
 async function convert(path: string, args: string[], extension: string) {
-  const directory = await mkdtemp(join(tmpdir(), "hikaro-preview-"));
+  const directory = await mkdtemp(join(tmpdir(), "ogma-preview-"));
   try {
     const out = join(directory, `preview.${extension}`);
     await run("/usr/bin/sips", [...args, path, "--out", out]);
@@ -185,7 +185,7 @@ export class ImagePreview implements Component {
     private readonly close: () => void,
     private readonly openExternal: () => void,
     open = openPicture,
-    /** Where the user pasted it from, when `path` is Hikaro's copy. */
+    /** Where the user pasted it from, when `path` is Ogma's copy. */
     private readonly shown = path,
   ) {
     void open(path).then(

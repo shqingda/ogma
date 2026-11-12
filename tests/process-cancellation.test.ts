@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { runProcess } from "../packages/tools/src/process.ts";
 
 it("finishes cancelling descendants even when the process leader exits first", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hikaro-process-cancel-"));
+  const root = await mkdtemp(join(tmpdir(), "ogma-process-cancel-"));
   const marker = join(root, "pid");
   const controller = new AbortController();
   const script = `process.on('SIGTERM',()=>{}); require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(process.pid)); setInterval(()=>{},1000)`;

@@ -9,7 +9,7 @@ import { stripVTControlCharacters } from "node:util";
 import { savePermissionMode } from "../packages/runtime/src/permissions.ts";
 
 it("manages queued messages, terminal input/exit, and child cancellation from a real TUI", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-execution-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-execution-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   await savePermissionMode(home, cwd, "full");

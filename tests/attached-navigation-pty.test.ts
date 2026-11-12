@@ -17,7 +17,7 @@ import { Runtime } from "../packages/runtime/src/index.ts";
 import { SharedHostClient } from "../packages/host/src/client.ts";
 import { ClientFiles } from "../packages/host/src/client-files.ts";
 it("navigates sessions, model/defaults, settings, resources and login from the attached terminal", async () => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), "hikaro-nav-pty-"))),
+  const home = await realpath(await mkdtemp(join(tmpdir(), "ogma-nav-pty-"))),
     cwd = join(home, "workspace");
   await mkdir(cwd);
   await mkdir(join(cwd, ".agents/skills/navigation-proof"), {

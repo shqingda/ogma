@@ -37,7 +37,7 @@ export function indexPlugin(
   embedding?: z.infer<typeof EmbeddingConfig>,
 ): Plugin {
   return {
-    id: "hikaro.index",
+    id: "ogma.index",
     apiVersion: 1,
     setup(host) {
       const embed = async (texts: string[], ctx: ToolContext) => {

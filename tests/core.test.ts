@@ -26,7 +26,7 @@ afterEach(async () => {
 async function fixture(provider: ProviderAdapter) {
   const store = await SQLiteStore.open(":memory:");
   stores.push(store);
-  const cwd = await mkdtemp(join(tmpdir(), "hikaro-test-"));
+  const cwd = await mkdtemp(join(tmpdir(), "ogma-test-"));
   dirs.push(cwd);
   const session = await store.createSession(cwd);
   const tools = new ToolRegistry();
@@ -414,7 +414,7 @@ describe("independent agent loop", () => {
   });
   it("denies external symlink reads and untrusted writes", async () => {
     const { agent, tools, cwd } = await fixture(simple);
-    const outside = await mkdtemp(join(tmpdir(), "hikaro-outside-"));
+    const outside = await mkdtemp(join(tmpdir(), "ogma-outside-"));
     dirs.push(outside);
     await writeFile(join(outside, "secret"), "secret");
     await symlink(outside, join(cwd, "link"));

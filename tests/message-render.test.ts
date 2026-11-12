@@ -37,7 +37,7 @@ it("washes user turns, highlights fenced code, and invalidates text and width", 
   expect(plain(assistant.render(40))).toContain("const n = 1;");
   expect(code).toContain(lightKeyword);
   expect(code).not.toContain(lightWash);
-  expect(plain(assistant.render(40))).not.toContain("HIKARO");
+  expect(plain(assistant.render(40))).not.toContain("OGMA");
   setColorScheme(false);
   expect(userMessageStyle()!.background).not.toBe(lightWash);
   message.invalidate();

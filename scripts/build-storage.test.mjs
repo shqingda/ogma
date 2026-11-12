@@ -11,7 +11,7 @@ test(
   "copied storage worker starts without the source tree and reads drafts and execution history",
   { timeout: 5000 },
   async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), "hikaro-storage-build-"));
+    const directory = await mkdtemp(join(tmpdir(), "ogma-storage-build-"));
     let worker;
     t.after(async () => {
       await worker?.terminate();

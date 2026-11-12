@@ -22,7 +22,7 @@ afterEach(async () => {
     await rm(path, { recursive: true, force: true });
 });
 async function fixture(mode: "ask" | "auto", index = false) {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-boundary-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-boundary-"));
   folders.push(home);
   const cwd = join(home, "workspace");
   await mkdir(cwd);

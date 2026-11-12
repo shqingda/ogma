@@ -158,7 +158,7 @@ class LspClient {
 }
 export function lspPlugin(servers: z.infer<typeof LspServers>): Plugin {
   return {
-    id: "hikaro.lsp",
+    id: "ogma.lsp",
     apiVersion: 1,
     setup(host) {
       const clients = new Map<string, LspClient>();

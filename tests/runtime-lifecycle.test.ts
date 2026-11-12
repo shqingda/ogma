@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 async function fixture(workspace?: string) {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-lifecycle-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-lifecycle-"));
   folders.push(home);
   const cwd = workspace ? join(home, workspace) : home;
   if (workspace) await mkdir(cwd);

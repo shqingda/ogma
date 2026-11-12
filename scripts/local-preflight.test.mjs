@@ -14,7 +14,7 @@ async function run(command, fail = "") {
     "string",
     "public preflight/build command must exist",
   );
-  const dir = await mkdtemp(join(tmpdir(), "hikaro-preflight-"));
+  const dir = await mkdtemp(join(tmpdir(), "ogma-preflight-"));
   try {
     for (const bin of ["pnpm", "bash", "node"]) {
       await writeFile(

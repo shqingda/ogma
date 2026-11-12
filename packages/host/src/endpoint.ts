@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { sha256Hex } from "../../core/src/util.ts";
 
 export async function hostEndpoint(options: { cwd: string; home?: string }) {
-  const home = options.home ?? join(homedir(), ".hikaro");
+  const home = options.home ?? join(homedir(), ".ogma");
   await mkdir(home, { recursive: true, mode: 0o700 });
   const canonicalHome = await realpath(home),
     cwd = await realpath(options.cwd);
-  const root = `/tmp/hikaro-${process.getuid!()}`;
+  const root = `/tmp/ogma-${process.getuid!()}`;
   await mkdir(root, { mode: 0o700 }).catch((e) => {
     if (e.code !== "EEXIST") throw e;
   });

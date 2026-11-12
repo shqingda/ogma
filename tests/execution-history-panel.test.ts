@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { browseExecutionHistory } from "../packages/tui/src/execution-history.ts";
 import { openExecutionControl } from "../packages/tui/src/execution-control.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 
 function setup() {
   const abort = new AbortController();
@@ -14,7 +14,7 @@ function setup() {
       close: () => abort.abort(),
     }),
     setError: vi.fn(),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   return { abort, panel, view, screen: () => panel.render(120).join("\n") };
 }
 const item = (id: string) => ({

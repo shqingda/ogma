@@ -29,7 +29,7 @@ const clock = {
   },
 };
 async function directory() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-shared-")),
+  const home = await mkdtemp(join(tmpdir(), "ogma-shared-")),
     cwd = join(home, "workspace");
   await mkdir(cwd);
   return { home, cwd };

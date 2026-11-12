@@ -1,6 +1,6 @@
 import type { Agent } from "../../core/src/index.ts";
 import type { Runtime } from "../../runtime/src/index.ts";
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import {
   readExecutionHistory,
   type ExecutionHistorySource,
@@ -109,7 +109,7 @@ export function localExecutionSource(source: LocalSource): ExecutionSource {
   };
 }
 export async function openExecutionControl(
-  view: HikaroView,
+  view: OgmaView,
   input: ExecutionSource | LocalSource,
   selectionSignal?: AbortSignal,
 ) {

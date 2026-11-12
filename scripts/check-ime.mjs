@@ -12,7 +12,7 @@ const directory = await realpath(await mkdtemp(join(root, "artifacts/ime-")));
 const home = join(directory, "data");
 const cwd = join(directory, "workspace");
 await mkdir(cwd);
-const bin = join(root, "dist/hikaro.mjs");
+const bin = join(root, "dist/ogma.mjs");
 const quote = (text) => "'" + text.replaceAll("'", "'\\''") + "'";
 const resume = [
   process.execPath,

@@ -12,7 +12,7 @@ import {
   defaultTuiPreferences,
   type TuiPreferences,
 } from "../packages/tui/src/preferences.ts";
-import { HikaroView } from "../packages/tui/src/index.ts";
+import { OgmaView } from "../packages/tui/src/index.ts";
 import { isLightScheme, setColorScheme } from "../packages/tui/src/theme.ts";
 import { openModelPicker } from "../packages/tui/src/model-picker.ts";
 import { openModelControl } from "../packages/tui/src/model-settings.ts";
@@ -70,7 +70,7 @@ function shortcutFixture() {
     openModelPanel: () => ({ panel, signal: abort.signal, close: () => {} }),
     notice: vi.fn(),
     setError,
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   return { abort, panel, screen, waitFor, view, setError };
 }
 
@@ -93,7 +93,7 @@ function interactionView(
   });
   const focus = vi.spyOn(tui, "setFocus");
   const exit = vi.fn();
-  const view = new HikaroView(tui, {
+  const view = new OgmaView(tui, {
     cwd,
     detachOnCtrlD,
     model: "fixture",
@@ -559,7 +559,7 @@ describe("TUI interaction fixes", () => {
       setError: (text: string) => {
         throw Error(text);
       },
-    } as unknown as HikaroView;
+    } as unknown as OgmaView;
     const work = openGeneralSettings(
       view,
       defaultTuiPreferences,
@@ -589,7 +589,7 @@ describe("TUI interaction fixes", () => {
       columns: 80,
     });
     vi.spyOn(tui, "requestRender").mockImplementation(() => {});
-    const view = new HikaroView(tui, {
+    const view = new OgmaView(tui, {
       cwd: "/tmp",
       model: "test",
       onPrompt: async () => {},
@@ -618,7 +618,7 @@ describe("TUI interaction fixes", () => {
 });
 
 it("searches @ files fuzzily and accepts keyboard selection without submitting", async () => {
-  const cwd = await mkdtemp(join(tmpdir(), "hikaro-complete-"));
+  const cwd = await mkdtemp(join(tmpdir(), "ogma-complete-"));
   await writeFile(join(cwd, ".gitignore"), "ignored.txt\n");
   await writeFile(join(cwd, "ignored.txt"), "hidden");
   await writeFile(join(cwd, "alpha.txt"), "a");
@@ -740,7 +740,7 @@ it("lets structured questions replace execution management and preserves the edi
 it("does not redraw an unchanged shared-host status during idle polling", () => {
   const tui = new TuiAltScreen(terminalStub);
   const render = vi.spyOn(tui, "requestRender").mockImplementation(() => {});
-  const view = new HikaroView(tui, {
+  const view = new OgmaView(tui, {
     cwd: "/tmp",
     model: "shared host",
     onPrompt: async () => {},
@@ -785,7 +785,7 @@ it("clears the new-messages notice once the transcript is back at the end", () =
 it.runIf(process.platform === "darwin")(
   "previews relative images from the session workspace",
   async () => {
-    const cwd = await mkdtemp(join(tmpdir(), "hikaro-preview-workspace-"));
+    const cwd = await mkdtemp(join(tmpdir(), "ogma-preview-workspace-"));
     const { view } = interactionView(undefined, undefined, undefined, cwd);
     try {
       await writeFile(

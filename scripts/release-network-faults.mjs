@@ -19,7 +19,7 @@ export function faultFetch(realFetch, readMode, record) {
     await record({ mode, event: "request" });
     if (mode === "offline")
       throw new TypeError("fetch failed", {
-        cause: Object.assign(Error("HIKARO_ACCEPTANCE_OFFLINE"), {
+        cause: Object.assign(Error("OGMA_ACCEPTANCE_OFFLINE"), {
           code: "ENETUNREACH",
         }),
       });
@@ -27,7 +27,7 @@ export function faultFetch(realFetch, readMode, record) {
       return new Response(
         JSON.stringify({
           error: {
-            message: "HIKARO_ACCEPTANCE_RATE_LIMIT",
+            message: "OGMA_ACCEPTANCE_RATE_LIMIT",
             type: "rate_limit_error",
             code: "rate_limit_exceeded",
           },
@@ -63,7 +63,7 @@ export function faultFetch(realFetch, readMode, record) {
         async pull(controller) {
           if (cut) {
             await record({ mode, event: "cut-after-text" });
-            controller.error(new TypeError("HIKARO_ACCEPTANCE_DISCONNECT"));
+            controller.error(new TypeError("OGMA_ACCEPTANCE_DISCONNECT"));
             await reader.cancel();
             return;
           }

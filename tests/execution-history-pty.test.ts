@@ -9,7 +9,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("reads completed execution history through attached TUI after host restart without replaying work", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-history-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-history-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   const hosts: {

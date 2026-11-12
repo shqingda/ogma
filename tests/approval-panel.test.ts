@@ -5,7 +5,7 @@ import {
   visibleWidth,
   type Terminal,
 } from "@earendil-works/pi-tui";
-import { HikaroView } from "../packages/tui/src/index.ts";
+import { OgmaView } from "../packages/tui/src/index.ts";
 import type { PermissionRequest } from "../packages/core/src/types.ts";
 
 const request: PermissionRequest = {
@@ -44,7 +44,7 @@ function fixture() {
     return () => {};
   });
   const focus = vi.spyOn(tui, "setFocus");
-  const view = new HikaroView(tui, {
+  const view = new OgmaView(tui, {
     cwd: "/workspace",
     model: "fixture",
     onPrompt: async () => {},

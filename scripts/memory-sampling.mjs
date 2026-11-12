@@ -19,7 +19,7 @@ export function createMemorySampler() {
   let directory;
   let helper;
   if (process.platform === "darwin") {
-    directory = mkdtempSync(join(tmpdir(), "hikaro-memory-helper-"));
+    directory = mkdtempSync(join(tmpdir(), "ogma-memory-helper-"));
     helper = join(directory, "footprint");
     try {
       execFileSync(

@@ -19,7 +19,7 @@ it.each(["direct", "manager", "during-switch"] as const)(
   "isolates late history from the foreground session across a session switch (%s)",
   async (mode) => {
     const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-history-selection-")),
+      await mkdtemp(join(tmpdir(), "ogma-history-selection-")),
     );
     const cwd = join(home, "workspace"),
       log = join(home, "observations.txt");

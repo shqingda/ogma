@@ -14,7 +14,7 @@ if (cliArgs[0] === "update") {
     });
     if (values.help) {
       console.log(
-        "Usage: hikaro update [--check | --previous-path]\n  --check          Show installed and available versions without installing\n  --previous-path  Print the previous release's executable path for use with --home",
+        "Usage: ogma update [--check | --previous-path]\n  --check          Show installed and available versions without installing\n  --previous-path  Print the previous release's executable path for use with --home",
       );
     } else {
       if (values.check && values["previous-path"])
@@ -67,7 +67,7 @@ async function withInterrupt(run: (signal: AbortSignal) => Promise<void>) {
     await run(controller.signal);
   } catch (error) {
     if (!controller.signal.aborted) throw error;
-    console.error("hikaro: Interrupted");
+    console.error("ogma: Interrupted");
   } finally {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
@@ -81,7 +81,7 @@ async function main() {
   const { values } = parseArgs({ args: cliArgs, options: cliOptions });
   if (values.help) {
     console.log(
-      `hikaro — independent coding agent\n\nUsage: hikaro [--demo] [--provider anthropic --model MODEL]\n       hikaro sessions [QUERY] [--cwd PATH] [--offset N] [--all] [--json]\n       hikaro update [--check | --previous-path] | --version (-v)   (hk is the same command)\n  --trust             Allow file edits inside this workspace\n  --prompt, -p TEXT   Run once and print the response\n  --prompt-file FILE  Read a UTF-8 workspace prompt (use - for stdin)\n  --host              Run a persistent shared task host\n  --attach            Attach this TUI to the shared host\n  --client-id ID      Stable attached TUI identity (default: main)\n  --rpc               JSONL protocol over stdin/stdout\n  --models            List provider/model identifiers\n  --export            Export the last opened session or --session ID and print its Markdown path\n  --session ID        Resume a saved session\n  --continue, -c      Resume last opened session (default in TUI)\n  --new               Start a new interactive session\n  --base-url URL      OpenAI-compatible endpoint\n  --endpoint-key-env NAME  Save this environment key for the exact --base-url\n  --endpoint-capabilities JSON  Declare contextWindow, maxOutputTokens, images, reasoning\n  --cwd PATH          Workspace (defaults to current directory)\n  --home PATH         Data directory (defaults to ~/.hikaro)\n\nAPI keys use provider environment variables. Interactive /permissions controls workspace approval mode.\nUse --demo to try the UI without credentials.`,
+      `ogma — independent coding agent\n\nUsage: ogma [--demo] [--provider anthropic --model MODEL]\n       ogma sessions [QUERY] [--cwd PATH] [--offset N] [--all] [--json]\n       ogma update [--check | --previous-path] | --version (-v)   (og is the same command)\n  --trust             Allow file edits inside this workspace\n  --prompt, -p TEXT   Run once and print the response\n  --prompt-file FILE  Read a UTF-8 workspace prompt (use - for stdin)\n  --host              Run a persistent shared task host\n  --attach            Attach this TUI to the shared host\n  --client-id ID      Stable attached TUI identity (default: main)\n  --rpc               JSONL protocol over stdin/stdout\n  --models            List provider/model identifiers\n  --export            Export the last opened session or --session ID and print its Markdown path\n  --session ID        Resume a saved session\n  --continue, -c      Resume last opened session (default in TUI)\n  --new               Start a new interactive session\n  --base-url URL      OpenAI-compatible endpoint\n  --endpoint-key-env NAME  Save this environment key for the exact --base-url\n  --endpoint-capabilities JSON  Declare contextWindow, maxOutputTokens, images, reasoning\n  --cwd PATH          Workspace (defaults to current directory)\n  --home PATH         Data directory (defaults to ~/.ogma)\n\nAPI keys use provider environment variables. Interactive /permissions controls workspace approval mode.\nUse --demo to try the UI without credentials.`,
     );
     return;
   }
@@ -119,7 +119,7 @@ async function main() {
       console.log(
         await exportSavedSession({
           cwd: values.cwd ?? process.cwd(),
-          home: values.home ?? process.env.HIKARO_HOME,
+          home: values.home ?? process.env.OGMA_HOME,
           sessionId: values.session,
           signal,
         }),
@@ -174,7 +174,7 @@ async function main() {
   }
   const options = {
     cwd: values.cwd ?? process.cwd(),
-    home: values.home ?? process.env.HIKARO_HOME,
+    home: values.home ?? process.env.OGMA_HOME,
     trusted: values.trust,
     demo: values.demo,
     provider: values.provider,
@@ -202,7 +202,7 @@ async function main() {
     const { homedir } = await import("node:os");
     const { join } = await import("node:path");
     await saveEndpointApiKey(
-      new KeychainCredentials(options.home ?? join(homedir(), ".hikaro")),
+      new KeychainCredentials(options.home ?? join(homedir(), ".ogma")),
       options.baseUrl,
       apiKey,
     );
@@ -210,7 +210,7 @@ async function main() {
   if (values.host) {
     const { serveSharedHost } = await import("./shared-host.ts");
     const host = await serveSharedHost(options);
-    console.error(`Hikaro shared host ready: ${host.endpoint.cwd}`);
+    console.error(`Ogma shared host ready: ${host.endpoint.cwd}`);
     return;
   }
   if (values.attach) {
@@ -265,6 +265,6 @@ async function main() {
   await nativeTui(options, values, endpointCapabilities);
 }
 main().catch((error) => {
-  console.error(`hikaro: ${errorMessage(error)}`);
+  console.error(`ogma: ${errorMessage(error)}`);
   process.exitCode = 1;
 });

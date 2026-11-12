@@ -1,5 +1,5 @@
 // 第 7 章实验：任务图调度。
-// originalRunTaskGraph 照搬 Hikaro packages/core/src/task-graph.ts 的主循环（去掉类型），
+// originalRunTaskGraph 照搬 Ogma packages/core/src/task-graph.ts 的主循环（去掉类型），
 // 用来复现“乱序输入 + 依赖失败”时的误报；runTaskGraph 是加了“进展判断”的修正版。
 // 运行：node --test labs/07-task-graph.mjs
 import assert from 'node:assert/strict';
@@ -76,7 +76,7 @@ const chainReversed = [
 ];
 const failA = async (node) => { if (node.id === 'A') throw Error('A failed'); return node.id; };
 
-test('复现 Hikaro 原版 bug：无环的 C→B→A，A 失败时被误报为依赖环', async () => {
+test('复现 Ogma 原版 bug：无环的 C→B→A，A 失败时被误报为依赖环', async () => {
   await assert.rejects(originalRunTaskGraph(chainReversed, 3, failA, signal()), /dependency cycle/);
 });
 

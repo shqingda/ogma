@@ -4,7 +4,7 @@ import { replaceTextFile } from "./secure-files.ts";
 import type { ToolContext } from "../../core/src/types.ts";
 
 export const sensitivePath =
-  /(?:^|\/)(?:\.git|\.ssh|\.aws|\.hikaro|\.env(?:\.[^/]*)?|\.npmrc|[^/]*(?:secret|credential|token|password)[^/]*|[^/]*\.(?:pem|key))(?:\/|$)/i;
+  /(?:^|\/)(?:\.git|\.ssh|\.aws|\.ogma|\.env(?:\.[^/]*)?|\.npmrc|[^/]*(?:secret|credential|token|password)[^/]*|[^/]*\.(?:pem|key))(?:\/|$)/i;
 const controlPath = /(?:^|\/)\.git(?:\/|$)/i;
 export async function resolvePath(cwd: string, input: string) {
   const root = await realpath(cwd);
@@ -59,7 +59,7 @@ export async function allowedPath(
 }
 
 // Canonical paths share a queue across plugin instances. The exclusive lock also
-// coordinates independent Hikaro processes; it never expires underneath a writer.
+// coordinates independent Ogma processes; it never expires underneath a writer.
 const fileUpdates = new Map<string, Promise<void>>();
 export async function updateTextFile(
   path: string,

@@ -84,7 +84,7 @@ describe("complete request context budget", () => {
   });
 
   it("runs a normal 32K session with the complete built-in registry and skill metadata", async () => {
-    const cwd = await mkdtemp(join(tmpdir(), "hikaro-context-runtime-"));
+    const cwd = await mkdtemp(join(tmpdir(), "ogma-context-runtime-"));
     let runtime: Runtime | undefined;
     try {
       runtime = await Runtime.open({
@@ -97,7 +97,7 @@ describe("complete request context budget", () => {
       // Keep the test independent of the user's personal skill catalog while
       // representing its real size. Use the actual complete Runtime registry.
       agent.options.system =
-        "You are Hikaro. Inspect before editing.\nAvailable skills:\n" +
+        "You are Ogma. Inspect before editing.\nAvailable skills:\n" +
         Array.from(
           { length: 50 },
           (_, i) =>

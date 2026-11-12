@@ -13,7 +13,7 @@ const proposal = {
 };
 
 it("tracks reported step progress only for the approved plan and survives restart", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-progress-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-progress-"));
   try {
     let planning = new Planning(home);
     await planning.load("s");
@@ -119,7 +119,7 @@ it("asks the model to report progress against the approved plan id", () => {
 
 it("offers update_plan_step to the model only while an approved plan executes", async () => {
   const { Runtime } = await import("../packages/runtime/src/index.ts");
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-tool-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-tool-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,

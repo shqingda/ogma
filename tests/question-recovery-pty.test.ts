@@ -12,7 +12,7 @@ import { SQLiteStore } from "../packages/storage/src/index.ts";
 import { Planning } from "../packages/runtime/src/planning.ts";
 
 it("recovers unsubmitted answer drafts after attached TUI and host SIGKILL, then continues only on a new prompt", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-question-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-question-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   const requests: string[] = [];

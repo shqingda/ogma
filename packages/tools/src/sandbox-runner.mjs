@@ -4,7 +4,7 @@ import { realpathSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 const cwd = realpathSync(process.cwd());
-const temporary = realpathSync(mkdtempSync(join(tmpdir(), "hikaro-exec-")));
+const temporary = realpathSync(mkdtempSync(join(tmpdir(), "ogma-exec-")));
 process.env.TMPDIR = temporary;
 const clean = () => rmSync(temporary, { recursive: true, force: true });
 process.once("exit", clean);

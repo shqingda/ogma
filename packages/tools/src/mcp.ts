@@ -25,7 +25,7 @@ type ServerState = {
 
 export function mcpPlugin(servers: z.infer<typeof MCPConfig>): Plugin {
   return {
-    id: "hikaro.mcp",
+    id: "ogma.mcp",
     apiVersion: 1,
     setup(host) {
       const states = new Map(
@@ -191,7 +191,7 @@ export function mcpPlugin(servers: z.infer<typeof MCPConfig>): Plugin {
           }
           operationSignal.throwIfAborted();
           if (!state.client) {
-            const client = new Client({ name: "hikaro", version: "0.1.0" });
+            const client = new Client({ name: "ogma", version: "0.1.0" });
             opened = client;
             state.client = client;
             // SDK initialization can call close itself. Track that same close so

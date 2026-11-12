@@ -1,4 +1,4 @@
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import type { ProviderCatalog } from "../../provider-pi/src/catalog.ts";
 import type { ModelSelection, ModelSettings } from "../../core/src/types.ts";
 import { errorMessage } from "../../core/src/util.ts";
@@ -37,7 +37,7 @@ export function parseModelControl(field: ModelControl, argument: string) {
   return { scope, supplied: raw.length > 0, key, value } as const;
 }
 export async function openModelControl(
-  view: HikaroView,
+  view: OgmaView,
   catalog: {
     capabilities(
       selection: ModelSelection,

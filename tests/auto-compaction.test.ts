@@ -28,7 +28,7 @@ const message = (role: Message["role"], text: string): Message => ({
   timestamp: 1,
 });
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "hikaro-auto-compact-"));
+  const directory = await mkdtemp(join(tmpdir(), "ogma-auto-compact-"));
   directories.push(directory);
   const path = join(directory, "history.sqlite");
   const store = await SQLiteStore.open(path);

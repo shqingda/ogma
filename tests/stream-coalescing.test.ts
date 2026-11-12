@@ -10,7 +10,7 @@ import {
 } from "../packages/core/src/index.ts";
 
 it("shows coalesced text within 12 ms while the provider stream pauses", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "hikaro-coalesce-"));
+  const dir = await mkdtemp(join(tmpdir(), "ogma-coalesce-"));
   const store = await SQLiteStore.open(join(dir, "sessions.sqlite"));
   let resume!: () => void;
   const paused = new Promise<void>((done) => (resume = done));

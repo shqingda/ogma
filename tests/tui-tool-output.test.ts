@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
-import { HikaroView, MessageComponent } from "../packages/tui/src/index.ts";
+import { OgmaView, MessageComponent } from "../packages/tui/src/index.ts";
 import { defaultTuiPreferences } from "../packages/tui/src/preferences.ts";
 import { sanitize } from "../packages/tui/src/text.ts";
 import type { Message } from "../packages/core/src/types.ts";
@@ -27,7 +27,7 @@ function fixture(showToolDetails = true) {
   const tui = new TuiAltScreen(terminal);
   vi.spyOn(tui, "requestRender").mockImplementation(() => {});
   const prompt = vi.fn(async () => {});
-  const view = new HikaroView(tui, {
+  const view = new OgmaView(tui, {
     cwd: "/tmp",
     model: "fixture",
     onPrompt: prompt,

@@ -10,7 +10,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("recovers a durably accepted queue after host SIGKILL and explicitly resumes it through attached TUI", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-pending-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-pending-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   const hosts: {

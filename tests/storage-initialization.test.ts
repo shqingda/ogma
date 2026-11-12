@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("rolls back all new schema objects if the existing lease migration fails", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "hikaro-schema-"));
+  const directory = await mkdtemp(join(tmpdir(), "ogma-schema-"));
   const path = join(directory, "db.sqlite");
   const seed = new DatabaseSync(path);
   seed.exec(

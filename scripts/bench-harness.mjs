@@ -227,13 +227,13 @@ export async function runHarnessSample({
 
 export async function main() {
   const env = process.env;
-  const runs = integerSetting("HIKARO_HARNESS_RUNS", 3, env, 100);
-  const warmups = integerSetting("HIKARO_HARNESS_WARMUPS", 1, env, 10, 0);
+  const runs = integerSetting("OGMA_HARNESS_RUNS", 3, env, 100);
+  const warmups = integerSetting("OGMA_HARNESS_WARMUPS", 1, env, 10, 0);
   const workload = {
-    events: integerSetting("HIKARO_HARNESS_EVENTS", 10000, env),
-    chunks: integerSetting("HIKARO_HARNESS_CHUNKS", 10000, env),
-    burstSize: integerSetting("HIKARO_HARNESS_BURST_SIZE", 250, env),
-    querySamples: integerSetting("HIKARO_HARNESS_QUERIES", 50, env, 1000),
+    events: integerSetting("OGMA_HARNESS_EVENTS", 10000, env),
+    chunks: integerSetting("OGMA_HARNESS_CHUNKS", 10000, env),
+    burstSize: integerSetting("OGMA_HARNESS_BURST_SIZE", 250, env),
+    querySamples: integerSetting("OGMA_HARNESS_QUERIES", 50, env, 1000),
   };
   const check = process.argv.includes("--check");
   if (
@@ -292,7 +292,7 @@ export async function main() {
     ],
   };
   await saveReport(
-    env.HIKARO_HARNESS_OUTPUT ?? "artifacts/benchmark-harness.json",
+    env.OGMA_HARNESS_OUTPUT ?? "artifacts/benchmark-harness.json",
     report,
   );
   console.log(JSON.stringify(report, null, 2));

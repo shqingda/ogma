@@ -34,7 +34,7 @@ const sha256 = createHash("sha256")
   .digest("hex");
 assert.equal(sha256, expected, "Artifact checksum mismatch");
 const temporary = await realpath(
-  await mkdtemp(join(tmpdir(), "hikaro-release-install-")),
+  await mkdtemp(join(tmpdir(), "ogma-release-install-")),
 );
 const prefix = join(temporary, "installed");
 const home = join(temporary, "data");
@@ -71,7 +71,7 @@ try {
   process.stdout.write(installed.stdout);
   process.stderr.write(installed.stderr);
   const require = createRequire(
-    join(prefix, "node_modules/hikaro/package.json"),
+    join(prefix, "node_modules/ogma/package.json"),
   );
   const { spawn } = require("node-pty");
   const runtime = createRequire(
@@ -85,17 +85,17 @@ try {
     process.execPath,
     [
       resolve(import.meta.dirname, "check-forge.mjs"),
-      join(prefix, "node_modules/hikaro/package.json"),
+      join(prefix, "node_modules/ogma/package.json"),
     ],
     { cwd: workspace, timeout: 30000 },
   );
-  const bin = join(prefix, "node_modules/.bin/hikaro");
+  const bin = join(prefix, "node_modules/.bin/ogma");
   assert.equal(
     (await exec(bin, ["--version"])).stdout.trim(),
-    "hikaro " + require("./package.json").version,
+    "ogma " + require("./package.json").version,
   );
   const result = await exec(
-    join(prefix, "node_modules/.bin/hk"),
+    join(prefix, "node_modules/.bin/og"),
     [
       "--demo",
       "--new",
@@ -112,7 +112,7 @@ try {
   const markerFile = join(workspace, "native-read.txt");
   await writeFile(markerFile, "native-helper-marker");
   const native = await exec(
-    join(prefix, "node_modules/hikaro/dist/secure-file-helper"),
+    join(prefix, "node_modules/ogma/dist/secure-file-helper"),
     ["read", markerFile, "1024"],
     { cwd: workspace, timeout: 5000 },
   );
@@ -158,7 +158,7 @@ try {
         );
     });
     void exec(
-      join(prefix, "node_modules/hikaro/dist/process-snapshot-helper"),
+      join(prefix, "node_modules/ogma/dist/process-snapshot-helper"),
       [`${terminal.pid}:0:0`],
       { cwd: workspace, timeout: 5000 },
     )
@@ -201,8 +201,8 @@ try {
       "npm install --engine-strict",
       "installed forge complete Node implementation matches official release",
       "installed forge accepts valid signatures, rejects malformed/noncanonical DER, and accepts PEM Buffer inputs",
-      "installed hikaro version",
-      "installed hk alias demo prompt",
+      "installed ogma version",
+      "installed og alias demo prompt",
       "packaged native file helper read",
       "packaged process helper observes owned PTY identity",
       "installed node-pty TUI startup and clean exit",

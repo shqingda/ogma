@@ -202,10 +202,10 @@ it("does not repaint an unchanged hint and animates only while work is active", 
 it("uses readable light emphasis and honors NO_COLOR for every presentation helper", () => {
   delete process.env.NO_COLOR;
   setColorScheme(false);
-  const dark = muted("Hikaro");
+  const dark = muted("Ogma");
   setColorScheme(true);
   // The terracotta accent is shared by both schemes; secondary text adapts.
-  expect(muted("Hikaro")).not.toBe(dark);
+  expect(muted("Ogma")).not.toBe(dark);
   expect(stripVTControlCharacters(selected("Choice"))).toBe("Choice");
   process.env.NO_COLOR = "1";
   for (const format of [accent, bold, error, muted, selected])

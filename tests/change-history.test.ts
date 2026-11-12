@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 async function fixture(kind: Kind, count = 1) {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-change-history-")),
+    await mkdtemp(join(tmpdir(), "ogma-change-history-")),
   );
   folders.push(home);
   const directory = join(

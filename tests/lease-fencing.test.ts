@@ -25,7 +25,7 @@ afterEach(async () => {
   );
 });
 async function fixture(legacy = false) {
-  const dir = await mkdtemp(join(tmpdir(), "hikaro-fence-"));
+  const dir = await mkdtemp(join(tmpdir(), "ogma-fence-"));
   directories.push(dir);
   const path = join(dir, "sessions.sqlite");
   if (legacy) {
@@ -249,7 +249,7 @@ it("does not commit a file update that waits until after lease takeover", async 
     await rejected;
     expect(await fs.readFile(path, "utf8")).toBe("original");
     await second.assertLease(session.id, successor);
-    await expect(fs.stat(path + ".hikaro-lock")).rejects.toMatchObject({
+    await expect(fs.stat(path + ".ogma-lock")).rejects.toMatchObject({
       code: "ENOENT",
     });
   } finally {

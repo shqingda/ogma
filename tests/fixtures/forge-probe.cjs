@@ -34,5 +34,5 @@ for (const key of Object.keys(originalForge)) {
   originalForge[key] = observe(originalForge[key], `forge.${key}`);
 }
 process.on("exit", () =>
-  fs.writeFileSync(process.env.HIKARO_FORGE_PROBE, JSON.stringify(evidence)),
+  fs.writeFileSync(process.env.OGMA_FORGE_PROBE, JSON.stringify(evidence)),
 );

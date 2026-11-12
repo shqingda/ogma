@@ -2,7 +2,7 @@ import * as z from "zod";
 import type { Plugin } from "../../core/src/types.ts";
 export function browserPlugin(): Plugin {
   return {
-    id: "hikaro.browser",
+    id: "ogma.browser",
     apiVersion: 1,
     setup(host) {
       let browser: import("playwright").Browser | undefined;

@@ -4,7 +4,7 @@ import {
   type SessionBackend,
 } from "../packages/tui/src/sessions.ts";
 import { openMessageSearch } from "../packages/tui/src/message-search.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 import type { Session } from "../packages/core/src/types.ts";
 
 const row = (id: string) => ({ id, title: `Title ${id}` }) as Session;
@@ -22,7 +22,7 @@ function harness(choices: Array<{ value: string; action?: string }>) {
     setError(error: string) {
       throw Error(error);
     },
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const calls: string[] = [];
   let current = "a";
   const backend: SessionBackend = {
@@ -106,7 +106,7 @@ it("switches session scope between the current project and every project", async
     setError(error: string) {
       throw Error(error);
     },
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const list = vi.fn(async () => [row("a")]);
   const listAll = vi.fn(async () => [{ ...row("b"), cwd: "/other" }]);
   const calls: string[] = [];
@@ -157,7 +157,7 @@ it("rejects a message section that does not advance instead of looping", async (
       signal: controller.signal,
       close() {},
     }),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const content = vi
     .fn()
     .mockResolvedValueOnce({ data: "first", nextOffset: 5 })

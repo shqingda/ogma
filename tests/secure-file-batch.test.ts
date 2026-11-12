@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 async function fixture() {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-file-batch-")),
+    await mkdtemp(join(tmpdir(), "ogma-file-batch-")),
   );
   directories.push(root);
   const path = join(root, "SKILL.md");

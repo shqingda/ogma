@@ -1,4 +1,4 @@
-// HIKARO: kernel imports go through ../../kernel.ts.
+// OGMA: kernel imports go through ../../kernel.ts.
 import { getWordSegmenter, isWhitespaceChar, PUNCTUATION_REGEX } from "../../kernel.ts";
 
 const wordSegmenter = getWordSegmenter();

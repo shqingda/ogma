@@ -31,4 +31,4 @@
 - [Apple：dirty 与 compressed memory](https://developer.apple.com/videos/play/wwdc2021/10180/)
 - [Linux kernel：RSS、PSS 与 SwapPss](https://www.kernel.org/doc/html/v5.15/filesystems/proc.html)
 
-这些资料支持测量口径，不提供 Hikaro 的 100 MiB 或 10% 发布门槛。
+这些资料支持测量口径，不提供 Ogma 的 100 MiB 或 10% 发布门槛。

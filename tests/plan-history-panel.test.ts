@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { browsePlanHistory } from "../packages/tui/src/planning.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 
 function fixture() {
   const controller = new AbortController();
@@ -12,7 +12,7 @@ function fixture() {
   const view = {
     openModelPanel: () => ({ panel, signal: controller.signal, close }),
     setError,
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const screen = () => stripVTControlCharacters(panel.render(100).join("\n"));
   const wait = (text: string) =>
     vi.waitFor(() => expect(screen()).toContain(text));

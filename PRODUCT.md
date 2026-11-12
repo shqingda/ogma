@@ -14,15 +14,15 @@ Developers working in real repositories from a terminal, on macOS first. They ru
 
 ## Product Purpose
 
-Hikaro is an independent TypeScript coding agent. It opens a real project, reads code, edits files, runs checks, and recovers from failures inside a fullscreen terminal UI. It uses the `pi-ai` and `pi-tui` libraries for model access and terminal rendering; it does not launch, embed or talk to the Pi coding agent. Success means a developer can hand over a real coding loop without losing sight of what changed or who approved it.
+Ogma is an independent TypeScript coding agent. It opens a real project, reads code, edits files, runs checks, and recovers from failures inside a fullscreen terminal UI. It uses the `pi-ai` and `pi-tui` libraries for model access and terminal rendering; it does not launch, embed or talk to the Pi coding agent. Success means a developer can hand over a real coding loop without losing sight of what changed or who approved it.
 
 ## Positioning
 
-The agent loop, the file boundaries, and the approval surface are Hikaro's own; it is not a wrapper around Pi's agent loop. Execution stays local, credentials stay on the host, and every privileged operation is a visible, reviewable decision rather than an opaque capability. The interface refuses decorative activity: status changes are immediate, and nothing animates just to look busy.
+The agent loop, the file boundaries, and the approval surface are Ogma's own; it is not a wrapper around Pi's agent loop. Execution stays local, credentials stay on the host, and every privileged operation is a visible, reviewable decision rather than an opaque capability. The interface refuses decorative activity: status changes are immediate, and nothing animates just to look busy.
 
 ## Operating Context
 
-A fullscreen TUI for an 18–36 row terminal; keyboard-first navigation; approval panels above the editor; session history in SQLite; data in `~/.hikaro`; macOS workspace sandbox for commands; optional MCP, Skills, LSP, index, browser, plugins, subagents, scheduled jobs. The brand also appears in the README, package metadata, documentation, and release pages. A terminal cell is a first-class size.
+A fullscreen TUI for an 18–36 row terminal; keyboard-first navigation; approval panels above the editor; session history in SQLite; data in `~/.ogma`; macOS workspace sandbox for commands; optional MCP, Skills, LSP, index, browser, plugins, subagents, scheduled jobs. The brand also appears in the README, package metadata, documentation, and release pages. A terminal cell is a first-class size.
 
 ## Capabilities and Constraints
 
@@ -30,7 +30,7 @@ Node 26.12.1+, pnpm 12.14.0, `rg`, and a C11 compiler are required to run from s
 
 ## Brand Commitments
 
-The name is _hikaro_; the user confirms it is tied to light and illumination. The redesign is a full replacement: the incumbent terracotta-and-cream palette, the four-tile H icon, and the uppercase geometric wordmark are evidence, not authority. The identity is a serif `h` with a round sun behind the shoulder and one horizon line; the wordmark is lowercase Literata with a round Beam tittle. Forbidden by the brief: gradients or glow, a light shape inside the `h`, a generic rounded-tile monogram, Japanese-symbol pastiche (torii, sakura, brush strokes, seals), and minimalism that is clean but empty. A compact mark must remain legible at 16 px and one terminal cell.
+The name is _ogma_; the command is `ogma`, or `og` for short. The product was renamed from hikaro on 2026-11-11: the earlier red sun mark read too easily as a national flag. A first ogma identity written in Ogham strokes was retired on 2026-11-12 because nobody could read it without an explanation; it is archived in `brand/archive/`. The current identity is a heavy lowercase wordmark set in Bricolage Grotesque Bold, and a mark made of the command, `og`, in paper on a square of Ogma Blue `#2B5FA6`; the terminal accent uses Ogma Blue on light terminals and Night `#7AA8EA` on dark ones. The visual philosophy is in `brand/identity/philosophy.md` and the rules in `brand/identity/README.md`. Forbidden by the brief: circles, discs, suns, rays or flags; borrowed runic or Celtic symbols; abstract marks that need explaining; gradients, shadows or glow.
 
 ## Evidence on Hand
 

@@ -1,7 +1,7 @@
 import type { DisplayChange } from "../../../packages/tui/src/change-review.ts";
 import type { ReviewEntry } from "../../../packages/runtime/src/change-review.ts";
 import type { ClientConnection } from "../../../packages/client-core/src/connection.ts";
-import type { HikaroView } from "../../../packages/tui/src/index.ts";
+import type { OgmaView } from "../../../packages/tui/src/index.ts";
 import type {
   RpcMethod,
   QuestionDraftSnapshot,
@@ -44,7 +44,7 @@ export class AttachedWorkflows {
   }
   constructor(
     private client: ClientConnection,
-    private view: HikaroView,
+    private view: OgmaView,
     private cwd: string,
     private options: {
       polling?: boolean;

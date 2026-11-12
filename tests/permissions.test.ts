@@ -15,7 +15,7 @@ import {
   loadPermissionMode,
   savePermissionMode,
 } from "../packages/runtime/src/permissions.ts";
-import { HikaroView } from "../packages/tui/src/index.ts";
+import { OgmaView } from "../packages/tui/src/index.ts";
 import { working } from "../packages/tui/src/theme.ts";
 import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
 import type {
@@ -32,7 +32,7 @@ afterEach(async () => {
     await rm(path, { recursive: true, force: true });
 });
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-permissions-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-permissions-"));
   folders.push(home);
   const cwd = join(home, "workspace");
   await mkdir(cwd);
@@ -229,7 +229,7 @@ it("status bar reflects execution and the composer animates only while work is r
   };
   const tui = new TuiAltScreen(terminal);
   const render = vi.spyOn(tui, "requestRender").mockImplementation(() => {});
-  const view = new HikaroView(tui, {
+  const view = new OgmaView(tui, {
     cwd: "/tmp",
     model: "test",
     onPrompt: async () => {},

@@ -23,7 +23,7 @@ export const SHARED_STARTUP_BUDGETS = {
 
 export async function attachedSample() {
   return withBenchmarkHome(async (home) => {
-    const entryPath = resolve("dist/hikaro.mjs");
+    const entryPath = resolve("dist/ogma.mjs");
     const host = spawn(
       process.execPath,
       [entryPath, "--host", "--demo", "--home", home],
@@ -100,8 +100,8 @@ export async function attachedSample() {
   });
 }
 export async function main() {
-  const runs = integerSetting("HIKARO_BENCH_RUNS", 30, process.env, 1000),
-    warmups = integerSetting("HIKARO_BENCH_WARMUPS", 3, process.env, 10, 0);
+  const runs = integerSetting("OGMA_BENCH_RUNS", 30, process.env, 1000),
+    warmups = integerSetting("OGMA_BENCH_WARMUPS", 3, process.env, 10, 0);
   const check = process.argv.includes("--check");
   if (check && (runs < 30 || warmups < 3))
     throw Error("--check requires 30 runs and 3 warmups");
@@ -160,7 +160,7 @@ export async function main() {
     ],
   };
   await saveReport(
-    process.env.HIKARO_BENCH_OUTPUT ?? "artifacts/benchmark-shared-host.json",
+    process.env.OGMA_BENCH_OUTPUT ?? "artifacts/benchmark-shared-host.json",
     report,
   );
   console.log(JSON.stringify({ ...metrics, budget: report.budget }));

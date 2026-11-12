@@ -4,10 +4,10 @@ import type {
   PlanProgress,
   Questions,
 } from "../../runtime/src/planning.ts";
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import type { QuestionDraftSaver } from "./question-drafts.ts";
 export async function askQuestions(
-  view: HikaroView,
+  view: OgmaView,
   questions: Questions,
   runSignal: AbortSignal,
   recovered = false,
@@ -125,7 +125,7 @@ export async function askQuestions(
 }
 /** A detached panel preserves the pending question; only an explicit answer or dismissal settles it. */
 export async function answerQuestion(
-  view: HikaroView,
+  view: OgmaView,
   question: { questions: Questions; recovered?: boolean },
   signal: AbortSignal,
   submit: (
@@ -192,7 +192,7 @@ export async function answerQuestion(
   }
 }
 export async function reviewPlan(
-  view: HikaroView,
+  view: OgmaView,
   plan: Plan,
 ): Promise<
   | { action: "keep" }
@@ -242,7 +242,7 @@ export async function reviewPlan(
 }
 
 export async function confirmLeavePlan(
-  view: HikaroView,
+  view: OgmaView,
   leave: () => Promise<unknown>,
 ) {
   const { panel, signal, close } = view.openModelPanel();
@@ -300,7 +300,7 @@ export async function readPlanEvidence(
 
 /** History is inspection only; approval always belongs to the current plan. */
 export async function browsePlanHistory(
-  view: HikaroView,
+  view: OgmaView,
   source: {
     list(
       before?: number,
@@ -330,7 +330,7 @@ export async function browsePlanHistory(
           { value: "close", label: "Close history" },
         ],
         history.incomplete
-          ? "Read-only. Earlier versions were not retained by the previous version of Hikaro."
+          ? "Read-only. Earlier versions were not retained by the previous version of Ogma."
           : history.items.length
             ? "Read-only. Use /plan to review and approve the current plan."
             : "No saved plans in this session.",
@@ -394,7 +394,7 @@ function planProgressText(progress: PlanProgress) {
 
 /** Read-only progress of the approved plan; refreshing never resumes execution. */
 export async function browsePlanProgress(
-  view: HikaroView,
+  view: OgmaView,
   read: () => Promise<PlanProgress | null>,
   evidence?: {
     changes(planId: string, step: number): Promise<void>;

@@ -20,7 +20,7 @@ afterEach(async () => {
 
 describe("startup dependency budget", () => {
   it("reads saved model selection without loading the aggregate provider SDK", async () => {
-    const home = await mkdtemp(join(tmpdir(), "hikaro-model-startup-"));
+    const home = await mkdtemp(join(tmpdir(), "ogma-model-startup-"));
     directories.push(home);
     const selected = {
       provider: "local",

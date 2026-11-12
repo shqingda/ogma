@@ -15,7 +15,7 @@ vi.mock("node:fs/promises", async (original) => {
 });
 
 it("retains immutable, paginated plan versions across revisions, approval, cancellation and restart", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-history-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-history-"));
   try {
     let planning = new Planning(home);
     await planning.load("session");
@@ -67,7 +67,7 @@ it("retains immutable, paginated plan versions across revisions, approval, cance
 });
 
 it("shows only the retained legacy plan and preserves it before leaving Plan mode", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-legacy-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-legacy-"));
   const path = join(
     home,
     "plans",
@@ -101,7 +101,7 @@ it("shows only the retained legacy plan and preserves it before leaving Plan mod
 });
 
 it("does not let a delayed refresh discard a successfully committed plan version", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-refresh-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-refresh-"));
   try {
     const planning = new Planning(home);
     await planning.load("session");
@@ -152,7 +152,7 @@ it("does not let a delayed refresh discard a successfully committed plan version
 });
 
 it("does not expose an orphan snapshot when committing the current state fails", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-failed-save-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-failed-save-"));
   try {
     const planning = new Planning(home);
     await planning.load("session");
@@ -191,7 +191,7 @@ it("does not expose an orphan snapshot when committing the current state fails",
 });
 
 it("refuses to overwrite conflicting contents for an existing snapshot ID", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-conflict-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-conflict-"));
   const path = join(
     home,
     "plans",

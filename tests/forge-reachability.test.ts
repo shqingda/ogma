@@ -17,7 +17,7 @@ it.skipIf(process.platform !== "darwin")(
   "workspace sandbox remains isolated without calling the imported forge APIs",
   async () => {
     const root = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-forge-probe-")),
+      await mkdtemp(join(tmpdir(), "ogma-forge-probe-")),
     );
     const workspace = join(root, "workspace");
     await mkdir(workspace);
@@ -47,7 +47,7 @@ it.skipIf(process.platform !== "darwin")(
             {
               cwd: workspace,
               timeout: 15000,
-              env: { ...process.env, HIKARO_FORGE_PROBE: probe },
+              env: { ...process.env, OGMA_FORGE_PROBE: probe },
             },
           )
         ).stdout;
@@ -86,7 +86,7 @@ it.skipIf(process.platform !== "darwin")(
 );
 
 it("forge probe rejects an intentional API call as a positive control", async () => {
-  const root = await mkdtemp(join(tmpdir(), "hikaro-forge-control-"));
+  const root = await mkdtemp(join(tmpdir(), "ogma-forge-control-"));
   const probe = join(root, "probe.json");
   try {
     await expect(
@@ -100,7 +100,7 @@ it("forge probe rejects an intentional API call as a positive control", async ()
         ],
         {
           cwd: process.cwd(),
-          env: { ...process.env, HIKARO_FORGE_PROBE: probe },
+          env: { ...process.env, OGMA_FORGE_PROBE: probe },
         },
       ),
     ).rejects.toThrow(/Unexpected node-forge API/);

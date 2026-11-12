@@ -11,7 +11,7 @@ if (
   process.argv.length === 3 &&
   ["--version", "-v"].includes(process.argv[2]!)
 ) {
-  console.log(`hikaro ${metadata.version}`);
+  console.log(`ogma ${metadata.version}`);
 } else {
   enableCompileCache();
   await import("./index.ts");

@@ -12,7 +12,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-steering-recovery-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-steering-recovery-"));
   const path = join(home, "sessions.sqlite");
   const store = await SQLiteStore.open(path);
   cleanups.push(async () => {

@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 it("saves generic bytes with the user turn, excludes them from model/UI payloads, and exports a portable copy", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-files-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-files-"));
   homes.push(home);
   const path = join(home, "document.bin"),
     bytes = Buffer.from([0, 255, 128, 1, 2]);

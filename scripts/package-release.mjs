@@ -29,11 +29,11 @@ export function releaseManifest(source, platform, arch) {
     version: source.version,
     private: true,
     type: "module",
-    description: "Hikaro TUI local release candidate",
+    description: "Ogma TUI local release candidate",
     engines: source.engines,
     os: [platform],
     cpu: [arch],
-    bin: { hikaro: "dist/hikaro.mjs", hk: "dist/hikaro.mjs" },
+    bin: { ogma: "dist/ogma.mjs", og: "dist/ogma.mjs" },
     files: ["dist", "postinstall.mjs", "README.md", "npm-shrinkwrap.json"],
     scripts: { postinstall: "node postinstall.mjs" },
     dependencies: source.dependencies,
@@ -143,7 +143,7 @@ export async function archiveDebugFiles(directory, artifact, release) {
 
 export async function packageRelease() {
   const root = resolve(import.meta.dirname, "..");
-  const stage = await mkdtemp(join(tmpdir(), "hikaro-package-"));
+  const stage = await mkdtemp(join(tmpdir(), "ogma-package-"));
   const output = join(root, "artifacts", "release");
   await mkdir(output, { recursive: true });
   try {
@@ -198,7 +198,7 @@ export async function packageRelease() {
     const original = join(output, packed.filename);
     const artifact = join(
       output,
-      `hikaro-${source.version}-${process.platform}-${process.arch}.tgz`,
+      `ogma-${source.version}-${process.platform}-${process.arch}.tgz`,
     );
     await cp(original, artifact);
     await rm(original);

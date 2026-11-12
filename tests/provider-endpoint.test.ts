@@ -70,7 +70,7 @@ async function request(options: Parameters<typeof createPiProvider>[0]) {
 
 it("refuses to continue an endpoint named demo/offline in a one-shot demo", async () => {
   const target = await endpoint();
-  const home = await mkdtemp(join(tmpdir(), "hikaro-demo-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-demo-"));
   try {
     const store = await SQLiteStore.open(join(home, "sessions.sqlite"));
     try {

@@ -18,9 +18,9 @@ import {
   assertSampleContinuity,
 } from "./memory-sampling.mjs";
 
-const minutes = integerSetting("HIKARO_SOAK_MINUTES", 30, process.env, 120);
+const minutes = integerSetting("OGMA_SOAK_MINUTES", 30, process.env, 120);
 const warmupMinutes = integerSetting(
-  "HIKARO_SOAK_WARMUP_MINUTES",
+  "OGMA_SOAK_WARMUP_MINUTES",
   1,
   process.env,
   10,
@@ -29,10 +29,10 @@ const check = process.argv.includes("--check");
 if (check && minutes < 30)
   throw Error("--check requires at least 30 measured minutes");
 const fingerprint = await benchmarkFingerprint();
-const home = await mkdtemp(join(tmpdir(), "hikaro-soak-"));
-const entry = resolve("dist/hikaro.mjs");
+const home = await mkdtemp(join(tmpdir(), "ogma-soak-"));
+const entry = resolve("dist/ogma.mjs");
 const reportPath =
-  process.env.HIKARO_SOAK_OUTPUT ?? "artifacts/benchmark-soak.json";
+  process.env.OGMA_SOAK_OUTPUT ?? "artifacts/benchmark-soak.json";
 const report = {
   ...fingerprint,
   schemaVersion: 2,

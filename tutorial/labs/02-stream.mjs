@@ -21,7 +21,7 @@ export async function* parseSSE(chunks) {
   if (buffer.trim()) throw Error('Stream ended inside an event');
 }
 
-// 把“厂商事件”翻译成 Hikaro 风格的 ProviderEvent
+// 把“厂商事件”翻译成 Ogma 风格的 ProviderEvent
 export async function* adapt(vendorEvents) {
   for await (const e of vendorEvents) {
     if (e.type === 'text_delta') yield { type: 'text', text: e.delta };

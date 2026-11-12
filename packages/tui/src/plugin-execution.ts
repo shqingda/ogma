@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 
 export async function pluginResult<T>(
   work: Promise<T>,
@@ -20,7 +20,7 @@ export async function pluginResult<T>(
 
 /** Closing a view does not cancel trusted code; stopping is always explicit. */
 export async function openPluginExecution(
-  view: HikaroView,
+  view: OgmaView,
   name: string,
   invoke: (id: string) => Promise<string>,
   cancel?: (id: string) => Promise<unknown>,

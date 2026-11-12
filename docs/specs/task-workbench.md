@@ -1,4 +1,4 @@
-# Hikaro task workbench
+# Ogma task workbench
 
 Approved 2026-10-30. Replaces the single-column presentation in tui-workbench.md;
 retains its palette, editor, rendering, approval, performance and Pi boundaries.

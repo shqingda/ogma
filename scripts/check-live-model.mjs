@@ -24,7 +24,7 @@ assert.ok(
   process.argv.length === 2 || (summaryCheck && process.argv.length === 3),
   "Use check-live-model.mjs [--summary]",
 );
-const credentials = new KeychainCredentials(join(homedir(), ".hikaro"));
+const credentials = new KeychainCredentials(join(homedir(), ".ogma"));
 const credential = await credentials.read("xai", {
   signal: AbortSignal.timeout(15000),
 });
@@ -34,7 +34,7 @@ if (credential?.type !== "oauth") {
   );
   process.exit(1);
 }
-const catalog = new ProviderCatalog(join(homedir(), ".hikaro"), credentials);
+const catalog = new ProviderCatalog(join(homedir(), ".ogma"), credentials);
 const collection = await catalog.collection();
 await mkdir(join(root, "artifacts"), { recursive: true });
 const directory = await realpath(

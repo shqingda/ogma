@@ -35,7 +35,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-question-draft-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-question-draft-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,

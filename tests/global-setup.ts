@@ -22,10 +22,10 @@ function newest(dir: string): number {
 
 /** Several PTY suites run the built CLI. Rebuild when it is missing or older than its inputs. */
 export default function setup() {
-  if (process.env.HIKARO_TEST_BIN) return;
+  if (process.env.OGMA_TEST_BIN) return;
   let built = 0;
   try {
-    built = statSync("dist/hikaro.mjs").mtimeMs;
+    built = statSync("dist/ogma.mjs").mtimeMs;
   } catch {}
   const sources = Math.max(
     newest("packages"),

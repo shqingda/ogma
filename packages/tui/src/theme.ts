@@ -12,33 +12,36 @@ export function setColorScheme(isLight: boolean) {
 export function isLightScheme() {
   return light;
 }
-/** 0.3.0 terracotta. One red for day and night. */
-export const accent = (text: string) => color(text, "\x1b[38;2;196;85;72m");
+/** Ogma Blue #2B5FA6 on light terminals, Night #7AA8EA on dark ones (both >= 5.9:1). */
+const accentRgb = () => (light ? "43;95;166" : "122;168;234");
+export const accent = (text: string) =>
+  color(text, `\x1b[38;2;${accentRgb()}m`);
 export const muted = (text: string) =>
   color(text, light ? "\x1b[38;2;98;98;90m" : "\x1b[38;2;167;167;156m");
 export const bold = (text: string) => color(text, "\x1b[1m", "\x1b[22m");
 export const error = (text: string) => color(text, "\x1b[31m");
-/** The 0.3.0 running indicator: terracotta, distinct from the Beam accent. */
-export const working = (text: string) => color(text, "\x1b[38;2;196;85;72m");
+/** The running indicator uses the same blue as the accent and the brand. */
+export const working = (text: string) =>
+  color(text, `\x1b[38;2;${accentRgb()}m`);
 /** Grok-style image chip. Green on both the day and night conversation bars. */
 export const imageChip = (text: string) =>
   color(text, light ? "\x1b[38;2;22;140;62m" : "\x1b[38;2;86;214;126m");
 
-/** User turns keep Pi's full-width bar in the 0.3.0 red wash. */
+/** User turns keep a full-width bar in a quiet blue wash until the margin layout (TODO E1) replaces it. */
 export function userMessageStyle() {
   if (process.env.NO_COLOR !== undefined) return;
   return light
     ? {
-        background: "\x1b[48;2;244;225;219m",
-        foreground: "\x1b[38;2;41;39;37m",
+        background: "\x1b[48;2;228;235;245m",
+        foreground: "\x1b[38;2;26;34;51m",
       }
     : {
-        background: "\x1b[48;2;58;39;36m",
-        foreground: "\x1b[38;2;244;237;236m",
+        background: "\x1b[48;2;31;42;58m",
+        foreground: "\x1b[38;2;238;242;248m",
       };
 }
 export const selected = (text: string) =>
-  color(text, "\x1b[48;2;196;85;72m\x1b[38;2;255;245;242m", "\x1b[49m\x1b[39m");
+  color(text, "\x1b[48;2;43;95;166m\x1b[38;2;255;255;255m", "\x1b[49m\x1b[39m");
 
 export const editorTheme = {
   borderColor: muted,

@@ -16,7 +16,7 @@ execFileSync(
   "pnpm",
   [
     "check:release",
-    join("artifacts/release", `hikaro-${version}-darwin-arm64.tgz`),
+    join("artifacts/release", `ogma-${version}-darwin-arm64.tgz`),
   ],
   { cwd: root, stdio: "inherit" },
 );

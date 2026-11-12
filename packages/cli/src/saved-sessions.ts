@@ -34,7 +34,7 @@ export async function listSavedSessions(args: string[]) {
   });
   if (values.help) {
     console.log(
-      "Usage: hikaro sessions [QUERY] [--cwd PATH] [--home PATH] [--offset N] [--json] [--all]\nList 50 matching session IDs and titles in this workspace, newest first.\n--all searches every workspace in this data directory, ignoring --cwd, and includes each workspace path.\n--json returns items (id, title, createdAt; also cwd with --all) and nextOffset.",
+      "Usage: ogma sessions [QUERY] [--cwd PATH] [--home PATH] [--offset N] [--json] [--all]\nList 50 matching session IDs and titles in this workspace, newest first.\n--all searches every workspace in this data directory, ignoring --cwd, and includes each workspace path.\n--json returns items (id, title, createdAt; also cwd with --all) and nextOffset.",
     );
     return;
   }
@@ -45,7 +45,7 @@ export async function listSavedSessions(args: string[]) {
   if (query.length > 512)
     throw Error("Session search must be at most 512 characters");
   const store = await openSavedStore(
-    values.home ?? process.env.HIKARO_HOME ?? join(homedir(), ".hikaro"),
+    values.home ?? process.env.OGMA_HOME ?? join(homedir(), ".ogma"),
   );
   try {
     const rows =
@@ -90,7 +90,7 @@ export async function exportSavedSession(options: {
   sessionId?: string;
   signal: AbortSignal;
 }) {
-  const home = options.home ?? join(homedir(), ".hikaro");
+  const home = options.home ?? join(homedir(), ".ogma");
   const cwd = resolve(options.cwd);
   const store = await openSavedStore(home);
   if (!store) throw Error("No saved sessions in this data directory");

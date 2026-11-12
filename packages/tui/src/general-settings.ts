@@ -1,8 +1,8 @@
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import type { TuiPreferences } from "./preferences.ts";
 import { errorMessage } from "../../core/src/util.ts";
 export async function openGeneralSettings(
-  view: HikaroView,
+  view: OgmaView,
   current: TuiPreferences,
   apply: (next: TuiPreferences) => Promise<void>,
 ) {

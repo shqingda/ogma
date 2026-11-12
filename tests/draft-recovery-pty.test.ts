@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("recovers crash and Ctrl+D drafts with --continue and clears only after submission in the real TUI", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-crash-draft-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-crash-draft-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   const store = await SQLiteStore.open(join(home, "sessions.sqlite"));

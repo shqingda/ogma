@@ -13,7 +13,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 import type { AgentEvent } from "../packages/core/src/types.ts";
 
 it("edits, prioritizes and removes steering through attached TUI before the next model turn", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-steering-pty-")),
+  const home = await mkdtemp(join(tmpdir(), "ogma-steering-pty-")),
     cwd = join(home, "workspace");
   await mkdir(cwd);
   const inputs: string[][] = [];
@@ -192,7 +192,7 @@ it("edits, prioritizes and removes steering through attached TUI before the next
 }, 35000);
 
 it("restores steering after SIGKILL in the built TUI and applies only the explicitly confirmed item", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-steering-restart-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-steering-restart-"));
   const cwd = join(home, "workspace"),
     cli = cliBin();
   await mkdir(cwd);

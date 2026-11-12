@@ -97,7 +97,7 @@ Native macOS Terminal control was unavailable under the computer-use policy. Nat
 
 Shared selection completion in `ModelPanel` and terminal text sanitization across the message view and picker. The existing `sanitize` export remains available from the TUI entry point. Control-character filtering, selection result fields and pending-state clearing order are preserved.
 
-Workspace: `/Users/shqingda/Projects/hikaro`, macOS, Node **26.11.1**, installed local Vitest. Each command below ran once for its corresponding code increment.
+Workspace: `/Users/shqingda/Projects/ogma`, macOS, Node **26.11.1**, installed local Vitest. Each command below ran once for its corresponding code increment.
 
 | Command / filter                                                                                                                                                                                                                                     | Result                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -111,7 +111,7 @@ Targeted formatting and diff whitespace checks passed. No full suite, build, ben
 
 ## Current delivery scope
 
-- Independent agent core and fullscreen TUI. Hikaro uses the `pi-ai` and `pi-tui` libraries only; the Pi process integration was removed on 2026-11-11.
+- Independent agent core and fullscreen TUI. Ogma uses the `pi-ai` and `pi-tui` libraries only; the Pi process integration was removed on 2026-11-11.
 - Cloud configuration remains optional. Configuration sync is not implemented; sync, distribution and remote connection scope still needs a decision.
 - Native provider PTC, automatic cross-provider fallback, advanced plugin UI, browser/index expansion remain optional. They are not core TUI acceptance gates.
 
@@ -129,7 +129,7 @@ The JSON records Node **24.21.0**, **30** launches, warm OS caches and the defau
 
 The previous documentation's p50 **121 ms** and p95 **124 ms** do not match the available raw artifact. They have been replaced by the artifact values, rather than treated as a separate verified run. Recent changes have not been remeasured.
 
-`scripts/bench.mjs` writes `artifacts/benchmark.json`. Its default mode is offline demo; `HIKARO_BENCH_LIVE=1` loads the configured default provider catalog. Benchmarks require a separate plan for a concrete bottleneck and are not part of documentation verification.
+`scripts/bench.mjs` writes `artifacts/benchmark.json`. Its default mode is offline demo; `OGMA_BENCH_LIVE=1` loads the configured default provider catalog. Benchmarks require a separate plan for a concrete bottleneck and are not part of documentation verification.
 
 ## Performance targets: not completed measurements
 
@@ -171,7 +171,7 @@ New implementation and verification results must record the affected path/filter
 
 ## Current targeted verification: 2026-10-13
 
-Workspace: Hikaro on macOS; Node **26.11.1**, pnpm **12.11.2**. The three new scenarios use a local SSE fixture and isolated profiles. No real account or external network was used.
+Workspace: Ogma on macOS; Node **26.11.1**, pnpm **12.11.2**. The three new scenarios use a local SSE fixture and isolated profiles. No real account or external network was used.
 
 | Run / filter in `tests/pty.test.ts`                                            | Result                        | Change before the next run                                                              |
 | ------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------- |

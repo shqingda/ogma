@@ -25,7 +25,7 @@ import { openSessions } from "../packages/tui/src/sessions.ts";
 import { openGeneralSettings } from "../packages/tui/src/general-settings.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import type { ModelSelection } from "../packages/core/src/types.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 import type { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
 
 // Exercise the real provider adapter. Replace only catalog and network I/O.
@@ -138,7 +138,7 @@ afterEach(async () => {
     await rm(folder, { recursive: true, force: true });
 });
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-session-settings-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-session-settings-"));
   folders.push(home);
   const cwd = join(home, "workspace");
   await mkdir(cwd);
@@ -381,7 +381,7 @@ it("routes active, default, and Ctrl+S settings to distinct save actions", async
       setError(error: string) {
         throw Error(error);
       },
-    } as unknown as HikaroView;
+    } as unknown as OgmaView;
     const catalog = {
       capabilities: async () => ({
         contextWindow: 128000,
@@ -602,7 +602,7 @@ it("uses Delete in the session picker and deletes only after confirmation", asyn
     setError(error: string) {
       throw Error(error);
     },
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   await openSessions(
     view,
     () => "a",
@@ -865,7 +865,7 @@ it("paginates sessions and exposes rename in the session picker", async () => {
     setError(error: string) {
       throw Error(error);
     },
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   await openSessions(
     view,
     () => "id0",
@@ -908,7 +908,7 @@ it("saves general settings immediately and restores them on startup", async () =
     setError(error: string) {
       throw Error(error);
     },
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   await openGeneralSettings(view, defaultTuiPreferences, async (next) => {
     await saveTuiPreferences(home, next);
     saved.push(next);

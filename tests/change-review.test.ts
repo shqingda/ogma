@@ -17,7 +17,7 @@ afterEach(async () => {
     await rm(path, { recursive: true, force: true });
 });
 async function fixture() {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "hikaro-changes-")));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "ogma-changes-")));
   folders.push(root);
   const journal = new ChangeJournal(join(root, "data"));
   return {

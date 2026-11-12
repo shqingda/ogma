@@ -32,13 +32,13 @@ jobs:
           node --version
           command -v rg || brew install ripgrep
       - name: Install source dependencies into an empty store
-        run: pnpm install --frozen-lockfile --store-dir "$RUNNER_TEMP/hikaro-pnpm-store"
+        run: pnpm install --frozen-lockfile --store-dir "$RUNNER_TEMP/ogma-pnpm-store"
       - name: Check, build and install candidate locally
         run: pnpm release:pack
       - name: Retain verified candidate and reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hikaro-darwin-arm64-${{ github.sha }}
+          name: ogma-darwin-arm64-${{ github.sha }}
           path: artifacts/release/
           if-no-files-found: error
           retention-days: 14

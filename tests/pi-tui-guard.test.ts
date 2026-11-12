@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { TUI_KEYBINDINGS } from "@earendil-works/pi-tui/dist/keybindings.js";
 
-/** Guards against pi-tui upgrades silently breaking what Hikaro relies on. */
+/** Guards against pi-tui upgrades silently breaking what Ogma relies on. */
 
 const kernel = join("packages", "tui", "src", "kernel.ts");
 const vendor = join("packages", "tui", "src", "vendor", "pi-tui");
@@ -37,7 +37,7 @@ it("vendors the editor from the installed pi-tui version", () => {
   expect(recorded).toBe(installed);
 });
 
-it("still defines the keybinding IDs Hikaro uses", () => {
+it("still defines the keybinding IDs Ogma uses", () => {
   for (const id of [
     "tui.editor.undo",
     "tui.editor.cursorUp",

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { Runtime } from "../packages/runtime/src/index.ts";
 it("persists read-only planning, blocks writes and replacement tools even with full access, and binds approval to a revision", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plan-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plan-"));
   const options = {
     home,
     cwd: home,

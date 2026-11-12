@@ -87,7 +87,7 @@ export class ContextUsageBlock implements Component {
         label: "Reply reserve",
         tokens: reserve,
         glyph: "◊",
-        tone: (t: string) => paint(t, "196;85;72", "196;85;72"),
+        tone: (t: string) => paint(t, "122;168;234", "43;95;166"),
         detail: "output and safety margin",
       },
       { label: "Free", tokens: free, glyph: "◇", tone: muted },

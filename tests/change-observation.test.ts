@@ -13,7 +13,7 @@ import { ChangeObservations } from "../packages/tools/src/change-observations.ts
 import * as secureFiles from "../packages/tools/src/secure-files.ts";
 
 it("records bounded text changes without following links or exposing sensitive and ignored files", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-observe-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-observe-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   await writeFile(join(cwd, ".ignore"), "ignored.txt\n");
@@ -71,7 +71,7 @@ it("records bounded text changes without following links or exposing sensitive a
 it("marks omitted large files and never turns missing evidence into a deletion", async () => {
   const { truncate, realpath } = await import("node:fs/promises");
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-observe-limits-")),
+    await mkdtemp(join(tmpdir(), "ogma-observe-limits-")),
   );
   const cwd = join(home, "work");
   await mkdir(cwd);
@@ -100,7 +100,7 @@ it("marks omitted large files and never turns missing evidence into a deletion",
 });
 
 it("discards provisional batch data and cannot infer changes from an interrupted inventory", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-observe-interrupted-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-observe-interrupted-"));
   const cwd = join(home, "work");
   await mkdir(cwd);
   await writeFile(join(cwd, "edited.txt"), "before");
@@ -132,7 +132,7 @@ it("discards provisional batch data and cannot infer changes from an interrupted
 });
 
 it("observes multiple small-file batches and retains the 16 MiB single-file boundary", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-observe-batches-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-observe-batches-"));
   const cwd = join(home, "work");
   await mkdir(cwd);
   const small = Array.from({ length: 101 }, (_, i) =>
@@ -175,7 +175,7 @@ it("observes multiple small-file batches and retains the 16 MiB single-file boun
 });
 
 it("shares the 64 MiB byte budget across both snapshots without fabricating deletions", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-observe-total-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-observe-total-"));
   const cwd = join(home, "work");
   await mkdir(cwd);
   const paths = Array.from({ length: 17 }, (_, i) =>

@@ -1,4 +1,4 @@
-// HIKARO: kernel imports go through ../../kernel.ts (see README.md in this folder).
+// OGMA: kernel imports go through ../../kernel.ts (see README.md in this folder).
 import {
 	type AutocompleteProvider,
 	type AutocompleteSuggestions,
@@ -395,7 +395,7 @@ export class Editor implements Component, Focusable {
 	}
 
 	/** Segment text with paste-marker awareness, only merging markers with valid IDs. */
-	// HIKARO: protected (upstream: private) so ActivityEditor can merge image tokens.
+	// OGMA: protected (upstream: private) so ActivityEditor can merge image tokens.
 	protected segment(text: string, mode: "word" | "grapheme"): Iterable<Intl.SegmentData> {
 		return segmentWithMarkers(text, mode === "word" ? wordSegmenter : graphemeSegmenter, this.validPasteIds());
 	}

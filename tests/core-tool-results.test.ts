@@ -48,7 +48,7 @@ const provider: ProviderAdapter = {
   },
 };
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "hikaro-tool-results-"));
+  const directory = await mkdtemp(join(tmpdir(), "ogma-tool-results-"));
   const database = join(directory, "sessions.sqlite");
   const store = await SQLiteStore.open(database);
   fixtures.push({ store, directory });

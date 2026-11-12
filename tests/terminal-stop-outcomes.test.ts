@@ -38,7 +38,7 @@ vi.mock("node:child_process", async (original) => {
 });
 
 it("confirms descendant termination even when the PTY leader exits first", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-terminal-stop-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-terminal-stop-"));
   const marker = join(home, "child-pid");
   const script = `process.on('SIGTERM',()=>{});process.on('SIGHUP',()=>{});require('node:fs').writeFileSync(${JSON.stringify(marker)},String(process.pid));setInterval(()=>{},1000)`;
   const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
@@ -138,7 +138,7 @@ it("reports a failed stop and allows retry without claiming exit", async () => {
 it.skipIf(process.platform !== "darwin").each(["stop", "natural exit"])(
   "reports an observed detached child after PTY %s without signaling it",
   async (outcome) => {
-    const home = await mkdtemp(join(tmpdir(), "hikaro-terminal-detached-"));
+    const home = await mkdtemp(join(tmpdir(), "ogma-terminal-detached-"));
     const marker = join(home, "child-pid");
     const exitMarker = join(home, "exit-parent");
     const script = `

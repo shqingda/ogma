@@ -20,7 +20,7 @@ import { SharedHostClient } from "../packages/host/src/client.ts";
 
 it("confirms and cancels redo through built attached TUI and preserves later edits", async () => {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-attached-redo-")),
+    await mkdtemp(join(tmpdir(), "ogma-attached-redo-")),
   );
   const cwd = join(home, "workspace");
   await mkdir(cwd);

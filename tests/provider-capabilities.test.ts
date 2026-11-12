@@ -20,7 +20,7 @@ afterEach(async () => {
     await rm(home, { recursive: true, force: true });
 });
 async function home() {
-  const value = await mkdtemp(join(tmpdir(), "hikaro-capabilities-"));
+  const value = await mkdtemp(join(tmpdir(), "ogma-capabilities-"));
   homes.push(value);
   return value;
 }

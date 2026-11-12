@@ -8,7 +8,7 @@ import { stripVTControlCharacters } from "node:util";
 
 const exec = promisify(execFile);
 const root = resolve(import.meta.dirname, "..");
-const temporary = await mkdtemp(join(tmpdir(), "hikaro-install-"));
+const temporary = await mkdtemp(join(tmpdir(), "ogma-install-"));
 const checkout = join(temporary, "source");
 try {
   // Copy only tracked source: never reuse node_modules, dist, credentials or
@@ -20,7 +20,7 @@ try {
     await copyFile(join(root, file), target);
   }
   for (const args of [
-    ["install", "--frozen-lockfile", "--filter", "hikaro"],
+    ["install", "--frozen-lockfile", "--filter", "ogma"],
     ["typecheck"],
     ["build"],
   ]) {
@@ -45,7 +45,7 @@ try {
   const terminal = spawn(
     process.execPath,
     [
-      join(checkout, "dist/hikaro.mjs"),
+      join(checkout, "dist/ogma.mjs"),
       "--demo",
       "--new",
       "--home",

@@ -53,7 +53,7 @@ import { sanitize } from "./text.ts";
 import { stripVTControlCharacters } from "node:util";
 
 // Used only inside super.render(); never returned to the terminal.
-const bottomBoundary = "\0hikaro-editor-bottom\0";
+const bottomBoundary = "\0ogma-editor-bottom\0";
 
 /** The vendored editor keeps editing and completion; this viewport owns the visible chrome and rows. */
 export class ActivityEditor extends Editor {

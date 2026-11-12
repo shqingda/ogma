@@ -64,7 +64,7 @@ it("copies a pasted image so a vanished screenshot can still be sent", async () 
   const { join, relative } = await import("node:path");
   const { tmpdir } = await import("node:os");
   const { stashImage } = await import("../packages/tui/src/image-stash.ts");
-  const root = mkdtempSync(join(tmpdir(), "hikaro-stash-"));
+  const root = mkdtempSync(join(tmpdir(), "ogma-stash-"));
   try {
     const source = join(
       root,

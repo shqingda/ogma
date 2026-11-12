@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { pluginResult } from "../../../packages/tui/src/plugin-execution.ts";
 import type { ClientConnection } from "../../../packages/client-core/src/connection.ts";
 import type { ClientFiles } from "../../../packages/host/src/client-files.ts";
-import type { HikaroView } from "../../../packages/tui/src/index.ts";
+import type { OgmaView } from "../../../packages/tui/src/index.ts";
 import type {
   Session,
   ModelSelection,
@@ -39,7 +39,7 @@ export class AttachedNavigation {
   }
   constructor(
     private client: ClientConnection,
-    private view: HikaroView,
+    private view: OgmaView,
     private files: ClientFiles,
     private preferences: TuiPreferences,
     private catalog: () => Promise<ProviderCatalog>,
@@ -443,7 +443,7 @@ export class AttachedNavigation {
                 : "logout",
           ...(arg && command !== "/model" ? { provider: arg.trim() } : {}),
           current: this.client.state.session?.modelSelection,
-          ownerLabel: "Local Keychain · shared Hikaro host home",
+          ownerLabel: "Local Keychain · shared Ogma host home",
           switchBlockedReason: () =>
             !this.client.state.canAct
               ? "Host is disconnected or synchronizing."

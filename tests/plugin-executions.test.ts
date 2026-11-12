@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Runtime } from "../packages/runtime/src/index.ts";
 
 it("cancels only the owned plugin invocation and holds its lease until code settles", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plugin-cancel-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plugin-cancel-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,
@@ -83,7 +83,7 @@ it("cancels only the owned plugin invocation and holds its lease until code sett
 });
 
 it("accepts cancellation while the final checkpoint is still pending", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plugin-checkpoint-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plugin-checkpoint-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,
@@ -152,7 +152,7 @@ it("accepts cancellation while the final checkpoint is still pending", async () 
 it.each(["message", "plugin.end"])(
   "rejects cancellation while persisting %s in the committing phase",
   async (blockedType) => {
-    const home = await mkdtemp(join(tmpdir(), "hikaro-plugin-commit-"));
+    const home = await mkdtemp(join(tmpdir(), "ogma-plugin-commit-"));
     const runtime = await Runtime.open({
       home,
       cwd: home,
@@ -229,7 +229,7 @@ it("cancels through the host control lane without replaying the invocation", asy
   const { writeFile, readFile } = await import("node:fs/promises");
   const { serveSharedHost } = await import("../packages/cli/src/shared-host.ts");
   const { SharedHostClient } = await import("../packages/host/src/client.ts");
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plugin-rpc-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plugin-rpc-"));
   await writeFile(
     join(home, "plugin.mjs"),
     `import { writeFile } from 'node:fs/promises'; export default {id:'cancel-proof',apiVersion:1,setup(api){api.registerCommand('wait',async (_,ctx)=>{const done=new Promise(resolve=>ctx.signal.addEventListener('abort',()=>resolve('late-result'),{once:true})); await writeFile(${JSON.stringify(join(home, "started"))},'ready'); return done;})}}`,
@@ -282,7 +282,7 @@ it("cancels through the host control lane without replaying the invocation", asy
 });
 
 it("accepts cancellation that arrives before the invocation acquires its lease", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-plugin-early-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-plugin-early-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,

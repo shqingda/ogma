@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Runtime } from "../packages/runtime/src/index.ts";
 it("aggregates only persisted descendants and makes their edits read-only after restart", async () => {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-review-tree-")),
+    await mkdtemp(join(tmpdir(), "ogma-review-tree-")),
   );
   const cwd = join(home, "work");
   await mkdir(cwd);

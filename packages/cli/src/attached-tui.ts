@@ -9,7 +9,7 @@ import { ClientFiles } from "../../../packages/host/src/client-files.ts";
 import { ClientConnection } from "../../../packages/client-core/src/connection.ts";
 import { rpcTransientMethods } from "../../protocol/src/contracts.ts";
 import type {
-  HikaroView,
+  OgmaView,
   HistoryDirection,
 } from "../../../packages/tui/src/index.ts";
 import { DraftSaver } from "../../../packages/tui/src/drafts.ts";
@@ -327,7 +327,7 @@ async function createAttachedSession(
           clientId: options.clientId ?? "main",
         }),
   );
-  const { HikaroView } = ui;
+  const { OgmaView } = ui;
   const { AttachedWorkflows } = workflowsModule;
   const files = await ClientFiles.open(
     transport.endpoint.home,
@@ -347,7 +347,7 @@ async function createAttachedSession(
   });
   const preferences = owner.preferences();
   const tui = owner.tui;
-  let view: HikaroView;
+  let view: OgmaView;
   let workflows: AttachedWorkflows | undefined;
   let navigation:
     import("./attached-navigation.ts").AttachedNavigation | undefined;
@@ -696,7 +696,7 @@ async function createAttachedSession(
       await transport.close();
     }
   };
-  view = new HikaroView(tui, {
+  view = new OgmaView(tui, {
     active: false,
     cwd: transport.endpoint.cwd,
     model: "shared host",

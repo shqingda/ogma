@@ -22,7 +22,7 @@ async function open(path: string) {
   return store;
 }
 async function fixture() {
-  const workspace = await mkdtemp(join(tmpdir(), "hikaro-receipts-"));
+  const workspace = await mkdtemp(join(tmpdir(), "ogma-receipts-"));
   directories.push(workspace);
   const path = join(workspace, "sessions.sqlite");
   const store = await open(path);

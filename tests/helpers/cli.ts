@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
 
-/** The built CLI that PTY suites drive. `HIKARO_TEST_BIN` points at a packaged candidate. */
+/** The built CLI that PTY suites drive. `OGMA_TEST_BIN` points at a packaged candidate. */
 export const cliBin = () =>
-  resolve(process.env.HIKARO_TEST_BIN ?? "dist/hikaro.mjs");
+  resolve(process.env.OGMA_TEST_BIN ?? "dist/ogma.mjs");

@@ -6,7 +6,7 @@ import { Runtime } from "../packages/runtime/src/index.ts";
 import type { ToolContext } from "../packages/core/src/types.ts";
 import { executionItems } from "../packages/runtime/src/execution-items.ts";
 it("retains a real child outcome under its parent and rejects cross-session control", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-children-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-children-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,
@@ -42,7 +42,7 @@ it("retains a real child outcome under its parent and rejects cross-session cont
 });
 
 it("lists nested child agents under the root session in tree order", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-children-tree-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-children-tree-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,
@@ -109,7 +109,7 @@ it("lists nested child agents under the root session in tree order", async () =>
 });
 
 it("restores finished and interrupted child agents from storage after restart", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-children-restore-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-children-restore-"));
   const open = () =>
     Runtime.open({ home, cwd: home, demo: true, approve: async () => true });
   let runtime = await open();

@@ -18,7 +18,7 @@ const { releaseManifest } = release;
 test("release package has explicit platform, executable and production-only dependencies", () => {
   const result = releaseManifest(
     {
-      name: "hikaro",
+      name: "ogma",
       version: "0.1.0",
       engines: { node: ">=26.12.1" },
       dependencies: { foo: "1.2.3", zod: "4.6.7" },
@@ -35,8 +35,8 @@ test("release package has explicit platform, executable and production-only depe
   });
   assert.equal(result.devDependencies, undefined);
   assert.deepEqual(result.bin, {
-    hikaro: "dist/hikaro.mjs",
-    hk: "dist/hikaro.mjs",
+    ogma: "dist/ogma.mjs",
+    og: "dist/ogma.mjs",
   });
   assert.equal(result.scripts.postinstall, "node postinstall.mjs");
   assert.equal(result.private, true);
@@ -51,7 +51,7 @@ test("release package has explicit platform, executable and production-only depe
 });
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "hikaro-package-test-"));
+  const root = await mkdtemp(join(tmpdir(), "ogma-package-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const stage = join(root, "stage");
   const debug = join(root, "debug");
@@ -66,7 +66,7 @@ test("the packed release retains only its target PTY prebuild and separates exac
   const { root, stage, debug, write } = await fixture(t);
   const manifest = releaseManifest(
     {
-      name: "hikaro-package-fixture",
+      name: "ogma-package-fixture",
       version: "0.0.0",
       dependencies: { "node-pty": "1.1.0", zod: "4.6.7" },
     },
@@ -83,8 +83,8 @@ test("the packed release retains only its target PTY prebuild and separates exac
     }),
   );
   await write(
-    "dist/hikaro.mjs",
-    'console.log("ready");\n//# sourceMappingURL=hikaro.mjs.map\n',
+    "dist/ogma.mjs",
+    'console.log("ready");\n//# sourceMappingURL=ogma.mjs.map\n',
   );
   const map = JSON.stringify({
     version: 3,
@@ -93,7 +93,7 @@ test("the packed release retains only its target PTY prebuild and separates exac
     names: [],
     mappings: "AAAA",
   });
-  await write("dist/hikaro.mjs.map", map);
+  await write("dist/ogma.mjs.map", map);
   await write("dist/nested/chunk.mjs.map", "nested map");
   await write(
     "node_modules/node-pty/package.json",
@@ -134,14 +134,14 @@ test("the packed release retains only its target PTY prebuild and separates exac
     (await readdir(join(stage, "node_modules/node-pty/prebuilds"))).sort(),
     ["README.md", "darwin-arm64"],
   );
-  assert.equal(await readFile(join(debug, "dist/hikaro.mjs.map"), "utf8"), map);
-  await assert.rejects(stat(join(stage, "dist/hikaro.mjs.map")), {
+  assert.equal(await readFile(join(debug, "dist/ogma.mjs.map"), "utf8"), map);
+  await assert.rejects(stat(join(stage, "dist/ogma.mjs.map")), {
     code: "ENOENT",
   });
   assert.equal(
     execFileSync(
       process.execPath,
-      ["--enable-source-maps", "dist/hikaro.mjs"],
+      ["--enable-source-maps", "dist/ogma.mjs"],
       { cwd: stage, encoding: "utf8" },
     ).trim(),
     "ready",
@@ -201,11 +201,11 @@ test("the packed release retains only its target PTY prebuild and separates exac
   assert.equal(debugManifest.release.sha256, sha256);
   assert.equal(debugManifest.release.sourceCommit, "abc123");
   assert.equal(
-    debugManifest.files["dist/hikaro.mjs.map"],
+    debugManifest.files["dist/ogma.mjs.map"],
     createHash("sha256").update(map).digest("hex"),
   );
   assert.equal(
-    execFileSync("tar", ["-xOf", metadata.artifact, "dist/hikaro.mjs.map"], {
+    execFileSync("tar", ["-xOf", metadata.artifact, "dist/ogma.mjs.map"], {
       encoding: "utf8",
     }),
     map,

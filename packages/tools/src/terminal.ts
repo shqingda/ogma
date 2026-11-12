@@ -130,7 +130,7 @@ export function terminalPlugin(
   manager = new TerminalManager(),
 ): Plugin {
   return {
-    id: "hikaro.terminal",
+    id: "ogma.terminal",
     apiVersion: 1,
     setup(host) {
       const terminals = manager.records;

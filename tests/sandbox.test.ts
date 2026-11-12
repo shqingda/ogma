@@ -6,7 +6,7 @@ import { runProcess } from "../packages/tools/src/index.ts";
 it.skipIf(process.platform !== "darwin")(
   "sandbox reads/writes workspace files and denies a sibling directory",
   async () => {
-    const root = await mkdtemp(join(tmpdir(), "hikaro-sandbox-"));
+    const root = await mkdtemp(join(tmpdir(), "ogma-sandbox-"));
     const workspace = join(root, "workspace");
     const { mkdir } = await import("node:fs/promises");
     await mkdir(workspace);

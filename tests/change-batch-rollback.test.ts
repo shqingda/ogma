@@ -48,7 +48,7 @@ it("selects committed changes from newest through the chosen one", () => {
 
 it("rolls back several files in reverse order and stops at the first conflict", async () => {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-batch-rollback-")),
+    await mkdtemp(join(tmpdir(), "ogma-batch-rollback-")),
   );
   try {
     const journal = new ChangeJournal(join(root, "journal"));
@@ -120,7 +120,7 @@ it("stops before the next change once cancelled", async () => {
 
 it("groups recorded edits by run and rolls back only the chosen run", async () => {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-run-rollback-")),
+    await mkdtemp(join(tmpdir(), "ogma-run-rollback-")),
   );
   try {
     const journal = new ChangeJournal(join(root, "journal"));
@@ -164,7 +164,7 @@ it("groups recorded edits by run and rolls back only the chosen run", async () =
 
 it("keeps creation order for edits recorded within the same millisecond", async () => {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-change-order-")),
+    await mkdtemp(join(tmpdir(), "ogma-change-order-")),
   );
   const now = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
   try {

@@ -25,7 +25,7 @@ afterEach(async () => {
 
 async function fixture() {
   const home = await fs.realpath(
-    await fs.mkdtemp(join(tmpdir(), "hikaro-path-race-")),
+    await fs.mkdtemp(join(tmpdir(), "ogma-path-race-")),
   );
   folders.push(home);
   const cwd = join(home, "workspace");
@@ -62,7 +62,7 @@ async function fixture() {
     return tool.execute(tool.schema.parse(args), context);
   };
   const swap = async () => {
-    // Run the attacker in a separate process; it does not share Hikaro's locks.
+    // Run the attacker in a separate process; it does not share Ogma's locks.
     await run(process.execPath, [
       "--input-type=module",
       "-e",

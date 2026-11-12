@@ -59,7 +59,7 @@ it("leaves no MCP tools after failed discovery and permits a clean retry", async
 });
 
 it("discovers MCP tools lazily and preserves structured content", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "hikaro-mcp-"));
+  const dir = await mkdtemp(join(tmpdir(), "ogma-mcp-"));
   const server = join(dir, "server.mjs");
   await writeFile(
     server,

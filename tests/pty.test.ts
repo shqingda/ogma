@@ -11,7 +11,7 @@ import { stripVTControlCharacters } from "node:util";
 import type { AgentEvent, Message } from "../packages/core/src/types.ts";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 it("enters fullscreen, handles Unicode and restores terminal on exit", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-pty-"));
   try {
     await new Promise<void>((done, reject) => {
       const child = spawn(
@@ -100,7 +100,7 @@ async function withCriticalTui(
   }) => Promise<(db: DatabaseSync) => void>,
   seedSessions = false,
 ) {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-critical-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-critical-pty-"));
   const cwd = join(home, "workspace");
   const requests: FixtureRequest[] = [];
   let deliver: ((request: FixtureRequest) => void) | undefined;

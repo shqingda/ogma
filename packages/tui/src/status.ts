@@ -26,7 +26,7 @@ export function renderHeader(status: ViewStatus, width: number, attention = 0) {
     ? `  ${accent(`! ${attention} needs attention · Ctrl+O`)}`
     : "";
   const room = Math.max(0, width - 2 - visibleWidth(badge));
-  const title = accent(bold("hikaro"));
+  const title = accent(bold("ogma"));
   const workspace = single(
     status.cwd.replace(/\/$/, "").split("/").at(-1) ?? "",
   );

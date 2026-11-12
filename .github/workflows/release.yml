@@ -36,23 +36,23 @@ jobs:
           test "${GITHUB_REF_NAME}" = "v$version"
           test -s "docs/releases/${GITHUB_REF_NAME}.md"
           command -v rg || brew install ripgrep
-      - run: pnpm install --frozen-lockfile --store-dir "$RUNNER_TEMP/hikaro-pnpm-store"
+      - run: pnpm install --frozen-lockfile --store-dir "$RUNNER_TEMP/ogma-pnpm-store"
       - name: Build standalone CLI
         run: pnpm release:cli
       - name: Install from the built files and run the installed CLI
         run: |
           out=artifacts/release/cli
-          (cd $out && shasum -a 256 -c hikaro-*-SHA256SUMS.txt)
+          (cd $out && shasum -a 256 -c ogma-*-SHA256SUMS.txt)
           python3 -m http.server 8765 --bind 127.0.0.1 --directory $out &
           server=$!
           sleep 1
           export HOME="$RUNNER_TEMP/install-home"
           mkdir -p "$HOME"
           curl -fsSL http://127.0.0.1:8765/install.sh |
-            HIKARO_DOWNLOAD_BASE=http://127.0.0.1:8765 HIKARO_NO_MODIFY_PATH=1 sh
+            OGMA_DOWNLOAD_BASE=http://127.0.0.1:8765 OGMA_NO_MODIFY_PATH=1 sh
           version=$(node -p 'require("./package.json").version')
-          test "$(env -i HOME=$HOME PATH=/usr/bin:/bin $HOME/.local/bin/hk --version)" = "hikaro $version"
-          env -i HOME=$HOME PATH=/usr/bin:/bin $HOME/.local/bin/hikaro --help > /dev/null
+          test "$(env -i HOME=$HOME PATH=/usr/bin:/bin $HOME/.local/bin/og --version)" = "ogma $version"
+          env -i HOME=$HOME PATH=/usr/bin:/bin $HOME/.local/bin/ogma --help > /dev/null
           kill $server
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -79,12 +79,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist-release
-          sha256sum -c hikaro-*-SHA256SUMS.txt
+          sha256sum -c ogma-*-SHA256SUMS.txt
           # The notes file's first heading becomes the release title.
           notes="$GITHUB_WORKSPACE/docs/releases/${GITHUB_REF_NAME}.md"
           title=$(sed -n '1s/^# //p' "$notes")
           sed '1,2d' "$notes" > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest \
-            install.sh latest-darwin-arm64.txt hikaro-*-darwin-arm64.tar.gz \
-            hikaro-*-SHA256SUMS.txt
+            install.sh latest-darwin-arm64.txt ogma-*-darwin-arm64.tar.gz \
+            ogma-*-SHA256SUMS.txt

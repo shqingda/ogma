@@ -9,7 +9,7 @@ import { ChangeReview } from "../packages/runtime/src/change-review.ts";
 const session = "fixed-history";
 const digest = createHash("sha256").update(session).digest("hex");
 const home = await realpath(
-  await mkdtemp(join(tmpdir(), "hikaro-history-bench-")),
+  await mkdtemp(join(tmpdir(), "ogma-history-bench-")),
 );
 const journalDir = join(home, "changes", digest);
 const observationDir = join(home, "observations", digest);

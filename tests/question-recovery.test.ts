@@ -6,7 +6,7 @@ import { Runtime } from "../packages/runtime/src/index.ts";
 import { RpcWorkflows } from "../packages/cli/src/rpc-workflows.ts";
 
 it("restores unanswered questions by identity and saves answers once without executing", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-question-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-question-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,
@@ -75,7 +75,7 @@ it("restores unanswered questions by identity and saves answers once without exe
 });
 
 it("rechecks current scoped access, preserves questions on close and persists dismissal", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-question-access-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-question-access-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,

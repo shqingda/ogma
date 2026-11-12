@@ -22,7 +22,7 @@ afterEach(async () => {
 
 async function fixtureDirectory() {
   // Keep Node's external package lookup in the installed repository graph.
-  const directory = await mkdtemp(resolve(".hikaro-build-test-"));
+  const directory = await mkdtemp(resolve(".ogma-build-test-"));
   directories.push(directory);
   return directory;
 }
@@ -154,10 +154,10 @@ describe("production startup packaging", () => {
     ]) {
       const { stdout, stderr } = await execute(
         process.execPath,
-        [join(directory, "hikaro.mjs"), "--help"],
+        [join(directory, "ogma.mjs"), "--help"],
         { env },
       );
-      expect(stdout).toContain("Usage: hikaro");
+      expect(stdout).toContain("Usage: ogma");
       expect(stderr).toBe("");
     }
     const cache = join(directory, "empty-cache");
@@ -168,10 +168,10 @@ describe("production startup packaging", () => {
     delete env.NODE_DISABLE_COMPILE_CACHE;
     const { stdout } = await execute(
       process.execPath,
-      [join(directory, "hikaro.mjs"), "--help"],
+      [join(directory, "ogma.mjs"), "--help"],
       { env },
     );
-    expect(stdout).toContain("Usage: hikaro");
+    expect(stdout).toContain("Usage: ogma");
     expect((await readdir(cache, { recursive: true })).length).toBeGreaterThan(
       0,
     );
@@ -219,7 +219,7 @@ it("reports the packaged version without loading application chunks or creating 
   const resultBuild = await build({ ...cliBuildOptions(), outdir: directory });
   // Keep shared constants, remove the lazy application entry itself.
   const launcher = Object.entries(resultBuild.metafile!.outputs).find(
-    ([file]) => file.endsWith("/hikaro.mjs"),
+    ([file]) => file.endsWith("/ogma.mjs"),
   )![1];
   const applicationImports = launcher.imports.filter(
     (entry) => entry.kind === "dynamic-import",
@@ -229,9 +229,9 @@ it("reports the packaged version without loading application chunks or creating 
   const source = JSON.parse(await readFile("package.json", "utf8"));
   const result = await execute(
     process.execPath,
-    [join(directory, "hikaro.mjs"), "--version"],
+    [join(directory, "ogma.mjs"), "--version"],
     { cwd: directory },
   );
-  expect(result.stdout.trim()).toBe(`hikaro ${source.version}`);
+  expect(result.stdout.trim()).toBe(`ogma ${source.version}`);
   expect(result.stderr).toBe("");
 });

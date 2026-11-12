@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 it("rolls back several model edits to a chosen point from the TUI", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-batch-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-batch-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   await writeFile(join(cwd, "sample.txt"), "original");
@@ -91,7 +91,7 @@ it("rolls back several model edits to a chosen point from the TUI", async () => 
   const marks: string[] = [];
   const mark = (step: string) => {
     marks.push(`${step} @${Date.now() - started}ms`);
-    if (process.env.HIKARO_PTY_TRACE) console.error(marks.at(-1));
+    if (process.env.OGMA_PTY_TRACE) console.error(marks.at(-1));
   };
   const watchers = new Set<() => void>();
   const exited = new Promise<number>((done) =>

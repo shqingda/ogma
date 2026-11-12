@@ -49,16 +49,16 @@ pnpm install
 pnpm build
 pnpm bench                  # 3 次预热 + 30 次独立进程启动，各测 20 次输入回显
 pnpm bench:check            # 相同工作负载；任何性能门槛失败则返回非零
-HIKARO_BENCH_CACHE=warm pnpm bench:check # 单独测共享编译缓存；不可替代默认冷缓存门槛
-HIKARO_BENCH_CACHE=disabled pnpm bench # 单独测 Node 缓存关闭时的启动
+OGMA_BENCH_CACHE=warm pnpm bench:check # 单独测共享编译缓存；不可替代默认冷缓存门槛
+OGMA_BENCH_CACHE=disabled pnpm bench # 单独测 Node 缓存关闭时的启动
 pnpm bench:attach:check     # 30 次附着 warm host；同时报告 TUI、host 与总 RSS
 pnpm bench:harness          # 1 次预热 + 3 次 SQLite/core 工作负载
 pnpm bench:harness:check    # 固定工作负载与最小采样数，不允许缩小数据量绕过门槛
 ```
 
-默认输出 `artifacts/benchmark.json` 和 `artifacts/benchmark-harness.json`，包括原始样本、环境、Git revision/dirty、门槛结果和测量限制。启动报告记录全部运行时 bundle／worker／安全 helper 的 SHA-256 和汇总指纹，避免小 launcher 不变却实际代码不同的对照。输出目录默认被 Git 忽略；可用 `HIKARO_BENCH_OUTPUT`／`HIKARO_HARNESS_OUTPUT` 保存对照报告。
+默认输出 `artifacts/benchmark.json` 和 `artifacts/benchmark-harness.json`，包括原始样本、环境、Git revision/dirty、门槛结果和测量限制。启动报告记录全部运行时 bundle／worker／安全 helper 的 SHA-256 和汇总指纹，避免小 launcher 不变却实际代码不同的对照。输出目录默认被 Git 忽略；可用 `OGMA_BENCH_OUTPUT`／`OGMA_HARNESS_OUTPUT` 保存对照报告。
 
-默认 `HIKARO_BENCH_CACHE=cold`：每个独立进程获得新的空 V8 编译缓存目录，仍先做 3 次 OS／文件缓存预热，再测 30 次。`warm` 使用一个隔离缓存目录，`disabled` 显式禁用编译缓存。每种模式还保留一次预热前的 `firstLaunch`，作为空缓存首次运行样本；单一样本不构成 p95，也不声称冷磁盘／重启系统后首次运行。临时缓存不复用或删除用户的 Node 缓存。
+默认 `OGMA_BENCH_CACHE=cold`：每个独立进程获得新的空 V8 编译缓存目录，仍先做 3 次 OS／文件缓存预热，再测 30 次。`warm` 使用一个隔离缓存目录，`disabled` 显式禁用编译缓存。每种模式还保留一次预热前的 `firstLaunch`，作为空缓存首次运行样本；单一样本不构成 p95，也不声称冷磁盘／重启系统后首次运行。临时缓存不复用或删除用户的 Node 缓存。
 
 临时 home 和数据库在成功或失败后清理；采样数无效、RSS 采样失败、没有就绪画面或流数据不完整都算失败。基准不读取生产凭据、不发真实模型请求。启动仍保留当前工作区和用户 Skill 发现，因此复测应保持相同目录、Skill 配置、Node、硬件和后台负载。
 

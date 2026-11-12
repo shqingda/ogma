@@ -15,7 +15,7 @@ import { updateTextFile } from "../packages/tools/src/workspace.ts";
 
 it("rejects a simultaneous update from another process and releases its lock afterward", async () => {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-file-lock-")),
+    await mkdtemp(join(tmpdir(), "ogma-file-lock-")),
   );
   const path = join(root, "source.txt");
   const release = join(root, "release");
@@ -64,7 +64,7 @@ it("rejects a simultaneous update from another process and releases its lock aft
       (current) => current + "-B",
     );
     expect(await readFile(path, "utf8")).toBe("V1-A-B");
-    await expect(stat(path + ".hikaro-lock")).rejects.toMatchObject({
+    await expect(stat(path + ".ogma-lock")).rejects.toMatchObject({
       code: "ENOENT",
     });
   } finally {
@@ -77,7 +77,7 @@ it("rejects a simultaneous update from another process and releases its lock aft
 
 it("preserves the file and releases the lock when replacement fails or is cancelled", async () => {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-file-failure-")),
+    await mkdtemp(join(tmpdir(), "ogma-file-failure-")),
   );
   const path = join(root, "source.txt");
   await writeFile(path, "original");
@@ -90,7 +90,7 @@ it("preserves the file and releases the lock when replacement fails or is cancel
       }),
     ).rejects.toThrow();
     expect(await readFile(path, "utf8")).toBe("original");
-    await expect(stat(path + ".hikaro-lock")).rejects.toMatchObject({
+    await expect(stat(path + ".ogma-lock")).rejects.toMatchObject({
       code: "ENOENT",
     });
     await updateTextFile(path, new AbortController().signal, () => "next");

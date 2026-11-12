@@ -9,7 +9,7 @@ import type {
   ModelReference,
 } from "../../provider-pi/src/model-preferences.ts";
 import type { AuthPrompt, AuthType } from "@earendil-works/pi-ai";
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import type { PanelItem } from "./model-panel.ts";
 import { errorMessage } from "../../core/src/util.ts";
 
@@ -70,7 +70,7 @@ function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-/** Signed in, configured outside Hikaro, or not checkable; unknown is not proof of missing credentials. */
+/** Signed in, configured outside Ogma, or not checkable; unknown is not proof of missing credentials. */
 const usable = (provider: ProviderChoice) =>
   provider.configured || provider.stored || provider.source === "unknown";
 
@@ -104,7 +104,7 @@ function modelDetails(model: ModelChoice) {
 }
 
 export async function openModelPicker(
-  view: Pick<HikaroView, "openModelPanel" | "setError" | "notice">,
+  view: Pick<OgmaView, "openModelPanel" | "setError" | "notice">,
   catalog: ModelPickerCatalog,
   select: (
     provider: string,
@@ -140,7 +140,7 @@ export async function openModelPicker(
     }
     if (!provider.methods.length) {
       warning =
-        "This provider is configured outside Hikaro. Update its environment or owning host.";
+        "This provider is configured outside Ogma. Update its environment or owning host.";
       return false;
     }
     let authError = "";
@@ -291,7 +291,7 @@ export async function openModelPicker(
     if (!catalog.logout || !provider.stored) {
       warning = provider.stored
         ? `Sign-out is managed by ${owner}.`
-        : "No saved credential to remove. Environment and external credentials are managed outside Hikaro.";
+        : "No saved credential to remove. Environment and external credentials are managed outside Ogma.";
       return;
     }
     if (!(await confirmChange(provider, "logout"))) return;

@@ -103,7 +103,7 @@ test("disconnect cuts an actual stream after text and cancels its source", async
   );
   const reader = (await fetch(endpoint, { method: "POST" })).body.getReader();
   assert.deepEqual((await reader.read()).value, data);
-  await assert.rejects(reader.read(), /HIKARO_ACCEPTANCE_DISCONNECT/);
+  await assert.rejects(reader.read(), /OGMA_ACCEPTANCE_DISCONNECT/);
   assert.equal(cancelled, true);
   assert.deepEqual(records, [
     { mode: "disconnect", event: "request" },

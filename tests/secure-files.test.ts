@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 async function fixture() {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-secure-files-")),
+    await mkdtemp(join(tmpdir(), "ogma-secure-files-")),
   );
   directories.push(root);
   const path = join(root, "source.txt");

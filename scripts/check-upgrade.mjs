@@ -17,7 +17,7 @@ const { stdout: resolved } = await exec(
   { cwd: root },
 );
 const revision = resolved.trim();
-const temporary = await mkdtemp(join(tmpdir(), "hikaro-upgrade-"));
+const temporary = await mkdtemp(join(tmpdir(), "ogma-upgrade-"));
 const oldSource = join(temporary, "old-source");
 const home = join(temporary, "data");
 const backup = join(temporary, "backup");
@@ -59,12 +59,12 @@ try {
   console.log(`Building old version ${revision}`);
   await run(
     "pnpm",
-    ["install", "--frozen-lockfile", "--filter", "hikaro"],
+    ["install", "--frozen-lockfile", "--filter", "ogma"],
     oldSource,
   );
   await run("pnpm", ["build"], oldSource);
   await run(process.execPath, [
-    join(oldSource, "dist/hikaro.mjs"),
+    join(oldSource, "dist/ogma.mjs"),
     "--demo",
     "--home",
     home,
@@ -94,7 +94,7 @@ try {
   }));
   console.log("Opening old data with current built CLI");
   await run(process.execPath, [
-    join(root, "dist/hikaro.mjs"),
+    join(root, "dist/ogma.mjs"),
     "--demo",
     "--session",
     session,
@@ -146,7 +146,7 @@ try {
     ),
   );
   await run(process.execPath, [
-    join(oldSource, "dist/hikaro.mjs"),
+    join(oldSource, "dist/ogma.mjs"),
     "--demo",
     "--session",
     session,

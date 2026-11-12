@@ -1,11 +1,11 @@
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import {
   permissionOptions,
   type PermissionMode,
 } from "../../runtime/src/permissions.ts";
 
 export async function openPermissions(
-  view: HikaroView,
+  view: OgmaView,
   current: PermissionMode,
   apply: (mode: PermissionMode) => Promise<void>,
 ) {

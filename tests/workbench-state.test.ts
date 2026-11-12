@@ -5,7 +5,7 @@ import {
   getLayoutBoxesAt,
   renderLayoutFrame,
 } from "@earendil-works/pi-tui/dist/layout.js";
-import { HikaroView } from "../packages/tui/src/index.ts";
+import { OgmaView } from "../packages/tui/src/index.ts";
 import {
   ObjectPage,
   type ObjectDetail,
@@ -64,7 +64,7 @@ function fixture() {
   });
   const steer = vi.fn(async (_text: string, _runId?: string) => {});
   const prompt = vi.fn(async (_text: string) => {});
-  const view = new HikaroView(tui, {
+  const view = new OgmaView(tui, {
     cwd: "/tmp",
     model: "fixture",
     onPrompt: prompt,

@@ -3,7 +3,7 @@ import type {
   ExecutionHistoryCursor,
   ExecutionHistoryPage,
 } from "../../runtime/src/execution-history.ts";
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import type { ModelPanel } from "./model-panel.ts";
 
 export type ExecutionHistorySource = {
@@ -118,7 +118,7 @@ export async function readExecutionHistory(
 
 /** Direct history inspection does not hold or mutate the execution queue. */
 export async function browseExecutionHistory(
-  view: HikaroView,
+  view: OgmaView,
   source: ExecutionHistorySource,
   id?: string,
   selectionSignal?: AbortSignal,

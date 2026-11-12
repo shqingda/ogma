@@ -3,7 +3,7 @@ import {
   confirmLeavePlan,
   readPlanEvidence,
 } from "../packages/tui/src/planning.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 
 it.each(["keep", "leave"])(
   "only leaves Plan mode after the explicit %s choice",
@@ -17,7 +17,7 @@ it.each(["keep", "leave"])(
         signal: controller.signal,
         close,
       }),
-    } as unknown as HikaroView;
+    } as unknown as OgmaView;
     const leave = vi.fn(async () => {
       expect(controller.signal.aborted).toBe(false);
     });
@@ -45,7 +45,7 @@ it("never applies a delayed plan exit choice after the panel was invalidated", a
       signal: controller.signal,
       close,
     }),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const leave = vi.fn();
   await expect(confirmLeavePlan(view, leave)).rejects.toThrow(/abort/i);
   expect(leave).not.toHaveBeenCalled();

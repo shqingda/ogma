@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 async function fixture() {
-  const cwd = await realpath(await mkdtemp(join(tmpdir(), "hikaro-export-")));
+  const cwd = await realpath(await mkdtemp(join(tmpdir(), "ogma-export-")));
   const home = join(cwd, "home");
   const runtime = await Runtime.open({
     cwd,

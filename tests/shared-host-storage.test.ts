@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("atomically elects one host and persists scoped session access and view recovery", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-host-storage-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-host-storage-"));
   const path = join(home, "sessions.sqlite");
   const a = await SQLiteStore.open(path),
     b = await SQLiteStore.open(path);

@@ -28,7 +28,7 @@ export async function nativeTui(
   const { homedir } = await import("node:os");
   const { join } = await import("node:path");
   const permissionMode = await loadPermissionMode(
-    options.home ?? join(homedir(), ".hikaro"),
+    options.home ?? join(homedir(), ".ogma"),
     options.cwd,
   );
   const { openInteractive } = await import("./interactive-startup.ts");
@@ -37,7 +37,7 @@ export async function nativeTui(
   const { SQLiteStore } =
     await import("../../../packages/storage/src/index.ts");
   const startupStore = await SQLiteStore.open(
-    join(options.home ?? join(homedir(), ".hikaro"), "sessions.sqlite"),
+    join(options.home ?? join(homedir(), ".ogma"), "sessions.sqlite"),
   );
   let runtime: Runtime;
   const opened = await openInteractive(
@@ -63,7 +63,7 @@ export async function nativeTui(
   );
   runtime = opened.runtime;
   const ui = opened.view;
-  const { createTerminal, HikaroView } = ui;
+  const { createTerminal, OgmaView } = ui;
   const tui = createTerminal();
   const { LocalQuestions } = await import("./local-questions.ts");
   const localQuestions = new LocalQuestions(
@@ -222,7 +222,7 @@ export async function nativeTui(
     handleRuntimes.set(id, runtime);
     const options = runtime.options;
     const localQuestions = projectQuestions.get(options.cwd)!;
-    let view: import("../../tui/src/index.ts").HikaroView;
+    let view: import("../../tui/src/index.ts").OgmaView;
     let session = await runtime.session(id);
     let disposed = false;
     let agent = await runtime.agent(session);
@@ -362,7 +362,7 @@ export async function nativeTui(
       }
       updateStatus();
     };
-    view = new HikaroView(tui, {
+    view = new OgmaView(tui, {
       active: false,
       cwd: options.cwd,
       model: `${agent.options.provider.id}/${agent.options.provider.model}`,
@@ -846,7 +846,7 @@ export async function nativeTui(
                     ? { provider: arg.trim() }
                     : {}),
                   current: session.modelSelection,
-                  ownerLabel: "Local Keychain · Hikaro",
+                  ownerLabel: "Local Keychain · Ogma",
                   switchBlockedReason: () =>
                     agent.busy
                       ? "Finish or cancel this session's run before switching models."

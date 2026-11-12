@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
 import { FileAutocompleteProvider } from "../packages/tui/src/file-autocomplete.ts";
-import { HikaroView } from "../packages/tui/src/index.ts";
+import { OgmaView } from "../packages/tui/src/index.ts";
 
 it("shows one command and uses the overriding definition for argument completion", async () => {
   const override = vi.fn(async () => [{ value: "control", label: "Control" }]);
@@ -59,7 +59,7 @@ it("uses the registered permissions command in attached views and keeps completi
   const tui = new TuiAltScreen(terminal);
   vi.spyOn(tui, "requestRender").mockImplementation(() => {});
   const onCommand = vi.fn(async () => {});
-  const view = new HikaroView(tui, {
+  const view = new OgmaView(tui, {
     cwd: process.cwd(),
     model: "shared host",
     onPrompt: async () => {},

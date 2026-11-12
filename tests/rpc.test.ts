@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 it("runs a session through the shared RPC protocol and persists its history", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-rpc-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-rpc-"));
   const client = new ProcessClient(process.execPath, [
     "--import",
     "tsx",

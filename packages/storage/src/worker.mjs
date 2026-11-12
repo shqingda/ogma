@@ -15,7 +15,7 @@ import { chmodSync } from "node:fs";
 const db = new DatabaseSync(workerData.path, { readOnly: workerData.readOnly });
 const prepare = createStatementCache(db);
 // SQLite's built-in lower() only folds ASCII. Match the TUI's Unicode search.
-db.function("hikaro_lower", { deterministic: true }, (text) =>
+db.function("ogma_lower", { deterministic: true }, (text) =>
   text.toLowerCase(),
 );
 db.exec("PRAGMA busy_timeout=5000");
@@ -597,7 +597,7 @@ const handlers = {
     }
     if (text) {
       where.push(
-        "(instr(hikaro_lower(s.title),?)>0 OR instr(lower(s.id),?)>0)",
+        "(instr(ogma_lower(s.title),?)>0 OR instr(lower(s.id),?)>0)",
       );
       args.push(text, text, text);
     }
@@ -722,7 +722,7 @@ const handlers = {
       prepare(`SELECT seq, json_extract(data,'$.message.role') AS role,
       json_extract(data,'$.message.text') AS body
       FROM events WHERE sessionId=? AND type='message' AND seq<?
-      AND json_type(data,'$.message.text')='text' AND instr(hikaro_lower(body),?)>0
+      AND json_type(data,'$.message.text')='text' AND instr(ogma_lower(body),?)>0
       ORDER BY seq DESC LIMIT ?`).iterate(sessionId, before, needle, limit + 1);
     const items = [];
     for (const { seq, role, body } of rows) {

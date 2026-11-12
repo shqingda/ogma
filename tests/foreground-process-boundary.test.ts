@@ -8,7 +8,7 @@ import { runWorkspaceCommand } from "../packages/tools/src/process.ts";
 it.skipIf(process.platform !== "darwin").each(["natural exit", "abort"])(
   "bounds inherited output after parent %s without stopping a detached child",
   async (outcome) => {
-    const root = await mkdtemp(join(tmpdir(), "hikaro-foreground-boundary-"));
+    const root = await mkdtemp(join(tmpdir(), "ogma-foreground-boundary-"));
     const marker = join(root, "child-pid");
     const exitMarker = join(root, "exit-parent");
     const script = `
@@ -96,7 +96,7 @@ it.skipIf(process.platform !== "darwin").each(["natural exit", "abort"])(
 it.skipIf(process.platform === "win32").each(["EPERM", "survives SIGKILL"])(
   "returns a bounded failed cleanup when the original group %s",
   async (failure) => {
-    const root = await mkdtemp(join(tmpdir(), "hikaro-foreground-stop-"));
+    const root = await mkdtemp(join(tmpdir(), "ogma-foreground-stop-"));
     const marker = join(root, "root-pid");
     const script = `require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(process.pid)); setInterval(() => {}, 1000)`;
     const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";

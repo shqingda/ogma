@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 it("keeps client scopes independent and preserves command idempotency", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-scopes-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-scopes-"));
   const client = new ProcessClient(process.execPath, [
     "--import",
     "tsx",

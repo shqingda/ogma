@@ -7,7 +7,7 @@ import { Runtime } from "../packages/runtime/src/index.ts";
 
 it("binds evidence at tool start, preserves ambiguity and delegation, and restores scoped proof", async () => {
   const home = await realpath(
-    await mkdtemp(join(tmpdir(), "hikaro-plan-evidence-")),
+    await mkdtemp(join(tmpdir(), "ogma-plan-evidence-")),
   );
   const cwd = join(home, "work");
   await mkdir(cwd);

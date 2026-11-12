@@ -28,7 +28,7 @@ import {
 } from "../../runtime/src/attachments.ts";
 import type { ClientConnection } from "../../client-core/src/connection.ts";
 import type { RpcMethod } from "../../protocol/src/contracts.ts";
-import type { HikaroView } from "../../tui/src/index.ts";
+import type { OgmaView } from "../../tui/src/index.ts";
 import type {
   ObjectAction,
   ObjectDetail,
@@ -151,7 +151,7 @@ const cancelled = () =>
 
 /** A native view is bound to one session; getters permit replacing its model agent. */
 export function nativeWorkspaceSources(
-  view: HikaroView,
+  view: OgmaView,
   runtime: Runtime,
   session: Value<Session>,
   agent: Value<Agent>,
@@ -255,7 +255,7 @@ export function nativeWorkspaceSources(
 
 /** Uses the existing RPC methods and receipt semantics; mutations are never replayed. */
 export function attachedWorkspaceSources(
-  view: HikaroView,
+  view: OgmaView,
   client: ClientConnection,
   sessionId: string,
 ): WorkspaceSources {
@@ -487,7 +487,7 @@ export function attachedWorkspaceSources(
 }
 
 function workspaceSources(
-  view: HikaroView,
+  view: OgmaView,
   backend: Backend,
 ): WorkspaceSources {
   const reviewed = new Set<string>(),

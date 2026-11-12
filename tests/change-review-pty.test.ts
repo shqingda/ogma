@@ -9,7 +9,7 @@ import { stripVTControlCharacters } from "node:util";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("reviews a real model file edit, cancels confirmation, then rolls it back from the TUI", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-review-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-review-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   const original = Array.from(

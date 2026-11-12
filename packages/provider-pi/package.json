@@ -1,5 +1,5 @@
 {
-  "name": "@hikaro/provider-pi",
+  "name": "@ogma/provider-pi",
   "version": "0.1.0",
   "private": true,
   "type": "module",

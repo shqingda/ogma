@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from "node:util";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { openSessions } from "../packages/tui/src/sessions.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 
 const stores: SQLiteStore[] = [];
 afterEach(async () => {
@@ -62,7 +62,7 @@ it("searches beyond the initial picker page and keeps the query while paging res
     setError(error: string) {
       throw Error(error);
     },
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const task = openSessions(
     view,
     () => "",

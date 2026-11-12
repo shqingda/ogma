@@ -28,7 +28,7 @@ const looksLikeImage = (bytes: Buffer) =>
     magic.every((byte, index) => bytes[at + index] === byte),
   );
 
-export const stashDirectory = () => join(tmpdir(), "hikaro-images");
+export const stashDirectory = () => join(tmpdir(), "ogma-images");
 
 /**
  * Copy a pasted image out of its source, as Claude Code and Grok Build keep

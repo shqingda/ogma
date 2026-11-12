@@ -34,7 +34,7 @@ export class KeychainCredentials implements CredentialStore {
   private async entry(id: string) {
     if (!/^[a-z0-9-]+$/.test(id)) throw Error("Invalid provider");
     const { AsyncEntry } = await import("@napi-rs/keyring");
-    return new AsyncEntry("hikaro.providers", this.namespace + ":" + id);
+    return new AsyncEntry("ogma.providers", this.namespace + ":" + id);
   }
   async read(id: string, options?: AuthOperationOptions) {
     options?.signal?.throwIfAborted();

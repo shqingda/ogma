@@ -13,7 +13,7 @@ it.each([false, true])(
   "browses saved plan history without execution in TUI (attached=%s)",
   async (attached) => {
     const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-plan-history-pty-")),
+      await mkdtemp(join(tmpdir(), "ogma-plan-history-pty-")),
     );
     const cwd = join(home, "workspace");
     await mkdir(cwd);

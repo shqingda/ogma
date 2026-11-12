@@ -1,4 +1,4 @@
-/** Where a slash command runs. View commands are handled by HikaroView itself. */
+/** Where a slash command runs. View commands are handled by OgmaView itself. */
 export type CommandMode = "native" | "attached";
 
 type Group = "Session" | "Work" | "Model" | "View" | "Host";

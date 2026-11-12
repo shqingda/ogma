@@ -3,18 +3,18 @@
 ## 一行安装（macOS Apple Silicon）
 
 ```sh
-curl -fsSL https://github.com/shqingda/hikaro/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/shqingda/ogma/releases/latest/download/install.sh | sh
 ```
 
-安装包自带 Node.js 26.12.1 运行时，不需要预装 Node、npm 或 sudo。程序装在 `~/.local/share/hikaro`，命令 `hikaro` 和简写 `hk` 链接到 `~/.local/bin`；如果该目录不在 PATH 中，安装脚本会在 shell 配置里补一行。下载会核对 SHA-256，校验失败不改动已装版本；同名命令若不是 Hikaro 安装的，安装会拒绝覆盖。
+安装包自带 Node.js 26.12.1 运行时，不需要预装 Node、npm 或 sudo。程序装在 `~/.local/share/ogma`，命令 `ogma` 和简写 `og` 链接到 `~/.local/bin`；如果该目录不在 PATH 中，安装脚本会在 shell 配置里补一行。下载会核对 SHA-256，校验失败不改动已装版本；同名命令若不是 Ogma 安装的，安装会拒绝覆盖。
 
 项目文件搜索和 `@` 文件补全仍需要 PATH 中有 ripgrep（`rg`），它未包含在独立包中。`@` 补全遵循项目忽略规则，不读取 `RIPGREP_CONFIG_PATH` 指定的全局参数文件。
 
-升级前可用 `hikaro update --check` 查看本机版本和下载源提供的版本。确认要切换后运行 `hikaro update` 或 `hk update`。新版本原子切换，保留上一个版本供回退，更早的版本删除。数据目录 `~/.hikaro` 不在安装目录内，升级不动数据。已在运行的 hikaro 进程继续使用旧版本，重启后生效。
+升级前可用 `ogma update --check` 查看本机版本和下载源提供的版本。确认要切换后运行 `ogma update` 或 `og update`。新版本原子切换，保留上一个版本供回退，更早的版本删除。数据目录 `~/.ogma` 不在安装目录内，升级不动数据。已在运行的 ogma 进程继续使用旧版本，重启后生效。
 
-成功升级并保留上一版后，`hikaro update --previous-path` 会离线输出上一版启动器的绝对路径，自定义安装目录也适用。运行 `"$(hikaro update --previous-path)" --version` 可确认版本。要用上一版继续工作，请先停止写入者，再用该启动器的 `--home` 指向升级前备份的副本。重复更新到当前版本会保留上一版入口。
+成功升级并保留上一版后，`ogma update --previous-path` 会离线输出上一版启动器的绝对路径，自定义安装目录也适用。运行 `"$(ogma update --previous-path)" --version` 可确认版本。要用上一版继续工作，请先停止写入者，再用该启动器的 `--home` 指向升级前备份的副本。重复更新到当前版本会保留上一版入口。
 
-可选环境变量：`HIKARO_INSTALL_DIR`、`HIKARO_BIN_DIR`、`HIKARO_NO_MODIFY_PATH=1`、`HIKARO_DOWNLOAD_BASE`（镜像地址）。
+可选环境变量：`OGMA_INSTALL_DIR`、`OGMA_BIN_DIR`、`OGMA_NO_MODIFY_PATH=1`、`OGMA_DOWNLOAD_BASE`（镜像地址）。
 
 ### 发版（维护者）
 
@@ -29,18 +29,18 @@ curl -fsSL https://github.com/shqingda/hikaro/releases/latest/download/install.s
 在所选版本的源码目录运行：
 
 ```sh
-pnpm install --frozen-lockfile --filter hikaro
+pnpm install --frozen-lockfile --filter ogma
 pnpm build
 pnpm start --demo
 ```
 
-不要单独拷贝 `dist/hikaro.mjs`：运行还依赖同目录生成的 chunks、worker、原生助手及安装后的外部依赖。不要跨平台或架构复制原生构建产物。
+不要单独拷贝 `dist/ogma.mjs`：运行还依赖同目录生成的 chunks、worker、原生助手及安装后的外部依赖。不要跨平台或架构复制原生构建产物。
 
 退出后去掉 `--demo` 配置真实模型。共享 host 的启动、附着和数据目录规则见 [共享主机](shared-host.md)。
 
 ## 升级与回退
 
-1. 记录当前 Git commit、Node/pnpm 版本及实际 `--home` 数据目录（默认 `~/.hikaro`）。先结束当前任务和后台终端，再关闭所有使用此目录的独立 TUI、host、桥接及客户端。
+1. 记录当前 Git commit、Node/pnpm 版本及实际 `--home` 数据目录（默认 `~/.ogma`）。先结束当前任务和后台终端，再关闭所有使用此目录的独立 TUI、host、桥接及客户端。
 2. 在所有写入者退出后备份完整数据目录，包含 SQLite 数据库及其附属文件。运行中的数据库不能用普通文件复制当作一致性备份。凭据可能在系统 Keychain，数据目录副本不能代替凭据迁移。
 3. 在另一目录检出待升级的明确 commit，按上面步骤重新安装和构建。先用独立临时 `--home` 做 demo 验证，再使用正式数据目录。
 4. 验证会话历史、待恢复消息和未答问题；恢复需要明确确认，不应自动重放任务。
@@ -78,10 +78,10 @@ pnpm check:upgrade 3a7bc2b
 用户在自己的安装目录安装：
 
 ```sh
-package=hikaro-0.4.0-darwin-arm64.tgz  # 使用实际下载的文件名
+package=ogma-0.4.0-darwin-arm64.tgz  # 使用实际下载的文件名
 shasum -a 256 -c "$package.sha256"
-npm install --engine-strict --prefix "$HOME/.local/share/hikaro-app" "./$package"
-"$HOME/.local/share/hikaro-app/node_modules/.bin/hikaro" --demo
+npm install --engine-strict --prefix "$HOME/.local/share/ogma-app" "./$package"
+"$HOME/.local/share/ogma-app/node_modules/.bin/ogma" --demo
 ```
 
 需要 Node 26.12.1+ 和 npm、rg；最低版本验收使用 Node 26.12.1。若 npm 提示安装脚本审批，检查并按其提示批准需要的原生依赖脚本。未覆盖的 Node 版本、无开发工具的全新机器、Gatekeeper 隔离属性及签名/公证尚需验收。SHA-256 用于检测内容变化，不提供发布者身份认证；只使用可信渠道获得的包与校验值。

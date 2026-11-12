@@ -40,7 +40,7 @@ const cache = join(directory, "empty-cache");
 const faultFile = join(directory, "network-mode");
 // Keep the normal credential namespace so the installed app performs OAuth and
 // persists token refresh itself. Only a newly created workspace/session is used.
-const home = join(homedir(), ".hikaro");
+const home = join(homedir(), ".ogma");
 const env = {
   ...process.env,
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1",
@@ -130,7 +130,7 @@ try {
     },
   );
   const require = createRequire(
-    join(prefix, "node_modules/hikaro/package.json"),
+    join(prefix, "node_modules/ogma/package.json"),
   );
   const runtime = createRequire(
     require.resolve("@anthropic-ai/sandbox-runtime"),
@@ -143,11 +143,11 @@ try {
     process.execPath,
     [
       join(root, "scripts/check-forge.mjs"),
-      join(prefix, "node_modules/hikaro/package.json"),
+      join(prefix, "node_modules/ogma/package.json"),
     ],
     { cwd: directory, timeout: 30000 },
   );
-  const bin = join(prefix, "node_modules/.bin/hikaro");
+  const bin = join(prefix, "node_modules/.bin/ogma");
   report.version = (await exec(bin, ["--version"], { cwd, env })).stdout.trim();
   report.checks.push(
     "empty-cache installed artifact, version and official forge signature and PEM regressions",
@@ -185,7 +185,7 @@ try {
       ],
       {
         cwd,
-        env: { ...env, HIKARO_ACCEPTANCE_FAULT_FILE: faultFile },
+        env: { ...env, OGMA_ACCEPTANCE_FAULT_FILE: faultFile },
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
@@ -443,8 +443,8 @@ try {
     assert.equal(failed.runStatus, status);
     const marker = {
       offline: "Connection error",
-      "rate-limit": "HIKARO_ACCEPTANCE_RATE_LIMIT",
-      disconnect: "HIKARO_ACCEPTANCE_DISCONNECT",
+      "rate-limit": "OGMA_ACCEPTANCE_RATE_LIMIT",
+      disconnect: "OGMA_ACCEPTANCE_DISCONNECT",
       hang: "Stopped",
     }[mode];
     await waitText(marker, screenStart);

@@ -1,4 +1,4 @@
-import type { HikaroView } from "./index.ts";
+import type { OgmaView } from "./index.ts";
 import type { MessageSearchPage } from "../../protocol/src/contracts.ts";
 
 export type SearchContent = { data: string; nextOffset: number | null };
@@ -13,7 +13,7 @@ const sectionSize = 16000;
 
 /** Same bounded search and reader for local and attached TUI sessions. */
 export async function openMessageSearch(
-  view: HikaroView,
+  view: OgmaView,
   query: string,
   search: (query: string, before?: number) => Promise<MessageSearchPage>,
   content: (request: SearchContentRequest) => Promise<SearchContent>,

@@ -24,7 +24,7 @@
 
 > **模型提出下一步做什么，宿主程序决定能不能做，并负责真正去做。**
 
-“宿主程序”（host）就是调用模型、执行工具的那个程序，在本课程里是 Hikaro。
+“宿主程序”（host）就是调用模型、执行工具的那个程序，在本课程里是 Ogma。
 
 ## 1.2 一次工具调用不够，所以要循环
 
@@ -62,7 +62,7 @@ Agent 并不是什么新程序结构。关键能力只有一个：**程序根据
 
 注意三个数字不一样：**用户发了 1 次，模型被请求了 3 次，工具执行了 2 次。**
 
-Hikaro 的消息类型：
+Ogma 的消息类型：
 
 ```ts
 // 源码：packages/core/src/types.ts（删去图片等字段）
@@ -113,7 +113,7 @@ schema: z.object({
 
 ## 1.5 Agent 循环的真实代码
 
-Hikaro 的 `Agent.run()` 去掉流式显示、预算、插话等细节，骨架就是 1.2 那段伪代码：
+Ogma 的 `Agent.run()` 去掉流式显示、预算、插话等细节，骨架就是 1.2 那段伪代码：
 
 ```ts
 // 源码：packages/core/src/index.ts（Agent.run，大幅简化）
@@ -169,7 +169,7 @@ if (!parsed.success)
 
 ## 1.7 内部格式和厂商格式要分开
 
-上面的 `Message` 是 Hikaro **自己的**格式，不是哪家模型 API 的格式。发请求前，`provider-pi` 里的 `toPi()` 会把它转成 Pi 模型库的格式，比如 `role: "tool"` 变成 `role: "toolResult"`、`callId` 变成 `toolCallId`（第 2 章细讲）。
+上面的 `Message` 是 Ogma **自己的**格式，不是哪家模型 API 的格式。发请求前，`provider-pi` 里的 `toPi()` 会把它转成 Pi 模型库的格式，比如 `role: "tool"` 变成 `role: "toolResult"`、`callId` 变成 `toolCallId`（第 2 章细讲）。
 
 这样分开的好处：换一家模型接口，只改适配层；执行循环、工具、存储都不用动。
 

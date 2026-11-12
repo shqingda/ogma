@@ -6,7 +6,7 @@ import { Agent, ToolRegistry } from "../packages/core/src/index.ts";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("persists pending edits and images, restores without dispatch, and requires the original scope", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-queue-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-queue-"));
   let store = await SQLiteStore.open(join(home, "sessions.sqlite"));
   const session = await store.createSession(home);
   const received: string[] = [];

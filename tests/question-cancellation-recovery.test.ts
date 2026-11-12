@@ -14,7 +14,7 @@ const questions = [
   },
 ];
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-question-cancel-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-question-cancel-"));
   const runtime = await Runtime.open({
     home,
     cwd: home,

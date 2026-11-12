@@ -14,7 +14,7 @@ it.each([true])(
   "reads complete tool output in TUI (attached=%s)",
   async (attached) => {
     const home = await realpath(
-      await mkdtemp(join(tmpdir(), "hikaro-tool-output-pty-")),
+      await mkdtemp(join(tmpdir(), "ogma-tool-output-pty-")),
     );
     const cwd = join(home, "workspace");
     await mkdir(cwd);

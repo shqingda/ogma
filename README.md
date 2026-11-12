@@ -1,4 +1,4 @@
-# hikaro
+# ogma
 
 Independent TypeScript coding agent with a fullscreen TUI. See [TODO.md](TODO.md) for implementation and acceptance status.
 
@@ -7,10 +7,10 @@ Independent TypeScript coding agent with a fullscreen TUI. See [TODO.md](TODO.md
 Install the macOS Apple Silicon CLI (bundles its own Node.js runtime):
 
 ```sh
-curl -fsSL https://github.com/shqingda/hikaro/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/shqingda/ogma/releases/latest/download/install.sh | sh
 ```
 
-Run `hikaro` or `hk`. Use `hikaro update --check` to compare versions and `hikaro update` to install the release. Details: [TUI installation guide](docs/install-release.md).
+Run `ogma` or `og`. Use `ogma update --check` to compare versions and `ogma update` to install the release. Details: [TUI installation guide](docs/install-release.md).
 
 Building from source requires **Node 26.12.1+**, the pnpm version pinned in `package.json`, and `rg`. macOS is the initial supported host.
 
@@ -41,15 +41,15 @@ printf 'Summarize the pending work.\n' | pnpm start --prompt-file -
 pnpm start --rpc                          # versioned JSONL client protocol
 ```
 
-Ctrl+C stops a one-shot prompt and releases the session. Use `hikaro --continue -p '…'` to send a follow-up immediately.
+Ctrl+C stops a one-shot prompt and releases the session. Use `ogma --continue -p '…'` to send a follow-up immediately.
 
-`hikaro sessions` lists saved session IDs and titles in the current workspace. Use `hikaro sessions "release notes"` to search by title or ID. Each page shows up to 50 matches; use `--offset 50` for the next page. Add `--json` for an object containing `items` (`id`, original `title`, and `createdAt` in Unix milliseconds) and `nextOffset`, which is `null` on the last page.
+`ogma sessions` lists saved session IDs and titles in the current workspace. Use `ogma sessions "release notes"` to search by title or ID. Each page shows up to 50 matches; use `--offset 50` for the next page. Add `--json` for an object containing `items` (`id`, original `title`, and `createdAt` in Unix milliseconds) and `nextOffset`, which is `null` on the last page.
 
-Use `hikaro sessions "release notes" --all` to search every workspace in the same data directory. This overrides `--cwd` and adds the workspace path between each ID and title (or a `cwd` field with `--json`). To resume or export a result, pass its workspace with `--cwd` and its ID with `--session`.
+Use `ogma sessions "release notes" --all` to search every workspace in the same data directory. This overrides `--cwd` and adds the workspace path between each ID and title (or a `cwd` field with `--json`). To resume or export a result, pass its workspace with `--cwd` and its ID with `--session`.
 
-`hikaro --export` exports the last opened session in the current workspace and prints the absolute path to its Markdown file. Use `--session ID` to choose another saved session or `--cwd PATH` to select the workspace. Command-line exports omit model thinking. Copy the accompanying `.assets` directory alongside the Markdown file when sharing attachments.
+`ogma --export` exports the last opened session in the current workspace and prints the absolute path to its Markdown file. Use `--session ID` to choose another saved session or `--cwd PATH` to select the workspace. Command-line exports omit model thinking. Copy the accompanying `.assets` directory alongside the Markdown file when sharing attachments.
 
-Native TUI permissions default to **Ask for approval**: workspace file edits and sandboxed commands are allowed; external file access, unrestricted commands, MCP and browser actions ask for approval. `/permissions` selects **Ask for approval**, **Approve for me**, or **Full Access**, and saves the choice for the current canonical workspace in `~/.hikaro/permissions.json` (or the selected home). Enter applies it immediately while agents are idle. `/permissions ask`, `/permissions auto`, and `/permissions full` select a mode directly.
+Native TUI permissions default to **Ask for approval**: workspace file edits and sandboxed commands are allowed; external file access, unrestricted commands, MCP and browser actions ask for approval. `/permissions` selects **Ask for approval**, **Approve for me**, or **Full Access**, and saves the choice for the current canonical workspace in `~/.ogma/permissions.json` (or the selected home). Enter applies it immediately while agents are idle. `/permissions ask`, `/permissions auto`, and `/permissions full` select a mode directly.
 
 **Approve for me** uses conservative local rules, with no extra model request. Ordinary workspace file operations and literal directory commands can pass automatically. File reads and text searches share per-resource authorization, including canonical paths; sensitive resources require approval before content is scanned. Shell content scans and Git queries ask because they can read multiple sensitive files. The optional index excludes sensitive paths and rechecks cached hits. Git control files require approval even in Ask mode; Git queries always use the workspace sandbox with execution hooks disabled. Commands remain in the macOS workspace sandbox with no network. **Full Access** permits external file tools and runs shell/PTY commands on the host with network access, without approval. Existing processes retain the access they had when started.
 
@@ -120,13 +120,13 @@ File references are loaded on submission, including `--prompt`; Context also sup
 
 Execution, connection, permission and intervention states appear in the bottom status bar; the editor shows input intent. Thinking status is independent of whether reasoning text is displayed.
 
-Data defaults to `~/.hikaro`; override with `--home` or `HIKARO_HOME`. Sessions are SQLite event streams. Large tool results are saved as artifacts. Process logs have a 50 MiB cap, reported when reached.
+Data defaults to `~/.ogma`; override with `--home` or `OGMA_HOME`. Sessions are SQLite event streams. Large tool results are saved as artifacts. Process logs have a 50 MiB cap, reported when reached.
 
 Custom `--base-url` endpoints use credentials bound to their normalized URL, separately from built-in providers. Save a key from an environment variable with `--base-url https://example.com/v1 --endpoint-key-env MY_ENDPOINT_KEY`; subsequent runs using the same home and endpoint reuse it from Keychain. Without an endpoint key, requests are anonymous. Provider keys are never automatically sent to a custom endpoint. URLs must use HTTP(S), without embedded credentials, query parameters or fragments.
 
 Optionally add `--endpoint-capabilities '{"contextWindow":64000,"maxOutputTokens":8192,"images":false,"reasoning":["off","high"]}'` on the host. The declaration belongs to that endpoint and model and is saved with the session or model default. Omitted fields remain unknown: the existing 32,768-token context and 8,192-token output fallbacks apply, and image input is refused until `images:true` is declared. Explicit `images:false` also rejects image input. Reasoning levels declare standard OpenAI `reasoning_effort` values; compatible endpoints expose only the default speed tier. Settings panels label unknown capabilities instead of borrowing capabilities from an identically named built-in model. Changing the endpoint or model does not copy the old declaration.
 
-Official file updates serialize by canonical path, acquire an exclusive `<file>.hikaro-lock`, and replace content atomically. A second process receives a conflict instead of silently overwriting an update. A crash can leave a lock containing the writer PID: inspect the writer and file before manually removing it. Editors, shell commands and third-party plugins do not participate in this lock protocol.
+Official file updates serialize by canonical path, acquire an exclusive `<file>.ogma-lock`, and replace content atomically. A second process receives a conflict instead of silently overwriting an update. A crash can leave a lock containing the writer PID: inspect the writer and file before manually removing it. Editors, shell commands and third-party plugins do not participate in this lock protocol.
 
 File reads and updates use opened directory handles, rejecting symbolic links introduced after path authorization. Updates, locks and temporary-file cleanup stay attached to the authorized directory even if another process renames it. Search and index retrieval use the same protected file reads; search passes the resulting bytes to ripgrep rather than reopening filenames. Direct reads remain limited to 2 MB, index files to 256 kB, and search/update snapshots to 16 MiB.
 
@@ -136,12 +136,12 @@ The shared host supports local TUI connections over authenticated Unix sockets, 
 
 ## Pi libraries
 
-Hikaro uses [`pi-ai`](https://github.com/earendil-works/pi) for model access and
+Ogma uses [`pi-ai`](https://github.com/earendil-works/pi) for model access and
 credentials and `pi-tui` for terminal rendering. It runs its own agent loop and
 does not launch, embed or talk to the Pi coding agent.
 
-Hikaro owns its workbench presentation: a single horizon above the editor,
-YOU/HIKARO message labels, compact tool summaries, searchable menus and a
+Ogma owns its workbench presentation: a single horizon above the editor,
+YOU/OGMA message labels, compact tool summaries, searchable menus and a
 persistent execution/permissions bar. `/tools` also expands results already
 loaded in the view. Menus show full selected-item descriptions with PgUp/PgDn;
 approval panels select **Deny** initially. The theme follows the terminal's
@@ -151,10 +151,10 @@ this presentation. See the [interface contract](docs/specs/tui-workbench.md) and
 
 ## Optional integrations
 
-Copy the relevant entries from [config.example.json](templates/config.example.json) into `~/.hikaro/config.json`. All integrations are disabled unless configured. Project files cannot silently enable executable plugins or servers.
+Copy the relevant entries from [config.example.json](templates/config.example.json) into `~/.ogma/config.json`. All integrations are disabled unless configured. Project files cannot silently enable executable plugins or servers.
 
 - MCP: stdio and Streamable HTTP; deferred tool discovery through `tool_search`.
-- Skills: `.agents/skills` and `.hikaro/skills`; workspace `AGENTS.md` instructions.
+- Skills: `.agents/skills` and `.ogma/skills`; workspace `AGENTS.md` instructions.
 - LSP: definitions, references, document symbols, diagnostics with version/staleness metadata.
 - Index: bounded local keyword search; optional hybrid vector retrieval with explicit embedding-provider approval.
 - Browser: isolated Playwright profile; run `pnpm exec playwright install chromium` before enabling it.

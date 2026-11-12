@@ -21,7 +21,7 @@ afterEach(async () => {
     await rm(home, { recursive: true, force: true });
 });
 async function setup() {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-cleanup-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-cleanup-"));
   homes.push(home);
   const runtime = await Runtime.open({
     home,

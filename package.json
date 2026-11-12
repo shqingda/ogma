@@ -1,5 +1,5 @@
 {
-  "name": "hikaro",
+  "name": "ogma",
   "version": "0.4.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "tsx packages/cli/src/launcher.ts",
     "build": "node scripts/build.mjs",
-    "start": "node dist/hikaro.mjs",
+    "start": "node dist/ogma.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run && pnpm test:scripts",
     "test:scripts": "node --test scripts/*.test.mjs",

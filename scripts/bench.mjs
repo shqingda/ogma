@@ -27,7 +27,7 @@ export const STARTUP_ADVISORY = ["startupP95Ms"];
 export async function startupSample({
   live = false,
   inputSamples = 20,
-  entryPath = resolve("dist/hikaro.mjs"),
+  entryPath = resolve("dist/ogma.mjs"),
   env = process.env,
   homePath,
   extraArgs = [],
@@ -118,20 +118,20 @@ export async function startupSample({
 }
 
 export async function main() {
-  const count = integerSetting("HIKARO_BENCH_RUNS", 30, process.env, 1000);
-  const warmups = integerSetting("HIKARO_BENCH_WARMUPS", 3, process.env, 10, 0);
-  const live = process.env.HIKARO_BENCH_LIVE === "1";
+  const count = integerSetting("OGMA_BENCH_RUNS", 30, process.env, 1000);
+  const warmups = integerSetting("OGMA_BENCH_WARMUPS", 3, process.env, 10, 0);
+  const live = process.env.OGMA_BENCH_LIVE === "1";
   if (
-    process.env.HIKARO_BENCH_LIVE !== undefined &&
-    !["0", "1"].includes(process.env.HIKARO_BENCH_LIVE)
+    process.env.OGMA_BENCH_LIVE !== undefined &&
+    !["0", "1"].includes(process.env.OGMA_BENCH_LIVE)
   )
-    throw Error("HIKARO_BENCH_LIVE must be 0 or 1");
+    throw Error("OGMA_BENCH_LIVE must be 0 or 1");
   const check = process.argv.includes("--check");
   if (check && (count < 30 || warmups < 3))
     throw Error("--check requires at least 30 measured launches and 3 warmups");
-  const cacheMode = process.env.HIKARO_BENCH_CACHE ?? "cold";
+  const cacheMode = process.env.OGMA_BENCH_CACHE ?? "cold";
   if (!["cold", "warm", "disabled"].includes(cacheMode))
-    throw Error("HIKARO_BENCH_CACHE must be cold, warm, or disabled");
+    throw Error("OGMA_BENCH_CACHE must be cold, warm, or disabled");
   const initialEnvironment = environment();
   const { bundleFiles, bundleSha256 } = await benchmarkFingerprint();
   const { samples, firstLaunch } = await withBenchmarkHome(
@@ -202,7 +202,7 @@ export async function main() {
     budget,
     samples,
     limitations: [
-      "Warm OS caches; fresh Hikaro data home per launch. Current workspace and user skill discovery remain enabled.",
+      "Warm OS caches; fresh Ogma data home per launch. Current workspace and user skill discovery remain enabled.",
       "Compile cache state is explicit: cold uses an empty temporary cache per launch; warm shares one isolated cache; disabled turns V8 caching off. firstLaunch precedes warmups and is not a percentile or a cold-disk measurement.",
       "Startup measures PTY spawn to the first ready /help frame. Input measures PTY write to echoed editor content, not physical display pixels.",
       "RSS is sampled at readiness, includes the SQLite worker and excludes external tools. The benchmark driver is a separate process.",
@@ -211,7 +211,7 @@ export async function main() {
     ],
   };
   await saveReport(
-    process.env.HIKARO_BENCH_OUTPUT ?? "artifacts/benchmark.json",
+    process.env.OGMA_BENCH_OUTPUT ?? "artifacts/benchmark.json",
     result,
   );
   console.log(JSON.stringify(result, null, 2));

@@ -11,7 +11,7 @@ import { Planning } from "../packages/runtime/src/planning.ts";
 import { SQLiteStore } from "../packages/storage/src/index.ts";
 
 it("recovers ordinary TUI question drafts after SIGKILL without replay and preserves unanswered questions on SIGTERM", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-local-question-pty-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-local-question-pty-"));
   const cwd = join(home, "workspace");
   await mkdir(cwd);
   const requests: string[] = [];

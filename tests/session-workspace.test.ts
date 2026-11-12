@@ -3,7 +3,7 @@ import {
   SessionWorkspace,
   type WorkspaceHandle,
 } from "../packages/cli/src/session-workspace.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 
 function fixture() {
   const visible: string[] = [];
@@ -22,7 +22,7 @@ function fixture() {
         },
         setSessions: vi.fn(),
         notice: vi.fn(),
-      } as unknown as HikaroView,
+      } as unknown as OgmaView,
       title: () => id,
       state: () => "Ready",
       canClose: () => true,

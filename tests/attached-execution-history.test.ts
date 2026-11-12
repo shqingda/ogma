@@ -5,7 +5,7 @@ import { AttachedWorkflows } from "../packages/cli/src/attached-workflows.ts";
 import type { ClientConnection } from "../packages/client-core/src/connection.ts";
 import type { RpcMethod } from "../packages/protocol/src/contracts.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
-import type { HikaroView } from "../packages/tui/src/index.ts";
+import type { OgmaView } from "../packages/tui/src/index.ts";
 
 function deferred() {
   let resolve!: () => void;
@@ -88,7 +88,7 @@ function fixture(
     setError,
     notice: vi.fn(),
     setPermissionLabel: vi.fn(),
-  } as unknown as HikaroView;
+  } as unknown as OgmaView;
   const workflows = new AttachedWorkflows(client, view, "/workspace");
   const screen = () => screenText(current.panel.render(120));
   return {

@@ -25,7 +25,7 @@ await copyFile(
   "packages/tools/src/sandbox-runner.mjs",
   "dist/sandbox-runner.mjs",
 );
-await chmod("dist/hikaro.mjs", 0o755);
+await chmod("dist/ogma.mjs", 0o755);
 
 await copyFile(
   "packages/tools/src/codemode-worker.mjs",

@@ -88,7 +88,7 @@ function append(db, sessionId, type, data, failAfterInsert = false) {
 }
 
 test('事务：插入后注入错误，事件和 heads 一起回滚', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'hikaro-lab-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ogma-lab-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = openDb(dir);
   append(db, 'A', 'message', { text: 'hi' });
@@ -99,7 +99,7 @@ test('事务：插入后注入错误，事件和 heads 一起回滚', (t) => {
 });
 
 test('游标分页：seq 全表递增，按 seq > 上次 读取，跳号是正常的', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'hikaro-lab-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ogma-lab-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   let db = openDb(dir);
   append(db, 'A', 'message', 1);

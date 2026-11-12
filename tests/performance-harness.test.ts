@@ -47,7 +47,7 @@ describe("performance measurement guardrails", () => {
 
   it("cleans its isolated home even when a measured workload fails", async () => {
     const { withBenchmarkHome } = await import(supportPath);
-    const root = await mkdtemp(join(tmpdir(), "hikaro-bench-test-"));
+    const root = await mkdtemp(join(tmpdir(), "ogma-bench-test-"));
     let observedHome = "";
     try {
       await expect(
@@ -57,7 +57,7 @@ describe("performance measurement guardrails", () => {
           throw Error("fixture failure");
         }, root),
       ).rejects.toThrow("fixture failure");
-      expect(observedHome.startsWith(join(root, "hikaro-bench-"))).toBe(true);
+      expect(observedHome.startsWith(join(root, "ogma-bench-"))).toBe(true);
       expect(await readdir(root)).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });

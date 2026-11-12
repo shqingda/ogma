@@ -194,7 +194,7 @@ export class ProviderCatalog {
   async login(provider: string, type: AuthType, interaction: AuthInteraction) {
     await (
       await this.collection()
-    ).login(provider, type, interaction, { agentName: "Hikaro" });
+    ).login(provider, type, interaction, { agentName: "Ogma" });
   }
   async logout(provider: string, signal?: AbortSignal) {
     signal?.throwIfAborted();

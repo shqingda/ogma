@@ -48,7 +48,7 @@ export async function saveClipboardImage(
   const data = await read();
   validateImageInputs([{ mimeType: "image/png", data }]);
   const directory = await mkdtemp(
-    join(await realpath(tmpdir()), "hikaro-clipboard-"),
+    join(await realpath(tmpdir()), "ogma-clipboard-"),
   );
   const path = join(directory, "image.png");
   try {

@@ -22,7 +22,7 @@ export function codingPlugin(options: {
   const trusted = () =>
     typeof options.trusted === "function" ? options.trusted() : options.trusted;
   return {
-    id: "hikaro.coding",
+    id: "ogma.coding",
     apiVersion: 1,
     setup(host) {
       const update = (
@@ -318,7 +318,7 @@ export async function loadInstructions(
   const sections: string[] = [];
   const resources: Resources = { skills: [], instructions: [] };
   let budget = 32000;
-  for (const file of ["AGENTS.md", ".hikaro/AGENTS.md"]) {
+  for (const file of ["AGENTS.md", ".ogma/AGENTS.md"]) {
     try {
       // Avoid starting a secure reader for absent optional instruction files.
       // Existing files still pass canonical-root checks and descriptor-safe reads.
@@ -339,9 +339,9 @@ export async function loadInstructions(
   const seen = new Set<string>();
   const folders = [
     join(cwd, ".agents/skills"),
-    join(cwd, ".hikaro/skills"),
+    join(cwd, ".ogma/skills"),
     join(homedir(), ".agents/skills"),
-    join(homedir(), ".hikaro/skills"),
+    join(homedir(), ".ogma/skills"),
   ];
   // Registered directories share one batch instead of one reader per skill.
   for (const folder of [...folders, undefined]) {

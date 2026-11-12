@@ -212,7 +212,7 @@ it("explains a failed credential removal inside the center and retains the store
 });
 
 it("reports stored and ambient credential sources without reading secrets, and logout preserves ambient access", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-center-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-center-"));
   const credentials = new InMemoryCredentialStore();
   await credentials.modify("openai", async () => ({
     type: "api_key",
@@ -246,7 +246,7 @@ it("reports stored and ambient credential sources without reading secrets, and l
 });
 
 it("persists favorites and bounded recents separately from credentials across catalog instances", async () => {
-  const home = await mkdtemp(join(tmpdir(), "hikaro-center-"));
+  const home = await mkdtemp(join(tmpdir(), "ogma-center-"));
   try {
     const first = new ProviderCatalog(home, new InMemoryCredentialStore());
     const second = new ProviderCatalog(home, new InMemoryCredentialStore());
