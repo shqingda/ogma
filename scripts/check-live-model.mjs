@@ -1,5 +1,7 @@
 // Explicit subscription-login acceptance. Never included in the default test suite.
-// Run: pnpm check:live or pnpm check:live-summary
+// Run: pnpm check:live or pnpm check:live-summary. The subscription defaults
+// to xAI; another one is chosen with --provider and --model, for example
+// pnpm check:live --provider openai --model gpt-6-luna.
 import { Runtime } from "../packages/runtime/src/index.ts";
 import { createPiProvider } from "../packages/provider-pi/src/index.ts";
 import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
@@ -14,23 +16,39 @@ import {
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 const exec = promisify(execFile);
 const root = resolve(import.meta.dirname, "..");
-const summaryCheck = process.argv[2] === "--summary";
+const { values: args } = parseArgs({
+  options: {
+    summary: { type: "boolean", default: false },
+    provider: { type: "string", default: "xai" },
+    model: { type: "string" },
+  },
+});
+const summaryCheck = args.summary;
+const providerId = args.provider;
+const subscriptions = {
+  xai: {
+    model: "grok-4.7",
+    login: "xAI → Sign in with SuperGrok or X Premium",
+  },
+  openai: { model: "gpt-6-luna", login: "OpenAI → Sign in with ChatGPT" },
+};
 assert.ok(
-  process.argv.length === 2 || (summaryCheck && process.argv.length === 3),
-  "Use check-live-model.mjs [--summary]",
+  Object.hasOwn(subscriptions, providerId),
+  "Use check-live-model.mjs [--summary] [--provider xai|openai] [--model <id>]",
 );
+const modelId = args.model ?? subscriptions[providerId].model;
 const credentials = new KeychainCredentials(join(homedir(), ".ogma"));
-const credential = await credentials.read("xai", {
+const credential = await credentials.read(providerId, {
   signal: AbortSignal.timeout(15000),
 });
 if (credential?.type !== "oauth") {
   console.error(
-    "请先运行 pnpm start，在 /login 中选择 xAI → Sign in with SuperGrok or X Premium，完成订阅登录后再运行验收。",
+    `请先运行 pnpm start，在 /login 中选择 ${subscriptions[providerId].login}，完成订阅登录后再运行验收。`,
   );
   process.exit(1);
 }
@@ -47,8 +65,8 @@ const packageSource = '{"private":true,"type":"commonjs"}\n';
 const testSource = summaryCheck ? undefined : await prepareCodingTask();
 const report = {
   status: "running",
-  provider: "xai",
-  model: "grok-4.7",
+  provider: providerId,
+  model: modelId,
   authentication: "existing subscription OAuth via normal credential store",
   scope: summaryCheck
     ? "real-model summary of an isolated synthetic migration audit and continuation recall"
@@ -63,15 +81,15 @@ try {
     cwd,
     home,
     trusted: true,
-    provider: "xai",
-    model: "grok-4.7",
+    provider: providerId,
+    model: modelId,
     approve: async () => false,
   });
   try {
-    runtime.plugins.providers.set("xai", () =>
+    runtime.plugins.providers.set(providerId, () =>
       createPiProvider({
-        provider: "xai",
-        model: "grok-4.7",
+        provider: providerId,
+        model: modelId,
         contextWindow: summaryCheck ? 8192 : undefined,
         credentials,
         collection,
