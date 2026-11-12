@@ -3,7 +3,12 @@ import {
   validateModelSettings,
   type ModelSettings,
 } from "./settings.ts";
-import { compatibleEndpointProvider, endpointModel } from "./endpoint.ts";
+import { endpointApiKey, endpointModel } from "./endpoint.ts";
+import {
+  simpleOptions,
+  streamChatCompletions,
+  type ChatModel,
+} from "./transport/openai-chat.ts";
 import type {
   ProviderAdapter,
   Message,
@@ -18,7 +23,13 @@ import type {
   JsonObject,
   MutableModels,
 } from "@earendil-works/pi-ai";
-import type { CredentialStore, ThinkingLevel } from "./types.ts";
+import type {
+  CredentialStore,
+  ThinkingLevel,
+  ToolDefinition,
+  TranscriptMessage,
+  TransportEvent,
+} from "./types.ts";
 import { sleep } from "../../core/src/util.ts";
 const emptyUsage = {
   input: 0,
@@ -111,17 +122,9 @@ export async function createPiProvider(options: {
     }
   }
   let model = models.getModel(options.provider, options.model);
-  if (options.baseUrl) {
-    model = endpointModel(options, options.contextWindow);
-    // Keep endpoint auth isolated from the shared built-in provider collection.
-    models = createModels();
-    models.setProvider(
-      await compatibleEndpointProvider(
-        model as Model<"openai-completions">,
-        options.credentials,
-      ),
-    );
-  }
+  // Custom endpoints use Ogma's own Chat Completions transport, isolated from
+  // the built-in provider collection and its credentials.
+  if (options.baseUrl) model = endpointModel(options, options.contextWindow);
   if (!model)
     throw Error(
       `Unknown model ${options.provider}/${options.model}. Use --models or configure --base-url for a compatible server.`,
@@ -175,17 +178,40 @@ export async function createPiProvider(options: {
         sessionId: input.sessionId,
         maxTokens: maxOutputTokens,
       };
-      const stream =
-        preferences.speed && preferences.speed !== "default"
-          ? models.stream(selected, context, {
-              ...settings,
-              serviceTier: preferences.speed,
-              reasoningEffort:
-                preferences.reasoning === "off"
-                  ? "none"
-                  : preferences.reasoning,
-            } as any)
-          : models.streamSimple(selected, context, settings);
+      const speed = preferences.speed && preferences.speed !== "default";
+      const stream: AsyncIterable<TransportEvent> = options.baseUrl
+        ? streamEndpoint({
+            model: selected as unknown as ChatModel,
+            systemPrompt: input.system,
+            messages: context.messages as unknown as TranscriptMessage[],
+            tools: input.tools as unknown as ToolDefinition[],
+            apiKey: options.apiKey,
+            credentials: options.credentials,
+            sessionId: input.sessionId,
+            signal: input.signal,
+            maxTokens: maxOutputTokens,
+            reasoning:
+              preferences.reasoning === "off"
+                ? undefined
+                : preferences.reasoning,
+            speed: !!speed,
+            speedEffort:
+              preferences.reasoning === "off" ? "none" : preferences.reasoning,
+          })
+        : ((speed
+            ? models.stream(selected, context, {
+                ...settings,
+                serviceTier: preferences.speed,
+                reasoningEffort:
+                  preferences.reasoning === "off"
+                    ? "none"
+                    : preferences.reasoning,
+              } as any)
+            : models.streamSimple(
+                selected,
+                context,
+                settings,
+              )) as unknown as AsyncIterable<TransportEvent>);
       for await (const event of stream) {
         if (event.type === "text_delta")
           yield { type: "text", text: event.delta };
@@ -229,6 +255,38 @@ export async function createPiProvider(options: {
       }
     },
   };
+}
+/** One turn against a custom endpoint through Ogma's own transport. */
+export async function* streamEndpoint(request: {
+  model: ChatModel;
+  systemPrompt?: string;
+  messages: TranscriptMessage[];
+  tools?: ToolDefinition[];
+  apiKey?: string;
+  credentials?: CredentialStore;
+  sessionId?: string;
+  signal?: AbortSignal;
+  maxTokens: number;
+  reasoning?: ThinkingLevel;
+  speed: boolean;
+  speedEffort?: string;
+}): AsyncGenerator<TransportEvent> {
+  const apiKey = await endpointApiKey(
+    request.model.provider,
+    request.model.baseUrl,
+    request.apiKey,
+    request.credentials,
+    request.signal,
+  );
+  // As with pi-ai: the simple path clamps the reasoning level and fits the
+  // output cap to the context window; an explicit speed tier sends both as given.
+  const resolved = request.speed
+    ? { reasoningEffort: request.speedEffort, maxTokens: request.maxTokens }
+    : simpleOptions(request, {
+        reasoning: request.reasoning,
+        maxTokens: request.maxTokens,
+      });
+  yield* streamChatCompletions({ ...request, ...resolved, apiKey });
 }
 export async function listModels() {
   const { builtinModels } = await import("@earendil-works/pi-ai/providers/all");

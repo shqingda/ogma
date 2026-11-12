@@ -180,3 +180,102 @@ export type AuthEvent =
       expiresInSeconds?: number;
     }
   | { type: "progress"; message: string };
+
+// ---------------------------------------------------------------------------
+// Transcript. These are the message shapes Ogma stores as an assistant turn's
+// `providerData` and replays to providers. They match pi-ai 1.5.2's messages,
+// so sessions saved through either transport replay through the other.
+
+export type TextContent = {
+  type: "text";
+  text: string;
+  textSignature?: string;
+};
+export type ThinkingContent = {
+  type: "thinking";
+  thinking: string;
+  thinkingSignature?: string;
+  redacted?: boolean;
+};
+export type ImageContent = { type: "image"; data: string; mimeType: string };
+export type ToolCall = {
+  type: "toolCall";
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+  thoughtSignature?: string;
+  /** Set when the model sent arguments that are not a JSON object. */
+  argumentsError?: string;
+};
+
+export type Usage = {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  reasoning?: number;
+  totalTokens: number;
+  cost: {
+    input: number;
+    output: number;
+    cacheRead: number;
+    cacheWrite: number;
+    total: number;
+  };
+};
+
+export type StopReason =
+  "stop" | "length" | "toolUse" | "error" | "aborted" | "pending";
+
+export interface UserMessage {
+  role: "user";
+  content: string | (TextContent | ImageContent)[];
+  timestamp: number;
+}
+
+export interface AssistantMessage {
+  role: "assistant";
+  content: (TextContent | ThinkingContent | ToolCall)[];
+  api: string;
+  provider: string;
+  model: string;
+  responseId?: string;
+  responseModel?: string;
+  usage: Usage;
+  stopReason: StopReason;
+  rawStopReason?: string;
+  errorMessage?: string;
+  timestamp: number;
+  /** Time from the start of the request to the end of the turn, in milliseconds. */
+  durationMs?: number;
+}
+
+export interface ToolResultMessage {
+  role: "toolResult";
+  toolCallId: string;
+  toolName: string;
+  content: (TextContent | ImageContent)[];
+  isError: boolean;
+  timestamp: number;
+}
+
+export type TranscriptMessage =
+  UserMessage | AssistantMessage | ToolResultMessage;
+
+/** A tool as declared to the model: name, description and JSON-schema parameters. */
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+/** Events a transport yields while streaming one assistant turn. */
+export type TransportEvent =
+  | { type: "text_delta"; delta: string }
+  | { type: "thinking_delta"; delta: string }
+  | {
+      type: "done";
+      reason: "stop" | "length" | "toolUse";
+      message: AssistantMessage;
+    }
+  | { type: "error"; reason: "error" | "aborted"; error: AssistantMessage };

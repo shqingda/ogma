@@ -8,7 +8,7 @@ The TUI is active; Pi is used only through the `pi-ai` and `pi-tui` libraries. `
 
 - `core`: independent loop, tool broker, event/state contracts, task graph, shared budgets.
 - `storage`: SQLite WAL in a worker; atomic session leases, ordered events, message pages, jobs, optional index.
-- `provider-pi`: Pi AI provider normalization only. SDKs load when needed.
+- `provider-pi`: provider normalization. Custom `--base-url` endpoints use Ogma's own Chat Completions transport (`src/transport/`: fetch, SSE, retries, cancellation; no SDK), checked against pi-ai by `tests/openai-chat-parity.test.ts` and `pnpm bench:provider:check`. Built-in providers still go through pi-ai, whose SDKs load when needed.
 - `tools`: coding, sandboxed shell/PTY, worker-isolated QuickJS, MCP, LSP, search, optional browser.
 - `runtime`: composes the host and official plugins. It does not render UI.
 - `protocol`: bounded JSONL, stable command IDs, independent client scopes, public projections.

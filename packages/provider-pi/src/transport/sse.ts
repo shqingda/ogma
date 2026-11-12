@@ -1,0 +1,92 @@
+// Server-sent events over a fetch response body.
+//
+// Follows the event-stream format: lines end in \n, \r\n or \r; `data:` lines
+// of one event are joined with \n; an empty line dispatches the event; lines
+// starting with ':' are comments. As in the OpenAI SDK, an event left without
+// its closing blank line when the stream ends is dropped.
+
+export type ServerSentEvent = { event: string | null; data: string };
+
+/** Splits a byte stream into server-sent events. */
+export async function* readServerSentEvents(
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<ServerSentEvent> {
+  const decoder = new TextDecoder();
+  const parser = new SseParser();
+  const reader = body.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const events = parser.push(decoder.decode(value, { stream: true }));
+      for (let i = 0; i < events.length; i++) yield events[i]!;
+    }
+    const events = [...parser.push(decoder.decode()), ...parser.end()];
+    for (let i = 0; i < events.length; i++) yield events[i]!;
+  } finally {
+    // Stop the body when the consumer leaves early (a break, an abort or an error).
+    await reader.cancel().catch(() => {});
+  }
+}
+
+/** Incremental parser: push decoded text, receive the events it completes. */
+export class SseParser {
+  private buffer = "";
+  private event: string | null = null;
+  private data: string[] = [];
+
+  push(text: string): ServerSentEvent[] {
+    const out: ServerSentEvent[] = [];
+    const kept = this.buffer.length;
+    const buffer = kept === 0 ? text : this.buffer + text;
+    const length = buffer.length;
+    let start = 0;
+    // The kept tail holds no line ending except possibly a final \r, so the
+    // search resumes there instead of rescanning a long partial line. Each
+    // index is searched again only once `start` has passed it, which keeps a
+    // chunk with many lines linear.
+    const from = kept === 0 ? 0 : kept - 1;
+    let lf = buffer.indexOf("\n", from);
+    let cr = buffer.indexOf("\r", from);
+    for (;;) {
+      if (lf !== -1 && lf < start) lf = buffer.indexOf("\n", start);
+      if (cr !== -1 && cr < start) cr = buffer.indexOf("\r", start);
+      let end = lf;
+      if (cr !== -1 && (lf === -1 || cr < lf)) {
+        // A \r at the very end may be the first half of \r\n.
+        if (cr === length - 1) break;
+        end = cr;
+      }
+      if (end === -1) break;
+      this.line(buffer.slice(start, end), out);
+      start =
+        buffer.charCodeAt(end) === 13 && buffer.charCodeAt(end + 1) === 10
+          ? end + 2
+          : end + 1;
+    }
+    this.buffer = start === 0 ? buffer : buffer.slice(start);
+    return out;
+  }
+
+  /** Ends the stream: a final \r held back as a possible \r\n is a line ending. */
+  end(): ServerSentEvent[] {
+    return this.buffer.endsWith("\r") ? this.push("\n") : [];
+  }
+
+  private line(line: string, out: ServerSentEvent[]) {
+    if (line.length === 0) {
+      if (this.event !== null || this.data.length > 0)
+        out.push({ event: this.event, data: this.data.join("\n") });
+      this.event = null;
+      this.data = [];
+      return;
+    }
+    if (line.charCodeAt(0) === 58) return; // ':' comment
+    const colon = line.indexOf(":");
+    const field = colon === -1 ? line : line.slice(0, colon);
+    let value = colon === -1 ? "" : line.slice(colon + 1);
+    if (value.charCodeAt(0) === 32) value = value.slice(1);
+    if (field === "data") this.data.push(value);
+    else if (field === "event") this.event = value;
+  }
+}

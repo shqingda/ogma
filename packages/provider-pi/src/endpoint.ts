@@ -83,6 +83,35 @@ export async function saveEndpointApiKey(
   );
 }
 
+/**
+ * The key to send to a custom endpoint: an explicit key, else the key saved for
+ * this exact URL, else none (anonymous local servers). Provider keys from the
+ * environment or the keychain are never used.
+ */
+export async function endpointApiKey(
+  provider: string,
+  baseUrl: string,
+  explicit: string | undefined,
+  credentials?: CredentialStore,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  if (explicit) return explicit;
+  try {
+    const stored = await credentials?.read(endpointCredentialId(baseUrl), {
+      signal,
+    });
+    signal?.throwIfAborted();
+    if (stored && (stored.type !== "api_key" || !stored.key?.trim()))
+      throw Error("Invalid saved endpoint API key.");
+    return stored?.key;
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw Error(`API key auth failed for provider ${provider}`, {
+      cause: error,
+    });
+  }
+}
+
 export async function compatibleEndpointProvider(
   model: Model<"openai-completions">,
   credentials?: CredentialStore,

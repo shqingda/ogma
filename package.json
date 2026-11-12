@@ -23,6 +23,8 @@
     "bench:stream:check": "node scripts/bench-stream.mjs --check",
     "bench:soak": "node scripts/bench-soak.mjs",
     "bench:soak:check": "node scripts/bench-soak.mjs --check",
+    "bench:provider": "node --import tsx scripts/bench-provider-stream.mjs",
+    "bench:provider:check": "node --import tsx scripts/bench-provider-stream.mjs --check",
     "bench:harness": "node --import tsx scripts/bench-harness.mjs",
     "bench:harness:check": "node --import tsx scripts/bench-harness.mjs --check",
     "bench:changes": "node --import tsx scripts/bench-change-history.mjs",

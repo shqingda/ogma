@@ -11,9 +11,11 @@ import { expect, it } from "vitest";
 const provider = join("packages", "provider-pi") + "/";
 
 // Tests that still exercise pi-ai internals directly: the model catalog and
-// transport fixtures (until C6) and the startup budget, which mocks pi-ai to
-// prove it is not loaded. Shrink this list as each piece is replaced.
+// transport fixtures (until C6), the startup budget, which mocks pi-ai to
+// prove it is not loaded, and the parity tests that compare Ogma's own
+// transports with pi-ai's (until C8). Shrink this list as each piece is replaced.
 const allowedTests = [
+  "tests/openai-chat-parity.test.ts",
   "tests/performance-startup.test.ts",
   "tests/provider-endpoint.test.ts",
   "tests/provider.test.ts",
