@@ -4,9 +4,8 @@
 // parses the event stream into the same assistant message. Ogma never puts
 // system messages mid-conversation or declares grammar tools, so the pieces of
 // pi-ai that only serve those (tool search items, custom tool calls) are left
-// out; tool changes through `additional_tools` and the ChatGPT sign-in field
-// rules are kept. Mid-conversation effort updates (`configuration_update`)
-// are not implemented and are refused.
+// out; tool changes through `additional_tools`, mid-conversation effort
+// updates (`configuration_update`) and the ChatGPT sign-in field rules are kept.
 import type {
   AssistantMessage,
   TextContent,
@@ -113,11 +112,32 @@ function resolveCompat(model: ResponsesModel): ResolvedCompat {
     supportsMaxOutputTokens: compat.supportsMaxOutputTokens ?? true,
     supportsMidConvoEffort: compat.supportsMidConvoEffort ?? false,
   };
-  if (resolved.supportsMidConvoEffort)
-    throw Error(
-      `Mid-conversation reasoning effort is not supported for ${model.provider}.`,
-    );
   return resolved;
+}
+
+// Fixed reasoning.effort while configuration_update items carry the level.
+const CONFIGURATION_UPDATE_REQUEST_EFFORT = "medium";
+
+/** The effort configuration_update items carry, or undefined to send it as reasoning.effort. */
+function configurationUpdateEffort(
+  model: ResponsesModel,
+  compat: ResolvedCompat,
+  request: Pick<ResponsesRequest, "reasoningEffort" | "apiKey">,
+): string | undefined {
+  // Sign in with ChatGPT rejects configuration_update items.
+  if (
+    !compat.supportsMidConvoEffort ||
+    !request.reasoningEffort ||
+    isChatGPTSignIn(model, request.apiKey)
+  )
+    return undefined;
+  return (
+    model.thinkingLevelMap?.[
+      request.reasoningEffort as keyof NonNullable<
+        ResponsesModel["thinkingLevelMap"]
+      >
+    ] ?? request.reasoningEffort
+  );
 }
 
 /** A Sign in with ChatGPT token sent straight to OpenAI (API keys start with `sk-`). */
@@ -210,7 +230,10 @@ export function convertMessages(
   systemPrompt: string | undefined,
   tools: ToolDefinition[],
   messages: TranscriptMessage[],
+  configurationEffort?: string,
 ): Item[] {
+  const configurationUpdate = (effort: string) =>
+    input.push({ type: "configuration_update", reasoning: { effort } });
   const normalizeId = (id: string, source: AssistantMessage) => {
     if (!ITEM_ID_PROVIDERS.has(model.provider) || !id.includes("|"))
       return normalizeIdPart(id);
@@ -333,6 +356,13 @@ export function convertMessages(
         }
       }
       if (output.length === 0) continue;
+      // Replays the level each earlier turn of this model ran at.
+      if (
+        configurationEffort !== undefined &&
+        sameModel &&
+        message.providerThinkingLevel !== undefined
+      )
+        configurationUpdate(message.providerThinkingLevel);
       input.push(...output);
     } else {
       const [callId] = message.toolCallId.split("|");
@@ -344,6 +374,8 @@ export function convertMessages(
     }
     index++;
   }
+  if (configurationEffort !== undefined)
+    configurationUpdate(configurationEffort);
   return input;
 }
 
@@ -371,6 +403,7 @@ export function buildResponsesRequest(request: ResponsesRequest): {
     compat.supportsMidConvoSystemMessages && compat.supportsAdditionalTools;
   // Sign in with ChatGPT rejects these request fields.
   const omitUnsupported = isChatGPTSignIn(model, request.apiKey);
+  const configurationEffort = configurationUpdateEffort(model, compat, request);
   const body: Record<string, unknown> = {
     model: model.id,
     input: convertMessages(
@@ -379,6 +412,7 @@ export function buildResponsesRequest(request: ResponsesRequest): {
       request.systemPrompt,
       tools,
       request.messages,
+      configurationEffort,
     ),
     stream: true,
   };
@@ -398,9 +432,11 @@ export function buildResponsesRequest(request: ResponsesRequest): {
     if (effort) {
       body.reasoning = {
         effort:
-          model.thinkingLevelMap?.[
-            effort as keyof NonNullable<ResponsesModel["thinkingLevelMap"]>
-          ] ?? effort,
+          configurationEffort === undefined
+            ? (model.thinkingLevelMap?.[
+                effort as keyof NonNullable<ResponsesModel["thinkingLevelMap"]>
+              ] ?? effort)
+            : CONFIGURATION_UPDATE_REQUEST_EFFORT,
         summary: "auto",
       };
       body.include = ["reasoning.encrypted_content"];
@@ -521,6 +557,13 @@ export async function* streamResponses(
     timestamp: Date.now(),
   };
   try {
+    const providerThinkingLevel = configurationUpdateEffort(
+      model,
+      resolveCompat(model),
+      request,
+    );
+    if (providerThinkingLevel !== undefined)
+      output.providerThinkingLevel = providerThinkingLevel;
     const { url, headers, body } = buildResponsesRequest(request);
     const response = await withRetries(
       () =>

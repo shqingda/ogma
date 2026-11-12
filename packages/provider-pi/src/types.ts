@@ -257,6 +257,12 @@ export interface AssistantMessage {
   timestamp: number;
   /** Time from the start of the request to the end of the turn, in milliseconds. */
   durationMs?: number;
+  /**
+   * The provider's reasoning level for this turn when it is sent as a
+   * mid-conversation configuration update (OpenAI Responses), so a later turn
+   * can replay it in place.
+   */
+  providerThinkingLevel?: string;
 }
 
 export interface ToolResultMessage {

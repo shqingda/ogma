@@ -24,12 +24,18 @@ export type ApiKeyMethod = {
   envVars: readonly string[];
 };
 
+export type LoginOptions = {
+  /** A stable UUID for this installation, for flows that register the device. */
+  deviceId?: string;
+};
+
 export type OAuthMethod = {
   name: string;
   loginLabel: string;
   isSubscription: boolean;
   login(
     interaction: AuthInteraction & { signal: AbortSignal },
+    options?: LoginOptions,
   ): Promise<OAuthCredential>;
   refresh(
     credential: OAuthCredential,
@@ -254,12 +260,13 @@ export async function login(
   type: AuthType,
   interaction: AuthInteraction,
   credentials: CredentialStore,
+  options?: LoginOptions,
 ): Promise<Credential> {
   const signal = interaction.signal ?? new AbortController().signal;
   signal.throwIfAborted();
   let operation: Promise<Credential>;
   if (type === "oauth" && provider.oauth)
-    operation = provider.oauth.login({ ...interaction, signal });
+    operation = provider.oauth.login({ ...interaction, signal }, options);
   else if (type === "api_key" && provider.apiKey) {
     const name = provider.apiKey.name;
     operation = (async () => {

@@ -16,10 +16,10 @@ const provider = join("packages", "provider-pi") + "/";
 // transports with pi-ai's (until C8). Shrink this list as each piece is replaced.
 const allowedTests = [
   "tests/openai-chat-parity.test.ts",
+  "tests/openai-parity.test.ts",
   "tests/performance-startup.test.ts",
   "tests/provider-endpoint.test.ts",
   "tests/provider.test.ts",
-  "tests/session-settings.test.ts",
   "tests/xai-parity.test.ts",
 ];
 

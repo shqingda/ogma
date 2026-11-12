@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   mkdtemp,
   mkdir,
@@ -28,10 +28,10 @@ import type { ModelSelection } from "../packages/core/src/types.ts";
 import type { OgmaView } from "../packages/tui/src/index.ts";
 import type { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
 
-// Exercise the real provider adapter. Replace only catalog and network I/O.
+// Exercise the real provider adapter. Replace only catalog and network I/O:
+// requests to api.openai.com are answered offline and recorded.
 const capture = vi.hoisted(() => ({
-  requests: [] as any[],
-  bodies: [] as any[],
+  requests: [] as { headers: Headers; body: any }[],
   native: false,
 }));
 vi.mock("../packages/provider-pi/src/index.ts", async (importOriginal) => {
@@ -58,58 +58,6 @@ vi.mock("../packages/provider-pi/src/index.ts", async (importOriginal) => {
     },
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   });
-  const dispatch = async function* (
-    native: boolean,
-    model: any,
-    context: any,
-    options: any,
-  ) {
-    capture.requests.push({ native, model, context, options });
-    if (capture.native) {
-      const api = await import("@earendil-works/pi-ai/api/openai-responses");
-      const fetch = async (_url: unknown, init: RequestInit) => {
-        capture.bodies.push(JSON.parse(init.body as string));
-        return new Response(
-          JSON.stringify({
-            error: {
-              message: "Offline request captured",
-              type: "invalid_request_error",
-            },
-          }),
-          { status: 400, headers: { "Content-Type": "application/json" } },
-        );
-      };
-      const wireOptions = { ...options, apiKey: "sk-offline-test", fetch };
-      yield* native
-        ? api.stream(model, context, wireOptions)
-        : api.streamSimple(model, context, wireOptions);
-      return;
-    }
-    yield { type: "thinking_delta", delta: "A short reasoning summary." };
-    yield {
-      type: "done",
-      message: {
-        role: "assistant",
-        api: model.api,
-        provider: model.provider,
-        model: model.id,
-        timestamp: Date.now(),
-        stopReason: "stop",
-        content: [
-          { type: "thinking", thinking: "A short reasoning summary." },
-          { type: "text", text: "Saved goal and decisions." },
-        ],
-        usage: {
-          input: 1,
-          output: 1,
-          cacheRead: 0,
-          cacheWrite: 0,
-          totalTokens: 2,
-          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-        },
-      },
-    };
-  };
   return {
     ...actual,
     createPiProvider: async (
@@ -117,22 +65,97 @@ vi.mock("../packages/provider-pi/src/index.ts", async (importOriginal) => {
     ) =>
       actual.createPiProvider({
         ...options,
-        collection: {
-          getModel: modelFor,
-          streamSimple: (model: any, context: any, args: any) =>
-            dispatch(false, model, context, args),
-          stream: (model: any, context: any, args: any) =>
-            dispatch(true, model, context, args),
-        } as any,
+        apiKey: "sk-offline-test",
+        collection: { getModel: modelFor } as any,
       }),
   };
+});
+const realFetch = globalThis.fetch;
+const sseEvent = (event: Record<string, unknown>) =>
+  `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+const summary = "A short reasoning summary.";
+const offlineReply = [
+  { type: "response.created", response: { id: "resp_offline" } },
+  {
+    type: "response.output_item.added",
+    output_index: 0,
+    item: { type: "reasoning", id: "rs_0", summary: [] },
+  },
+  {
+    type: "response.reasoning_summary_text.delta",
+    output_index: 0,
+    delta: summary,
+  },
+  {
+    type: "response.output_item.done",
+    output_index: 0,
+    item: {
+      type: "reasoning",
+      id: "rs_0",
+      summary: [{ type: "summary_text", text: summary }],
+    },
+  },
+  {
+    type: "response.output_item.added",
+    output_index: 1,
+    item: { type: "message", id: "msg_1", role: "assistant", content: [] },
+  },
+  {
+    type: "response.output_text.delta",
+    output_index: 1,
+    delta: "Saved goal and decisions.",
+  },
+  {
+    type: "response.output_item.done",
+    output_index: 1,
+    item: {
+      type: "message",
+      id: "msg_1",
+      role: "assistant",
+      content: [{ type: "output_text", text: "Saved goal and decisions." }],
+    },
+  },
+  {
+    type: "response.completed",
+    response: {
+      id: "resp_offline",
+      status: "completed",
+      usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+    },
+  },
+]
+  .map(sseEvent)
+  .join("");
+beforeEach(() => {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (!url.startsWith("https://api.openai.com/"))
+      return realFetch(input, init);
+    capture.requests.push({
+      headers: new Headers(init?.headers),
+      body: JSON.parse(String(init?.body)),
+    });
+    if (capture.native)
+      return Response.json(
+        {
+          error: {
+            message: "Offline request captured",
+            type: "invalid_request_error",
+          },
+        },
+        { status: 400 },
+      );
+    return new Response(offlineReply, {
+      headers: { "Content-Type": "text/event-stream" },
+    });
+  }) as typeof fetch;
 });
 const runtimes: Runtime[] = [];
 const folders: string[] = [];
 afterEach(async () => {
+  globalThis.fetch = realFetch;
   capture.native = false;
   capture.requests.length = 0;
-  capture.bodies.length = 0;
   for (const runtime of runtimes.splice(0)) await runtime.close();
   for (const folder of folders.splice(0))
     await rm(folder, { recursive: true, force: true });
@@ -259,20 +282,22 @@ it("keeps active settings isolated and initializes only new sessions from defaul
   });
   expect((await runtime.agent(c)).options.provider.contextWindow).toBe(32000);
   await (await runtime.agent(active)).prompt("Check active settings");
-  expect(capture.requests.at(-1)?.options).toMatchObject({
-    reasoningEffort: "high",
-    serviceTier: "priority",
-    sessionId: a.id,
+  const fast = capture.requests.at(-1)!;
+  expect(fast.body).toMatchObject({
+    reasoning: { effort: "high" },
+    service_tier: "priority",
   });
+  expect(fast.headers.get("session-id")).toBe(a.id);
   expect((await runtime.store.messages(a.id)).at(-1)?.thinking).toBe(
     "A short reasoning summary.",
   );
   await (await runtime.agent(c)).prompt("Check default settings");
-  expect(capture.requests.at(-1)?.options).toMatchObject({
-    reasoningEffort: "low",
-    serviceTier: "flex",
-    sessionId: c.id,
+  const flex = capture.requests.at(-1)!;
+  expect(flex.body).toMatchObject({
+    reasoning: { effort: "low" },
+    service_tier: "flex",
   });
+  expect(flex.headers.get("session-id")).toBe(c.id);
   // Another process holding B cannot block changing A or allow changing B.
   const otherLease = (await runtime.store.acquireLease(b.id, "other-process"))!;
   await expect(
@@ -459,7 +484,7 @@ it("inherits saved defaults with matching CLI model flags and when leaving demo 
   expect((await demo.session()).modelSelection?.provider).toBe("openai");
 });
 
-it("constructs real SDK request bodies with reasoning and speed settings, without network access", async () => {
+it("constructs real request bodies with reasoning and speed settings, without network access", async () => {
   const { createPiProvider } =
     await import("../packages/provider-pi/src/index.ts");
   capture.native = true;
@@ -486,7 +511,7 @@ it("constructs real SDK request bodies with reasoning and speed settings, withou
         }
       })(),
     ).rejects.toThrow("Offline request captured");
-    const body = capture.bodies.at(-1);
+    const body = capture.requests.at(-1)!.body;
     expect(body.reasoning.effort).toBe(
       settings.reasoning === "off" ? "none" : "high",
     );
@@ -495,7 +520,7 @@ it("constructs real SDK request bodies with reasoning and speed settings, withou
     );
     expect(body.max_output_tokens).toBeLessThanOrEqual(64000 * 0.35);
   }
-  expect(capture.bodies).toHaveLength(2);
+  expect(capture.requests).toHaveLength(2);
 });
 
 it("deletes session history and outputs, preserves branches and refuses a live session", async () => {
@@ -769,9 +794,7 @@ it("lists and exports saved sessions from the CLI without loading plugins or cha
   expect(
     JSON.parse(await cli("sessions", "unmatched-title", "--json")),
   ).toEqual({ items: [], nextOffset: null });
-  const all = JSON.parse(
-    await cli("sessions", "release", "--all", "--json"),
-  );
+  const all = JSON.parse(await cli("sessions", "release", "--all", "--json"));
   expect(all.items).toHaveLength(2);
   expect(all.items).toEqual(
     expect.arrayContaining([

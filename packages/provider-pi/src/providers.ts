@@ -2,6 +2,7 @@
 // pi-ai. Each entry names the wire API it implements; a model of that provider
 // with a different API (none today) still goes through pi-ai.
 import { resolveApiKey, type ProviderAuth } from "./auth.ts";
+import { openaiChatGPTOAuth } from "./oauth/openai-chatgpt.ts";
 import { xaiOAuth } from "./oauth/xai.ts";
 import {
   RESPONSES_API,
@@ -21,6 +22,13 @@ import type {
 export type BuiltinProvider = ProviderAuth & { api: string };
 
 export const builtinProviders: Readonly<Record<string, BuiltinProvider>> = {
+  openai: {
+    id: "openai",
+    name: "OpenAI",
+    api: RESPONSES_API,
+    apiKey: { name: "OpenAI API key", envVars: ["OPENAI_API_KEY"] },
+    oauth: openaiChatGPTOAuth,
+  },
   xai: {
     id: "xai",
     name: "xAI",
@@ -53,6 +61,13 @@ export type BuiltinRequest = {
   signal?: AbortSignal;
   maxTokens: number;
   reasoning?: ThinkingLevel;
+  /**
+   * An explicit service tier (such as "priority" or "flex"). As with pi-ai,
+   * the request then sends `speedEffort` and `maxTokens` as given instead of
+   * clamping them to the model.
+   */
+  serviceTier?: string;
+  speedEffort?: string;
   env?: Record<string, string | undefined>;
 };
 
@@ -94,9 +109,12 @@ export async function* streamBuiltin(
     yield { type: "error", reason, error: message };
     return;
   }
-  const resolved = simpleOptions(request, {
-    reasoning: request.reasoning,
-    maxTokens: request.maxTokens,
-  });
+  const resolved =
+    request.serviceTier !== undefined
+      ? { reasoningEffort: request.speedEffort, maxTokens: request.maxTokens }
+      : simpleOptions(request, {
+          reasoning: request.reasoning,
+          maxTokens: request.maxTokens,
+        });
   yield* streamResponses({ ...request, ...resolved, apiKey });
 }

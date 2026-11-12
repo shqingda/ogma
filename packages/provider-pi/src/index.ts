@@ -200,7 +200,7 @@ export async function createPiProvider(options: {
             speedEffort:
               preferences.reasoning === "off" ? "none" : preferences.reasoning,
           })
-        : !speed && ownProvider(selected)
+        : ownProvider(selected)
           ? streamBuiltin({
               model: selected as unknown as ResponsesModel,
               systemPrompt: input.system,
@@ -215,6 +215,15 @@ export async function createPiProvider(options: {
                 preferences.reasoning === "off"
                   ? undefined
                   : preferences.reasoning,
+              ...(speed
+                ? {
+                    serviceTier: preferences.speed,
+                    speedEffort:
+                      preferences.reasoning === "off"
+                        ? "none"
+                        : preferences.reasoning,
+                  }
+                : {}),
             })
           : ((speed
               ? models.stream(selected, context, {

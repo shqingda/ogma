@@ -1,4 +1,11 @@
-import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
+import {
+  link,
+  mkdir,
+  readFile,
+  rename,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
@@ -90,6 +97,41 @@ class CatalogCache implements ModelsStore {
   async delete(id: string) {
     const { rm } = await import("node:fs/promises");
     await rm(join(this.home, "models", id + ".json"), { force: true });
+  }
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A random UUID that identifies this Ogma installation to providers that
+ * register devices (Sign in with ChatGPT). Created on first use; concurrent
+ * processes agree on the first one written.
+ */
+export async function installationId(home: string): Promise<string> {
+  const path = join(home, "device-id");
+  const read = async () => {
+    const value = (await readFile(path, "utf8")).trim();
+    if (!UUID.test(value)) throw Error(`Invalid installation id in ${path}`);
+    return value;
+  };
+  try {
+    return await read();
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  await mkdir(home, { recursive: true, mode: 0o700 });
+  const id = randomUUID();
+  // Written in full first, then linked into place: a reader never sees a
+  // partial file, and the link fails if another process got there first.
+  const temp = `${path}.${id}.tmp`;
+  await writeFile(temp, id + "\n", { mode: 0o600 });
+  try {
+    await link(temp, path);
+    return id;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    return read();
+  } finally {
+    await unlink(temp).catch(() => {});
   }
 }
 export class ProviderCatalog {
@@ -201,6 +243,7 @@ export class ProviderCatalog {
         type,
         interaction,
         this.credentials,
+        { deviceId: await installationId(this.home) },
       );
       return;
     }
