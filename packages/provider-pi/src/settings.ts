@@ -1,4 +1,4 @@
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
+import { supportedThinkingLevels } from "./transport/shared.ts";
 import type { ProviderModel } from "./types.ts";
 import type {
   EndpointCapabilities,
@@ -86,7 +86,9 @@ export function modelCapabilities(
     maxOutputTokens: model.maxTokens,
     images:
       declared === undefined ? model.input.includes("image") : declared?.images,
-    reasoning: getSupportedThinkingLevels(model),
+    reasoning: supportedThinkingLevels(model) as Array<
+      (typeof reasoningLevels)[number]
+    >,
     speed: speedTiers(model),
     source:
       declared === undefined ? ("catalog" as const) : ("endpoint" as const),

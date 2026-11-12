@@ -16,6 +16,7 @@ import {
 } from "./settings.ts";
 import { endpointModel } from "./endpoint.ts";
 import { login as ownLogin } from "./auth.ts";
+import { builtinModel, builtinModels } from "./models.ts";
 import {
   anthropicEnvSource,
   builtinProviders,
@@ -60,7 +61,10 @@ import {
   type AuthInteraction,
   type AuthType,
   type CredentialStore,
+  type ProviderModel,
 } from "./types.ts";
+const isOwn = (provider: string) => Object.hasOwn(builtinProviders, provider);
+
 function anthropicCheck() {
   const source = anthropicEnvSource();
   return source === undefined ? undefined : { source };
@@ -240,12 +244,26 @@ export class ProviderCatalog {
     );
   }
   async available(provider?: string): Promise<ModelChoice[]> {
-    return (await this.collection()).getModels(provider).map((m) => ({
+    const choice = (m: ProviderModel) => ({
       provider: m.provider,
       id: m.id,
       name: m.name,
       capabilities: modelCapabilities(m),
-    }));
+    });
+    // Providers Ogma serves itself list Ogma's own table without loading pi-ai.
+    if (provider !== undefined && isOwn(provider))
+      return builtinModels(provider).map(choice);
+    // Every model: pi-ai's provider order, with Ogma's table for its own.
+    const models: ProviderModel[] = [];
+    const listed = new Set<string>();
+    for (const m of (await this.collection()).getModels(provider)) {
+      if (!isOwn(m.provider)) models.push(m);
+      else if (!listed.has(m.provider)) {
+        listed.add(m.provider);
+        models.push(...builtinModels(m.provider));
+      }
+    }
+    return models.map(choice);
   }
   async refresh(provider: string, signal: AbortSignal) {
     const result = await (
@@ -308,7 +326,9 @@ export class ProviderCatalog {
         source: "catalog" as const,
         unknown: [],
       };
-    const selected = (await this.collection()).getModel(provider, model);
+    const selected = isOwn(provider)
+      ? builtinModel(provider, model)
+      : (await this.collection()).getModel(provider, model);
     if (!selected) throw Error("Model not found");
     return modelCapabilities(selected);
   }

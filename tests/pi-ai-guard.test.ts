@@ -17,6 +17,7 @@ const provider = join("packages", "provider-pi") + "/";
 const allowedTests = [
   "tests/anthropic-parity.test.ts",
   "tests/google-parity.test.ts",
+  "tests/model-catalog-parity.test.ts",
   "tests/openai-chat-parity.test.ts",
   "tests/openai-parity.test.ts",
   "tests/performance-startup.test.ts",

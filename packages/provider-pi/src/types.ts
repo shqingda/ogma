@@ -5,17 +5,44 @@
 // The auth and credential shapes match pi-ai 1.5.2 structurally, so stores and
 // callbacks written against them can still be handed to pi-ai while it remains
 // the transport (until C8).
-import type { Api, Model } from "@earendil-works/pi-ai";
 
 /** Reasoning effort a model may be asked for. */
 export type ThinkingLevel =
   "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
+/** Prices in dollars per million tokens. */
+export type ModelRates = {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+};
+
 /**
- * A model description as the catalog reports it. Still pi-ai's shape; C6
- * replaces it with Ogma's own model table.
+ * A model as the catalog describes it. Ogma's own table (`models.json`) and
+ * pi-ai's models, for the providers still served by pi-ai, share this shape.
  */
-export type ProviderModel = Model<Api>;
+export type ProviderModel = {
+  id: string;
+  name: string;
+  /** The wire API, such as "openai-responses" or "anthropic-messages". */
+  api: string;
+  provider: string;
+  baseUrl: string;
+  reasoning: boolean;
+  /** Per level: the value to send, or null when the level is unsupported. */
+  thinkingLevelMap?: Partial<Record<"off" | ThinkingLevel, string | null>>;
+  input: ("text" | "image")[];
+  /** Rates, with higher `tiers` once a request's input passes a threshold. */
+  cost: ModelRates & {
+    tiers?: readonly (ModelRates & { inputTokensAbove: number })[];
+  };
+  contextWindow: number;
+  maxTokens: number;
+  headers?: Record<string, string>;
+  /** Provider-specific request options, read by that provider's transport. */
+  compat?: object;
+};
 
 // ---------------------------------------------------------------------------
 // Credentials
