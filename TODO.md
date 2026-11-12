@@ -106,7 +106,7 @@ codemode
 
 去除 pi-tui（每模块与 pi-tui 做输出与性能对比，不得更慢）
 
-- [ ] D1 宽度、截断、切片、分词、模糊匹配。
+- [x] D1 宽度、截断、切片、分词、模糊匹配（2026-11-13）：`packages/tui/src/text/`（`width.ts` 按 pi-tui 1.5.2 的宽度规则移植，MIT 署名；`fuzzy.ts`；`east-asian-width.ts` 由 `scripts/generate-east-asian-width.mjs` 从 get-east-asian-width 1.6.0 生成 123 段宽字符表，不新增依赖），kernel 改为导出自有实现（pi-tui 组件内部仍用它自己的副本，D2 起逐步替换）。对比测试 `tests/tui-text-parity.test.ts`：全部码位宽度表、约 1500 条混合语料（中日韩、emoji 序列、组合与间距标记、泰/老挝文、全角、制表符、SGR、OSC 8、光标标记、控制字符）的宽度、截断（5 种省略号 × 16 种宽度 × 是否补齐）、切片（含 strict）、字符分类，以及仓库文件列表与模型名上的模糊排序，与 pi-tui 逐项一致。模块基准 `pnpm bench:tui:check`（不得慢于 pi-tui）：纯 ASCII 段整段处理、跳转到下一个转义序列，切片 ASCII 快 12.9×、带样式行截断/切片快 6.8×/7.5×，中日韩宽度/截断/切片快约 1.2×，模糊过滤快 1.1×，emoji 与纯 ASCII 宽度持平。端到端：`bench:check`、`bench:stream:check` 通过；与改动前交替对照启动 p50 约多 1 ms（两份宽度代码同时加载，D2 后消失），在噪声范围内。
 - [ ] D2 Text、VStack、HStack、ScrollView、SelectList、Input。
 - [ ] D3 补全与键位表。
 - [ ] D4 Markdown 渲染。

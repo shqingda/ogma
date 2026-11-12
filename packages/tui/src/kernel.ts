@@ -29,6 +29,7 @@ export {
   getPngDimensions,
   renderImage,
 } from "@earendil-works/pi-tui/dist/terminal-image.js";
+// Ogma's own (D1); pi-tui's components still use their copies internally.
 export {
   visibleWidth,
   truncateToWidth,
@@ -40,9 +41,9 @@ export {
   autocompleteSeparatorRegex,
   cjkBreakRegex,
   PUNCTUATION_REGEX,
-} from "@earendil-works/pi-tui/dist/utils.js";
+} from "./text/width.ts";
 export { CombinedAutocompleteProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
-export { fuzzyFilter } from "@earendil-works/pi-tui/dist/fuzzy.js";
+export { fuzzyFilter } from "./text/fuzzy.ts";
 export type {
   Component,
   Focusable,

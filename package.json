@@ -25,6 +25,8 @@
     "bench:soak:check": "node scripts/bench-soak.mjs --check",
     "bench:provider": "node --import tsx scripts/bench-provider-stream.mjs",
     "bench:provider:check": "node --import tsx scripts/bench-provider-stream.mjs --check",
+    "bench:tui": "node --import tsx scripts/bench-tui.mjs",
+    "bench:tui:check": "node --import tsx scripts/bench-tui.mjs --check",
     "bench:harness": "node --import tsx scripts/bench-harness.mjs",
     "bench:harness:check": "node --import tsx scripts/bench-harness.mjs --check",
     "bench:changes": "node --import tsx scripts/bench-change-history.mjs",

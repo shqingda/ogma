@@ -12,7 +12,7 @@ The TUI is active; Pi is used only through the `pi-tui` library. Model access is
 - `tools`: coding, sandboxed shell/PTY, worker-isolated QuickJS, MCP, LSP, search, optional browser.
 - `runtime`: composes the host and official plugins. It does not render UI.
 - `protocol`: bounded JSONL, stable command IDs, independent client scopes, public projections.
-- `tui`: renders execution state and handles terminal interaction.
+- `tui`: renders execution state and handles terminal interaction. pi-tui is reached only through `src/kernel.ts`, and is being replaced module by module (phase D); text width, truncation, column slices and fuzzy filtering are Ogma's own (`src/text/`, checked against pi-tui by `tests/tui-text-parity.test.ts` and `pnpm bench:tui:check`).
   It imports pi-tui only through `kernel.ts`; the editor is vendored under `vendor/pi-tui` (see its README for provenance and upgrade steps).
 
 ## Defects corrected during review
