@@ -1,11 +1,13 @@
-// OpenAI Chat Completions over fetch + SSE, for OpenAI-compatible endpoints.
+// OpenAI Chat Completions over fetch + SSE, for OpenAI-compatible endpoints
+// and the built-in providers that speak it (DeepSeek, Groq, Z.AI, Qwen ...).
 //
 // Builds the same request body as pi-ai 1.5.2's openai-completions transport
-// for the compatibility settings it detects, and parses the stream into the
-// same assistant message. Provider dialects pi-ai supports through other
-// `thinkingFormat`s (zai, qwen, deepseek, openrouter ...) and grammar or
-// strict-schema tools are not implemented here; custom endpoints always use the
-// plain OpenAI dialect.
+// for the compatibility settings it detects or a catalog model declares,
+// including every provider `thinkingFormat`, and parses the stream into the
+// same assistant message. Grammar and strict-schema constrained sampling are
+// not implemented: Ogma's tools never ask for it, so a `strict` flag is sent
+// as false where pi-ai would. Custom endpoints always use the plain OpenAI
+// dialect.
 import type {
   AssistantMessage,
   ImageContent,
@@ -62,12 +64,39 @@ export type ChatCompat = {
   requiresToolsWithToolHistory?: boolean;
   requiresThinkingAsText?: boolean;
   requiresReasoningContentOnAssistantMessages?: boolean;
+  /** How reasoning is requested; unknown formats fall back to OpenAI's `reasoning_effort`. */
   thinkingFormat?: string;
   cacheControlFormat?: "anthropic";
   sendSessionAffinityHeaders?: boolean;
-  sessionAffinityFormat?: "openai" | "openrouter";
+  sessionAffinityFormat?: "openai" | "openrouter" | "openai-nosession";
   promptCacheKeyMode?: "auto" | "enabled" | "disabled";
+  /** Tools carry `strict: false` (some providers reject unknown fields otherwise). */
+  supportsStrictMode?: boolean;
+  supportsLongCacheRetention?: boolean;
+  /** Z.AI: stream tool call arguments (`tool_stream`). */
+  zaiToolStream?: boolean;
+  /** Values for `chat_template_kwargs` (thinkingFormat "chat-template"). */
+  chatTemplateKwargs?: Record<string, ChatTemplateValue>;
+  /** Values for `chat_template_args` (thinkingFormat "baseten"). */
+  chatTemplateArgs?: Record<string, ChatTemplateValue>;
+  supportsThinkingTokenBudget?: boolean;
+  thinkingTokenBudgetField?: string;
+  openRouterRouting?: Record<string, unknown>;
+  vercelGatewayRouting?: { only?: string[]; order?: string[] };
+  vllmPriority?: number;
+  // Accepted for catalog compatibility; Ogma sends no mid-conversation system
+  // messages and no grammar tools, so these change nothing.
+  supportsMidConvoSystemMessages?: boolean;
+  supportsMidConvoToolAdditions?: boolean;
+  supportsOpenAIGrammarTools?: boolean;
 };
+
+/**
+ * A chat template value: a literal, or a variable resolved per request
+ * (`thinking.enabled`, `thinking.budget`, otherwise the mapped effort).
+ */
+type ChatTemplateValue =
+  string | number | boolean | null | { $var?: string; omitWhenOff?: boolean };
 
 export type ChatModel = TransportModel & { compat?: ChatCompat };
 
@@ -92,10 +121,26 @@ export type ChatRequest = {
 // ---------------------------------------------------------------------------
 // Compatibility
 
-type ResolvedCompat = Required<
-  Omit<ChatCompat, "cacheControlFormat" | "promptCacheKeyMode">
-> &
-  Pick<ChatCompat, "cacheControlFormat" | "promptCacheKeyMode">;
+/** Settings pi-ai detects from the provider and URL; the rest are read from the model as declared. */
+type DetectedKey =
+  | "supportsStore"
+  | "supportsDeveloperRole"
+  | "supportsReasoningEffort"
+  | "supportsUsageInStreaming"
+  | "supportsFinishReason"
+  | "maxTokensField"
+  | "requiresToolResultName"
+  | "requiresAssistantAfterToolResult"
+  | "requiresNonNullAssistantContent"
+  | "requiresToolsWithToolHistory"
+  | "requiresThinkingAsText"
+  | "requiresReasoningContentOnAssistantMessages"
+  | "thinkingFormat"
+  | "sendSessionAffinityHeaders"
+  | "sessionAffinityFormat"
+  | "supportsStrictMode"
+  | "supportsLongCacheRetention";
+type ResolvedCompat = ChatCompat & Required<Pick<ChatCompat, DetectedKey>>;
 
 export function resolveCompat(model: ChatModel): ResolvedCompat {
   const { provider, baseUrl } = model;
@@ -192,16 +237,21 @@ export function resolveCompat(model: ChatModel): ResolvedCompat {
         : undefined,
     sendSessionAffinityHeaders: isOpenRouter,
     sessionAffinityFormat: isOpenRouter ? "openrouter" : "openai",
+    // OpenAI compatibility alone does not imply strict JSON-schema tool support.
+    supportsStrictMode: false,
+    supportsLongCacheRetention: !(
+      isTogether ||
+      isCloudflareWorkersAI ||
+      isCloudflareAiGateway ||
+      isNvidia ||
+      isAntLing
+    ),
   };
   const set = model.compat ?? {};
-  const merged = { ...detected };
+  const merged: ResolvedCompat = { ...detected };
   for (const key of Object.keys(set) as (keyof ChatCompat)[])
     if (set[key] !== undefined)
       (merged as Record<string, unknown>)[key] = set[key];
-  if (merged.thinkingFormat !== "openai")
-    throw Error(
-      `Thinking format "${merged.thinkingFormat}" is not supported for ${model.provider}.`,
-    );
   return merged;
 }
 
@@ -530,16 +580,18 @@ export function buildChatRequest(request: ChatRequest): {
         : "max_completion_tokens"
     ] = request.maxTokens;
   const tools = request.tools ?? [];
-  if (tools.length > 0)
+  if (tools.length > 0) {
     body.tools = tools.map((tool) => ({
       type: "function",
       function: {
         name: tool.name,
         description: tool.description,
         parameters: tool.parameters,
+        ...(compat.supportsStrictMode !== false ? { strict: false } : {}),
       },
     }));
-  else if (
+    if (compat.zaiToolStream) body.tool_stream = true;
+  } else if (
     compat.requiresToolsWithToolHistory &&
     request.messages.some(
       (m) =>
@@ -554,14 +606,17 @@ export function buildChatRequest(request: ChatRequest): {
       messages,
       body.tools as Record<string, unknown>[] | undefined,
     );
-  const effort = request.reasoningEffort;
-  if (model.reasoning && compat.supportsReasoningEffort) {
-    if (effort)
-      body.reasoning_effort =
-        model.thinkingLevelMap?.[effort as ThinkingLevel] ?? effort;
-    else if (typeof model.thinkingLevelMap?.off === "string")
-      body.reasoning_effort = model.thinkingLevelMap.off;
-  }
+  if (compat.vllmPriority !== undefined) body.priority = compat.vllmPriority;
+  applyThinking(body, model, compat, request.reasoningEffort);
+  if (compat.openRouterRouting) body.provider = compat.openRouterRouting;
+  const gateway = compat.vercelGatewayRouting;
+  if (gateway?.only || gateway?.order)
+    body.providerOptions = {
+      gateway: {
+        ...(gateway.only ? { only: gateway.only } : {}),
+        ...(gateway.order ? { order: gateway.order } : {}),
+      },
+    };
 
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -575,7 +630,8 @@ export function buildChatRequest(request: ChatRequest): {
     if (compat.sessionAffinityFormat === "openrouter")
       headers["x-session-id"] = request.sessionId;
     else {
-      headers.session_id = request.sessionId;
+      if (compat.sessionAffinityFormat === "openai")
+        headers.session_id = request.sessionId;
       headers["x-client-request-id"] = request.sessionId;
       headers["x-session-affinity"] = request.sessionId;
     }
@@ -586,6 +642,125 @@ export function buildChatRequest(request: ChatRequest): {
     headers,
     body,
   };
+}
+
+/** pi-ai's default thinking budgets per level; higher levels use "high". */
+const THINKING_BUDGETS: Record<string, number> = {
+  minimal: 1024,
+  low: 2048,
+  medium: 8192,
+  high: 16384,
+};
+/** Tokens a thinking budget leaves for the answer under a shared output cap. */
+const MIN_ANSWER_TOKENS = 1024;
+
+/**
+ * Requests reasoning in the model's dialect (pi-ai's `thinkingFormat`), with
+ * `effort` the level already clamped to the model, or undefined when off.
+ */
+function applyThinking(
+  body: Record<string, unknown>,
+  model: ChatModel,
+  compat: ResolvedCompat,
+  effort: string | undefined,
+) {
+  const map = model.thinkingLevelMap as
+    Record<string, string | null | undefined> | undefined;
+  const mapped = (level: string) => map?.[level] ?? level;
+  const budgetField =
+    compat.thinkingTokenBudgetField ??
+    (compat.supportsThinkingTokenBudget ? "thinking_token_budget" : undefined);
+  let budget: number | undefined;
+  if (effort && model.reasoning) {
+    const ceiling = (body.max_tokens ??
+      body.max_completion_tokens ??
+      model.maxTokens) as number;
+    const level = effort === "xhigh" || effort === "max" ? "high" : effort;
+    const value = Math.min(
+      THINKING_BUDGETS[level]!,
+      Math.max(0, ceiling - MIN_ANSWER_TOKENS),
+    );
+    budget = value > 0 ? value : undefined;
+  }
+  const template = (values: Record<string, ChatTemplateValue> | undefined) => {
+    const resolved: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(values ?? {})) {
+      let result: unknown;
+      if (typeof value !== "object" || value === null) result = value;
+      else if (!effort && value.omitWhenOff) result = undefined;
+      else if (value.$var === "thinking.enabled") result = !!effort;
+      else if (value.$var === "thinking.budget") result = budget;
+      else {
+        const level = effort ? map?.[effort] : map?.off;
+        result =
+          level === undefined
+            ? effort
+            : typeof level === "string"
+              ? level
+              : undefined;
+      }
+      if (result !== undefined) resolved[key] = result;
+    }
+    return Object.keys(resolved).length > 0 ? resolved : undefined;
+  };
+  const format = compat.thinkingFormat;
+  if (format === "zai" && model.reasoning) {
+    body.thinking = effort
+      ? { type: "enabled", clear_thinking: false }
+      : { type: "disabled" };
+    if (effort && compat.supportsReasoningEffort) {
+      const level = map?.[effort];
+      const value = level === undefined ? effort : level;
+      if (typeof value === "string") body.reasoning_effort = value;
+    }
+  } else if (format === "qwen" && model.reasoning) {
+    body.enable_thinking = !!effort;
+    if (effort && compat.supportsReasoningEffort) {
+      const value = mapped(effort);
+      if (typeof value === "string") body.reasoning_effort = value;
+    }
+  } else if (format === "qwen-chat-template" && model.reasoning) {
+    body.chat_template_kwargs = {
+      enable_thinking: !!effort,
+      preserve_thinking: true,
+    };
+  } else if (format === "chat-template" && model.reasoning) {
+    const kwargs = template(compat.chatTemplateKwargs);
+    if (kwargs) body.chat_template_kwargs = kwargs;
+  } else if (format === "baseten" && model.reasoning) {
+    const args = template(compat.chatTemplateArgs);
+    if (args) body.chat_template_args = args;
+    if (compat.supportsReasoningEffort) {
+      const level = effort ? map?.[effort] : map?.off;
+      const value = level === undefined ? effort : level;
+      if (typeof value === "string") body.reasoning_effort = value;
+    }
+  } else if (format === "deepseek" && model.reasoning) {
+    if (effort) body.thinking = { type: "enabled" };
+    else if (map?.off !== null) body.thinking = { type: "disabled" };
+    if (effort && compat.supportsReasoningEffort)
+      body.reasoning_effort = mapped(effort);
+  } else if (format === "openrouter" && model.reasoning) {
+    if (effort) body.reasoning = { effort: mapped(effort) };
+    else if (map?.off !== null) body.reasoning = { effort: map?.off ?? "none" };
+  } else if (format === "ant-ling" && model.reasoning && effort) {
+    const level = map?.[effort];
+    if (typeof level === "string") body.reasoning = { effort: level };
+  } else if (format === "together" && model.reasoning) {
+    body.reasoning = { enabled: !!effort };
+    if (effort && compat.supportsReasoningEffort)
+      body.reasoning_effort = mapped(effort);
+  } else if (format === "string-thinking" && model.reasoning) {
+    if (effort) body.thinking = mapped(effort);
+    else if (map?.off !== null) body.thinking = map?.off ?? "none";
+  } else if (effort && model.reasoning && compat.supportsReasoningEffort)
+    body.reasoning_effort = mapped(effort);
+  else if (!effort && model.reasoning && compat.supportsReasoningEffort) {
+    if (typeof map?.off === "string") body.reasoning_effort = map.off;
+  }
+  // A top-level budget caps reasoning whatever the format: reasoning and the
+  // answer share the output cap, and unbounded reasoning can leave no answer.
+  if (budgetField && budget !== undefined) body[budgetField] = budget;
 }
 
 function isOpenCode(model: ChatModel): boolean {
@@ -659,7 +834,43 @@ function parseUsage(raw: Record<string, any>, model: ChatModel): Usage {
     cost: emptyUsage().cost,
   };
   calculateCost(model, usage);
+  if (isOpenRouter(model)) applyOpenRouterCost(usage, raw);
   return usage;
+}
+
+function isOpenRouter(model: ChatModel) {
+  return (
+    model.provider === "openrouter" || model.baseUrl.includes("openrouter.ai")
+  );
+}
+
+const validCost = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/** OpenRouter's billed cost in place of the price table, when its accounting is complete. */
+function applyOpenRouterCost(usage: Usage, raw: Record<string, any>) {
+  if (!validCost(raw.cost)) return;
+  if (raw.is_byok === false) {
+    usage.cost.total = raw.cost;
+    usage.cost.totalFromProvider = true;
+    return;
+  }
+  if (raw.is_byok !== true || !raw.cost_details) return;
+  const details = raw.cost_details;
+  let upstream = details.upstream_inference_cost;
+  if (upstream === null) {
+    if (
+      !validCost(details.upstream_inference_prompt_cost) ||
+      !validCost(details.upstream_inference_completions_cost)
+    )
+      return;
+    upstream =
+      details.upstream_inference_prompt_cost +
+      details.upstream_inference_completions_cost;
+  }
+  if (!validCost(upstream)) return;
+  usage.cost.total = raw.cost + upstream;
+  usage.cost.totalFromProvider = true;
 }
 
 function stopReasonOf(reason: string | null): {

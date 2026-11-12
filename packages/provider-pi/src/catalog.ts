@@ -21,6 +21,7 @@ import {
   anthropicEnvSource,
   builtinProviders,
   CLAUDE_SUBSCRIPTION_UNSUPPORTED,
+  type BuiltinProvider,
 } from "./providers.ts";
 import type { ModelSelection } from "../../core/src/types.ts";
 import * as z from "zod";
@@ -65,8 +66,12 @@ import {
 } from "./types.ts";
 const isOwn = (provider: string) => Object.hasOwn(builtinProviders, provider);
 
-function anthropicCheck() {
-  const source = anthropicEnvSource();
+/** Where a provider Ogma serves itself finds a credential in the environment. */
+function ownCheck(own: BuiltinProvider) {
+  const source =
+    own.id === "anthropic"
+      ? anthropicEnvSource()
+      : own.apiKey?.envVars.find((name) => process.env[name]?.trim());
   return source === undefined ? undefined : { source };
 }
 
@@ -185,22 +190,30 @@ export class ProviderCatalog {
     const stored = new Map(
       (await this.credentials.list()).map((v) => [v.providerId, v.type]),
     );
+    // pi-ai's providers, then endpoints only Ogma serves.
+    const listed = models.getProviders();
+    const entries = [
+      ...listed.map((p) => ({ id: p.id, name: p.name, pi: p })),
+      ...Object.values(builtinProviders)
+        .filter((own) => !listed.some((p) => p.id === own.id))
+        .map((own) => ({ id: own.id, name: own.name, pi: undefined })),
+    ];
     const choices = await Promise.all(
-      models.getProviders().map(async (p) => {
+      entries.map(async (p) => {
         // Providers Ogma serves itself sign in only the ways Ogma offers.
         const own = Object.hasOwn(builtinProviders, p.id)
           ? builtinProviders[p.id]
           : undefined;
-        const oauth = own ? own.oauth : p.auth.oauth;
+        const oauth = own ? own.oauth : p.pi!.auth.oauth;
+        const apiKeyLogin = own ? !!own.apiKey : !!p.pi!.auth.apiKey?.login;
         let ambientSource: string | undefined;
         let ambient = false;
         let statusReason: string | undefined;
         try {
           // pi-ai would also count a Claude subscription token or federation.
-          const check =
-            p.id === "anthropic"
-              ? anthropicCheck()
-              : await this.browsing!.checkAuth(p.id);
+          const check = own
+            ? ownCheck(own)
+            : await this.browsing!.checkAuth(p.id);
           ambient = !!check;
           ambientSource = check?.source;
         } catch {
@@ -230,7 +243,7 @@ export class ProviderCatalog {
                   },
                 ]
               : []),
-            ...(p.auth.apiKey?.login
+            ...(apiKeyLogin
               ? [{ id: "api_key" as const, label: "Sign in with an API key" }]
               : []),
           ],
@@ -253,7 +266,8 @@ export class ProviderCatalog {
     // Providers Ogma serves itself list Ogma's own table without loading pi-ai.
     if (provider !== undefined && isOwn(provider))
       return builtinModels(provider).map(choice);
-    // Every model: pi-ai's provider order, with Ogma's table for its own.
+    // Every model: pi-ai's provider order, with Ogma's table for its own,
+    // then the endpoints only Ogma serves.
     const models: ProviderModel[] = [];
     const listed = new Set<string>();
     for (const m of (await this.collection()).getModels(provider)) {
@@ -263,6 +277,8 @@ export class ProviderCatalog {
         models.push(...builtinModels(m.provider));
       }
     }
+    if (provider === undefined)
+      models.push(...builtinModels().filter((m) => !listed.has(m.provider)));
     return models.map(choice);
   }
   async refresh(provider: string, signal: AbortSignal) {

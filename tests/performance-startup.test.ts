@@ -76,6 +76,8 @@ describe("startup dependency budget", () => {
       ["openai", "gpt-6-luna"],
       ["anthropic", "claude-sonnet-4-6"],
       ["xai", "grok-4.3"],
+      ["deepseek", "deepseek-flash"],
+      ["groq", "llama-3.3-70b-versatile"],
     ] as const)
       await createPiProvider({ provider, model, credentials });
     const realFetch = globalThis.fetch;
@@ -108,8 +110,8 @@ describe("startup dependency budget", () => {
     expect([...sdk.entries]).toEqual([]);
     // A provider pi-ai still serves does load it, so the check above can fail.
     await createPiProvider({
-      provider: "groq",
-      model: "llama-3.3-70b-versatile",
+      provider: "mistral",
+      model: "codestral-latest",
       credentials,
     });
     expect(sdk.entries.size).toBeGreaterThan(0);

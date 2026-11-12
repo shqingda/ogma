@@ -2,9 +2,13 @@
 // pi-ai. Each entry names the wire API it implements; a model of that provider
 // with a different API still goes through pi-ai. Anthropic takes API keys
 // only: Claude subscription sign-in is refused (see resolveAnthropicAuth).
+// The OpenAI-compatible services and MiniMax (Anthropic Messages) take API
+// keys only, as in pi-ai; Kimi's own sign-in is for Kimi's official clients,
+// so Kimi For Coding is served with an API key too.
 import { authError, resolveApiKey, type ProviderAuth } from "./auth.ts";
 import { openaiChatGPTOAuth } from "./oauth/openai-chatgpt.ts";
 import { xaiOAuth } from "./oauth/xai.ts";
+import { openRouterOAuth } from "./oauth/openrouter.ts";
 import {
   RESPONSES_API,
   streamResponses,
@@ -23,6 +27,11 @@ import {
   streamGoogle,
   type GoogleModel,
 } from "./transport/google-generative-ai.ts";
+import {
+  CHAT_COMPLETIONS_API,
+  streamChatCompletions,
+  type ChatModel,
+} from "./transport/openai-chat.ts";
 import { elapsed, emptyUsage, simpleOptions } from "./transport/shared.ts";
 import type {
   AssistantMessage,
@@ -33,35 +42,183 @@ import type {
   TransportEvent,
 } from "./types.ts";
 
-export type BuiltinProvider = ProviderAuth & { api: string };
+/** A provider Ogma serves, with the wire APIs its models use. */
+export type BuiltinProvider = ProviderAuth & { apis: readonly string[] };
+
+/** An OpenAI-compatible service: Chat Completions with an API key. */
+const chat = (
+  id: string,
+  name: string,
+  keyName: string,
+  envVar: string,
+): BuiltinProvider => ({
+  id,
+  name,
+  apis: [CHAT_COMPLETIONS_API],
+  apiKey: { name: keyName, envVars: [envVar] },
+});
+
+// Names, key prompts and environment variables as in pi-ai 1.5.2.
+const chatProviders: BuiltinProvider[] = [
+  chat("ant-ling", "Ant Ling", "Ant Ling API key", "ANT_LING_API_KEY"),
+  chat("baseten", "Baseten", "Baseten API key", "BASETEN_API_KEY"),
+  chat("cerebras", "Cerebras", "Cerebras API key", "CEREBRAS_API_KEY"),
+  chat("deepseek", "DeepSeek", "DeepSeek API key", "DEEPSEEK_API_KEY"),
+  chat("groq", "Groq", "Groq API key", "GROQ_API_KEY"),
+  chat("huggingface", "Hugging Face", "Hugging Face token", "HF_TOKEN"),
+  chat("kimi-coding", "Kimi For Coding", "Kimi API key", "KIMI_API_KEY"),
+  chat("moonshotai", "Moonshot AI", "Moonshot AI API key", "MOONSHOT_API_KEY"),
+  chat(
+    "moonshotai-cn",
+    "Moonshot AI CN",
+    "Moonshot AI API key",
+    "MOONSHOT_API_KEY",
+  ),
+  chat("nvidia", "NVIDIA", "NVIDIA API key", "NVIDIA_API_KEY"),
+  chat(
+    "qwen-token-plan",
+    "Qwen Token Plan",
+    "Qwen Token Plan API key",
+    "QWEN_TOKEN_PLAN_API_KEY",
+  ),
+  chat(
+    "qwen-token-plan-cn",
+    "Qwen Token Plan CN",
+    "Qwen Token Plan CN API key",
+    "QWEN_TOKEN_PLAN_CN_API_KEY",
+  ),
+  chat(
+    "qwen-token-plan-individual",
+    "Qwen Token Plan Individual",
+    "Qwen Token Plan Individual API key",
+    "QWEN_TOKEN_PLAN_API_KEY",
+  ),
+  chat(
+    "qwen-token-plan-individual-cn",
+    "Qwen Token Plan Individual CN",
+    "Qwen Token Plan Individual CN API key",
+    "QWEN_TOKEN_PLAN_CN_API_KEY",
+  ),
+  chat("together", "Together", "Together API key", "TOGETHER_API_KEY"),
+  chat("xiaomi", "Xiaomi", "Xiaomi API key", "XIAOMI_API_KEY"),
+  chat(
+    "xiaomi-token-plan-ams",
+    "Xiaomi Token Plan AMS",
+    "Xiaomi Token Plan AMS API key",
+    "XIAOMI_TOKEN_PLAN_AMS_API_KEY",
+  ),
+  chat(
+    "xiaomi-token-plan-cn",
+    "Xiaomi Token Plan CN",
+    "Xiaomi Token Plan CN API key",
+    "XIAOMI_TOKEN_PLAN_CN_API_KEY",
+  ),
+  chat(
+    "xiaomi-token-plan-sgp",
+    "Xiaomi Token Plan SGP",
+    "Xiaomi Token Plan SGP API key",
+    "XIAOMI_TOKEN_PLAN_SGP_API_KEY",
+  ),
+  chat("zai", "Z.AI", "Z.AI API key", "ZAI_API_KEY"),
+  // Endpoints pi-ai lacks (DERIVED in scripts/export-model-catalog.mjs).
+  chat(
+    "kimi-coding-global",
+    "Kimi For Coding Global",
+    "Kimi API key",
+    "KIMI_API_KEY",
+  ),
+  chat("zai-api", "Z.AI Pay-as-you-go", "Z.AI API key", "ZAI_API_KEY"),
+  chat("zhipuai", "Zhipu AI", "Zhipu AI API key", "ZHIPU_API_KEY"),
+  chat(
+    "zai-coding-cn",
+    "Z.AI Coding CN",
+    "Z.AI Coding CN API key",
+    "ZAI_CODING_CN_API_KEY",
+  ),
+];
+
+const OPENCODE_APIS = [
+  ANTHROPIC_API,
+  GOOGLE_API,
+  CHAT_COMPLETIONS_API,
+  RESPONSES_API,
+];
 
 export const builtinProviders: Readonly<Record<string, BuiltinProvider>> = {
   anthropic: {
     id: "anthropic",
     name: "Anthropic",
-    api: ANTHROPIC_API,
+    apis: [ANTHROPIC_API],
     // Resolved by resolveAnthropicAuth; the name words the login prompt.
     apiKey: { name: "Anthropic API key", envVars: ["ANTHROPIC_API_KEY"] },
   },
   google: {
     id: "google",
     name: "Google",
-    api: GOOGLE_API,
+    apis: [GOOGLE_API],
     apiKey: { name: "Gemini API key", envVars: ["GEMINI_API_KEY"] },
   },
   openai: {
     id: "openai",
     name: "OpenAI",
-    api: RESPONSES_API,
+    apis: [RESPONSES_API],
     apiKey: { name: "OpenAI API key", envVars: ["OPENAI_API_KEY"] },
     oauth: openaiChatGPTOAuth,
   },
   xai: {
     id: "xai",
     name: "xAI",
-    api: RESPONSES_API,
+    apis: [RESPONSES_API],
     apiKey: { name: "xAI API key", envVars: ["XAI_API_KEY"] },
     oauth: xaiOAuth,
+  },
+  ...Object.fromEntries(chatProviders.map((p) => [p.id, p])),
+  minimax: {
+    id: "minimax",
+    name: "MiniMax",
+    apis: [ANTHROPIC_API],
+    apiKey: { name: "MiniMax API key", envVars: ["MINIMAX_API_KEY"] },
+  },
+  // Gateways serving several wire APIs, one per model.
+  openrouter: {
+    id: "openrouter",
+    name: "OpenRouter",
+    apis: [ANTHROPIC_API, CHAT_COMPLETIONS_API],
+    apiKey: { name: "OpenRouter API key", envVars: ["OPENROUTER_API_KEY"] },
+    oauth: openRouterOAuth,
+  },
+  fireworks: {
+    id: "fireworks",
+    name: "Fireworks",
+    apis: [ANTHROPIC_API, CHAT_COMPLETIONS_API],
+    apiKey: { name: "Fireworks API key", envVars: ["FIREWORKS_API_KEY"] },
+  },
+  "vercel-ai-gateway": {
+    id: "vercel-ai-gateway",
+    name: "Vercel AI Gateway",
+    apis: [ANTHROPIC_API],
+    apiKey: {
+      name: "Vercel AI Gateway API key",
+      envVars: ["AI_GATEWAY_API_KEY"],
+    },
+  },
+  opencode: {
+    id: "opencode",
+    name: "OpenCode Zen",
+    apis: OPENCODE_APIS,
+    apiKey: { name: "OpenCode API key", envVars: ["OPENCODE_API_KEY"] },
+  },
+  "opencode-go": {
+    id: "opencode-go",
+    name: "OpenCode Go",
+    apis: OPENCODE_APIS,
+    apiKey: { name: "OpenCode API key", envVars: ["OPENCODE_API_KEY"] },
+  },
+  "minimax-cn": {
+    id: "minimax-cn",
+    name: "MiniMax CN",
+    apis: [ANTHROPIC_API],
+    apiKey: { name: "MiniMax CN API key", envVars: ["MINIMAX_CN_API_KEY"] },
   },
 };
 
@@ -73,7 +230,11 @@ export function ownProvider(model: {
   const provider = Object.hasOwn(builtinProviders, model.provider)
     ? builtinProviders[model.provider]
     : undefined;
-  return provider && provider.api === model.api ? provider : undefined;
+  return provider &&
+    model.api !== undefined &&
+    provider.apis.includes(model.api)
+    ? provider
+    : undefined;
 }
 
 type Env = Record<string, string | undefined>;
@@ -142,7 +303,7 @@ export async function resolveAnthropicAuth(
 }
 
 export type BuiltinRequest = {
-  model: ResponsesModel | AnthropicModel | GoogleModel;
+  model: ResponsesModel | AnthropicModel | GoogleModel | ChatModel;
   systemPrompt?: string;
   messages: TranscriptMessage[];
   tools?: ToolDefinition[];
@@ -167,7 +328,7 @@ export type BuiltinRequest = {
 export async function* streamBuiltin(
   request: BuiltinRequest,
 ): AsyncGenerator<TransportEvent> {
-  const { model } = request;
+  let { model } = request;
   const provider = ownProvider(model);
   const startedAt = Date.now();
   const startedClock = performance.now();
@@ -180,7 +341,7 @@ export async function* streamBuiltin(
       signal: request.signal,
       env: request.env,
     };
-    if (provider.api === ANTHROPIC_API)
+    if (provider.id === "anthropic")
       auth = await resolveAnthropicAuth(request.credentials, options);
     else {
       const apiKey = await resolveApiKey(
@@ -190,7 +351,17 @@ export async function* streamBuiltin(
       );
       auth = apiKey ? { apiKey } : undefined;
     }
-    if (!auth) throw new Error(`Provider is not configured: ${model.provider}`);
+    if (!auth) {
+      // An account sign-in saved for a provider Ogma serves with keys only.
+      const stored = await request.credentials
+        ?.read(model.provider, { signal: request.signal })
+        .catch(() => undefined);
+      if (stored?.type === "oauth" && !provider.oauth)
+        throw new Error(
+          `Ogma does not support ${provider.name} account sign-in. Use ${provider.apiKey ? `a ${provider.apiKey.name}: run /login, or set ${provider.apiKey.envVars[0]}` : "an API key"}.`,
+        );
+      throw new Error(`Provider is not configured: ${model.provider}`);
+    }
   } catch (error) {
     // Failures before the request are reported as pi-ai reports them: the
     // message alone, without its cause.
@@ -198,7 +369,7 @@ export async function* streamBuiltin(
     const message: AssistantMessage = {
       role: "assistant",
       content: [],
-      api: model.api ?? provider?.api ?? RESPONSES_API,
+      api: model.api ?? provider?.apis[0] ?? RESPONSES_API,
       provider: model.provider,
       model: model.id,
       usage: emptyUsage(),
@@ -210,7 +381,19 @@ export async function* streamBuiltin(
     yield { type: "error", reason, error: message };
     return;
   }
-  if (provider!.api === ANTHROPIC_API) {
+  // OpenCode routes a conversation by its session, on every wire API.
+  if (
+    request.sessionId &&
+    (model.provider === "opencode" || model.provider === "opencode-go")
+  )
+    request = {
+      ...request,
+      model: (model = {
+        ...model,
+        headers: { ...model.headers, "x-opencode-session": request.sessionId },
+      }),
+    };
+  if (model.api === ANTHROPIC_API) {
     yield* streamAnthropic({
       ...request,
       model: model as AnthropicModel,
@@ -223,7 +406,7 @@ export async function* streamBuiltin(
     return;
   }
   const apiKey = "apiKey" in auth ? auth.apiKey : auth.bearer;
-  if (provider!.api === GOOGLE_API) {
+  if (model.api === GOOGLE_API) {
     yield* streamGoogle({
       ...request,
       model: model as GoogleModel,
@@ -231,6 +414,18 @@ export async function* streamBuiltin(
         { ...request, model: model as GoogleModel },
         { reasoning: request.reasoning, maxTokens: request.maxTokens },
       ),
+      apiKey,
+    });
+    return;
+  }
+  if (model.api === CHAT_COMPLETIONS_API) {
+    yield* streamChatCompletions({
+      ...request,
+      model: model as ChatModel,
+      ...simpleOptions(request, {
+        reasoning: request.reasoning,
+        maxTokens: request.maxTokens,
+      }),
       apiKey,
     });
     return;

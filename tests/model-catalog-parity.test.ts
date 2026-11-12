@@ -8,28 +8,33 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
 import { builtinModels as piCatalog } from "@earendil-works/pi-ai/providers/all";
-import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { googleProvider } from "@earendil-works/pi-ai/providers/google";
-import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
-import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import { ProviderCatalog } from "../packages/provider-pi/src/catalog.ts";
 import { builtinModels } from "../packages/provider-pi/src/models.ts";
 import { builtinProviders } from "../packages/provider-pi/src/providers.ts";
 import { supportedThinkingLevels } from "../packages/provider-pi/src/transport/shared.ts";
 import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
 
-/** The models scripts/export-model-catalog.mjs exports, in its order. */
+/** The models scripts/export-model-catalog.mjs exports: pi-ai's, in its order. */
 const piModels = () =>
-  [anthropicProvider, googleProvider, openaiProvider, xaiProvider].flatMap(
-    (factory): unknown[] => [...factory().getModels()],
-  );
+  piCatalog()
+    .getModels()
+    .filter((model) => Object.hasOwn(builtinProviders, model.provider));
 
 /** As stored in JSON: without undefined fields. */
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
+/** Providers pi-ai has; the others are endpoints only Ogma serves. */
+const inPi = (provider: string) =>
+  piCatalog()
+    .getProviders()
+    .some((p) => p.id === provider);
+
 describe("Ogma's model table", () => {
   it("holds exactly pi-ai's models for the providers Ogma serves", () => {
-    expect(builtinModels()).toEqual(plain(piModels()));
+    // Endpoints pi-ai lacks are checked in api-key-providers-parity.test.ts.
+    expect(builtinModels().filter((m) => inPi(m.provider))).toEqual(
+      plain(piModels()),
+    );
     // The script and the provider list name the same providers.
     expect(new Set(builtinModels().map((m) => m.provider))).toEqual(
       new Set(Object.keys(builtinProviders)),
@@ -52,9 +57,10 @@ describe("Ogma's model table", () => {
         (m) => `${m.provider}/${m.id}`,
       );
       expect(listed).toEqual(
-        piCatalog()
-          .getModels()
-          .map((m) => `${m.provider}/${m.id}`),
+        [
+          ...piCatalog().getModels(),
+          ...builtinModels().filter((m) => !inPi(m.provider)),
+        ].map((m) => `${m.provider}/${m.id}`),
       );
       expect((await catalog.available("google")).map((m) => m.id)).toEqual(
         builtinModels("google").map((m) => m.id),

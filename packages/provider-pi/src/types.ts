@@ -259,6 +259,8 @@ export type Usage = {
     cacheRead: number;
     cacheWrite: number;
     total: number;
+    /** `total` is the provider's billed amount (OpenRouter), not a price-table estimate. */
+    totalFromProvider?: boolean;
   };
 };
 
