@@ -46,7 +46,7 @@
 
 ## 最终候选
 
-- [ ] R1 本地候选 `7eccec93` 已完成实际安装、从正式 `0.3.0` 升级和备份回退，待用该包完成真实账号闭环。见[候选记录](docs/release-readiness.md)。
+- [ ] R1 改名后的本地候选 `b675fc1`（`ogma-0.4.0`）已通过安装、发布和升级检查，待用该包完成真实账号闭环。见[候选记录](docs/validation/candidate-20261112.md)；改名前的候选记录在[发布准备](docs/release-readiness.md)。
 - [x] B1 本地 `pnpm ci:check` 预检入口；Actions 仅在明确确定发版时使用。
 
 所有 GitHub Actions（含自动测试）仅在明确确定发版时执行。
@@ -61,7 +61,7 @@
 
 - [x] A1 当前 HEAD 全量 `pnpm check`：754 项测试、26 项脚本检查全部通过，无需修复。
 - [x] A2 冻结性能基线，见[基线记录](docs/validation/baseline-20261111.md)。
-- [ ] A3 新候选包：`release:pack`、`check:release`、`check:install`、`check:upgrade`（改名完成后再打）。
+- [x] A3 新候选包 `b675fc1`（`ogma-0.4.0`）：`release:pack`、`check:release`、`check:install`、`check:upgrade` 全部通过，见[候选记录](docs/validation/candidate-20261112.md)。
 
 改名为 Ogma、新品牌与蓝色主题（见 [PLAN](PLAN.md)，先于 B–E）
 
