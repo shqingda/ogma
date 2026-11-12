@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { googleProvider } from "@earendil-works/pi-ai/providers/google";
+import { asPi, piAi } from "./helpers/pi-recording.ts";
+import { builtinModel as ownModel } from "../packages/provider/src/models.ts";
 import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import { createProvider } from "../packages/provider/src/index.ts";
 import { streamBuiltin } from "../packages/provider/src/providers.ts";
@@ -107,10 +107,8 @@ type Case = {
 };
 
 function catalogModel(id: string, baseUrl: string) {
-  const model = googleProvider()
-    .getModels()
-    .find((m) => m.id === id);
-  if (!model) throw Error(`pi-ai has no google/${id}`);
+  const model = ownModel("google", id);
+  if (!model) throw Error(`Ogma has no google/${id}`);
   return { ...model, baseUrl };
 }
 
@@ -135,6 +133,16 @@ async function run(
   baseUrl: string,
   transport: "pi" | "ogma",
 ): Promise<Turn> {
+  return transport === "pi"
+    ? asPi(() => runOn(c, baseUrl, transport))
+    : runOn(c, baseUrl, transport);
+}
+
+async function runOn(
+  c: Case,
+  baseUrl: string,
+  transport: "pi" | "ogma",
+): Promise<Turn> {
   const model = catalogModel(c.model ?? "gemini-3-flash-preview", baseUrl);
   const credentials = new InMemoryCredentialStore();
   if (c.stored) await credentials.modify("google", async () => c.stored);
@@ -144,6 +152,7 @@ async function run(
   const signal = AbortSignal.timeout(5000);
   try {
     if (transport === "pi") {
+      const { createModels, googleProvider } = await piModule();
       const models = createModels({ credentials });
       models.setProvider(googleProvider());
       for await (const event of models.streamSimple(
@@ -617,3 +626,10 @@ describe("Gemini through Ogma's provider", () => {
     }
   });
 });
+
+/** pi-ai's models and google provider, loaded only while recording. */
+async function piModule() {
+  const { createModels } = await piAi("models");
+  const { googleProvider } = await piAi("providers/google");
+  return { createModels, googleProvider };
+}

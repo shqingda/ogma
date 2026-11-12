@@ -3,8 +3,8 @@
 // server: the requests on the wire and the parsed turns must match. Offline
 // only: no request ever reaches Anthropic. Removed with pi-ai in C8.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
+import { absolute, asPi, piAi, relative } from "./helpers/pi-recording.ts";
+import { builtinModel as ownModel } from "../packages/provider/src/models.ts";
 import { streamBuiltin } from "../packages/provider/src/providers.ts";
 import { createProvider } from "../packages/provider/src/index.ts";
 import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
@@ -183,10 +183,8 @@ let sessions = 0;
 const newSession = () => `session-${++sessions}-${Date.now()}`;
 
 function catalogModel(id: string, baseUrl: string) {
-  const model = anthropicProvider()
-    .getModels()
-    .find((m) => m.id === id);
-  if (!model) throw Error(`pi-ai has no anthropic/${id}`);
+  const model = ownModel("anthropic", id);
+  if (!model) throw Error(`Ogma has no anthropic/${id}`);
   return { ...model, baseUrl };
 }
 
@@ -224,6 +222,25 @@ async function run(
   c: Case,
   baseUrl: string,
   transport: "pi" | "ogma",
+  ...observed: unknown[][]
+): Promise<{ turn: Turn; credentials: InMemoryCredentialStore }> {
+  if (transport === "ogma") return runOn(c, baseUrl, transport);
+  const { turn, saved } = await asPi(
+    async () => {
+      const { turn, credentials } = await runOn(c, baseUrl, "pi");
+      return { turn, saved: relative(await credentials.read("anthropic")) };
+    },
+    ...observed,
+  );
+  const credentials = new InMemoryCredentialStore();
+  if (saved) await credentials.modify("anthropic", async () => absolute(saved));
+  return { turn, credentials };
+}
+
+async function runOn(
+  c: Case,
+  baseUrl: string,
+  transport: "pi" | "ogma",
 ): Promise<{ turn: Turn; credentials: InMemoryCredentialStore }> {
   const model = catalogModel(
     c.model ?? "claude-sonnet-4-6",
@@ -238,6 +255,7 @@ async function run(
   const signal = AbortSignal.timeout(5000);
   try {
     if (transport === "pi") {
+      const { createModels, anthropicProvider } = await piModule();
       const models = createModels({ credentials });
       models.setProvider(anthropicProvider());
       const stream = models.streamSimple(
@@ -882,3 +900,10 @@ describe("Anthropic through Ogma's provider", () => {
     }
   });
 });
+
+/** pi-ai's models and anthropic provider, loaded only while recording. */
+async function piModule() {
+  const { createModels } = await piAi("models");
+  const { anthropicProvider } = await piAi("providers/anthropic");
+  return { createModels, anthropicProvider };
+}

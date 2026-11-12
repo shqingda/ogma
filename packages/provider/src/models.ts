@@ -1,9 +1,8 @@
-// The models of the providers Ogma serves itself (see providers.ts), from
-// Ogma's own table. Reading it loads nothing from pi-ai.
-//
-// models.json was exported from pi-ai 1.5.2's catalog with
-// scripts/export-model-catalog.mjs; tests/model-catalog-parity.test.ts keeps
-// it equal to pi-ai's until pi-ai is removed.
+// The models of the providers Ogma serves (see providers.ts), from Ogma's own
+// table. models.json began as an export of pi-ai 1.5.2's catalog (2026-11-13),
+// plus endpoints pi-ai lacked that serve the same vendors' models at another
+// base URL (Kimi For Coding Global, Z.AI and Zhipu pay as you go, from each
+// vendor's docs); it is now maintained by hand.
 import table from "./models.json" with { type: "json" };
 import type { ProviderModel } from "./types.ts";
 

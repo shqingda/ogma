@@ -111,7 +111,7 @@ Targeted formatting and diff whitespace checks passed. No full suite, build, ben
 
 ## Current delivery scope
 
-- Independent agent core and fullscreen TUI. Ogma uses the `pi-tui` library only (`pi-ai` was replaced by Ogma's own provider layer in C8 and remains a dev dependency for parity tests); the Pi process integration was removed on 2026-11-11.
+- Independent agent core and fullscreen TUI. Ogma uses the `pi-tui` library only (`pi-ai` was replaced by Ogma's own provider layer and removed in C8/C8b; parity tests replay its recorded behaviour); the Pi process integration was removed on 2026-11-11.
 - Cloud configuration remains optional. Configuration sync is not implemented; sync, distribution and remote connection scope still needs a decision.
 - Native provider PTC, automatic cross-provider fallback, advanced plugin UI, browser/index expansion remain optional. They are not core TUI acceptance gates.
 

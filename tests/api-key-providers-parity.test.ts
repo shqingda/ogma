@@ -10,8 +10,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ServerResponse } from "node:http";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { builtinModels as piCatalog } from "@earendil-works/pi-ai/providers/all";
+import { asPi, piAi } from "./helpers/pi-recording.ts";
 import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import {
   builtinModel,
@@ -222,7 +221,7 @@ type Case = {
 /** The pi-ai provider serving this model: the provider itself, or its source. */
 function piSource(provider: string, id: string) {
   for (const source of SOURCES[provider] ?? [provider])
-    if (piCatalog().getModel(source, id)) return source;
+    if (builtinModel(source, id)) return source;
   throw Error(`pi-ai has no ${provider}/${id}`);
 }
 
@@ -242,66 +241,63 @@ async function run(
   baseUrl: string,
   transport: "pi" | "ogma",
 ): Promise<Turn> {
-  const source = piSource(c.provider, c.model);
-  const model = atServer(
-    transport === "pi"
-      ? piCatalog().getModel(source, c.model)!
-      : builtinModel(c.provider, c.model)!,
-    baseUrl,
-  );
+  if (transport === "pi") return asPi(() => runPi(c, baseUrl));
+  const model = atServer(builtinModel(c.provider, c.model)!, baseUrl);
   const credentials = new InMemoryCredentialStore();
   const stored = c.stored === undefined && !c.apiKey ? key : c.stored;
-  const owner = transport === "pi" ? source : c.provider;
-  if (stored) await credentials.modify(owner, async () => stored);
+  if (stored) await credentials.modify(c.provider, async () => stored);
   const events: TransportEvent[] = [];
-  const signal = AbortSignal.timeout(5000);
-  if (transport === "pi") {
-    const models = createModels({ credentials });
-    const module = await import(`@earendil-works/pi-ai/providers/${source}`);
-    const factory = Object.values(module).find(
-      (value) => typeof value === "function",
-    ) as () => any;
-    models.setProvider(factory());
-    // History from the endpoint pi-ai lacks counts as its source's.
-    const messages = c.messages.map((m) =>
-      m.role === "assistant" && m.provider === c.provider
-        ? { ...m, provider: source }
-        : m,
-    );
-    for await (const event of models.streamSimple(
-      model as any,
-      {
-        systemPrompt: c.systemPrompt,
-        messages: messages as any,
-        tools: c.tools as any,
-      },
-      {
-        apiKey: c.apiKey,
-        reasoning: c.reasoning,
-        sessionId: c.sessionId,
-        maxTokens: 4096,
-        signal,
-      },
-    ))
-      if (
-        ["text_delta", "thinking_delta", "done", "error"].includes(event.type)
-      )
-        events.push(event as unknown as TransportEvent);
-  } else
-    for await (const event of streamBuiltin({
-      model: model as unknown as ChatModel,
-      systemPrompt: c.systemPrompt,
-      messages: c.messages,
-      tools: c.tools,
+  for await (const event of streamBuiltin({
+    model: model as unknown as ChatModel,
+    systemPrompt: c.systemPrompt,
+    messages: c.messages,
+    tools: c.tools,
+    apiKey: c.apiKey,
+    credentials,
+    sessionId: c.sessionId,
+    signal: AbortSignal.timeout(5000),
+    maxTokens: 4096,
+    reasoning: c.reasoning,
+  }))
+    events.push(event);
+  return settle(events);
+}
+
+async function runPi(c: Case, baseUrl: string): Promise<Turn> {
+  const source = piSource(c.provider, c.model);
+  const { builtinModels: piCatalog } = await piAi("providers/all");
+  const { createModels } = await piAi("models");
+  const model = atServer(piCatalog().getModel(source, c.model)!, baseUrl);
+  const credentials = new InMemoryCredentialStore();
+  const stored = c.stored === undefined && !c.apiKey ? key : c.stored;
+  if (stored) await credentials.modify(source, async () => stored);
+  const events: TransportEvent[] = [];
+  const models = createModels({ credentials });
+  const module = await piAi(`providers/${source}`);
+  const factory = Object.values(module).find(
+    (value) => typeof value === "function",
+  ) as () => any;
+  models.setProvider(factory());
+  // History from the endpoint pi-ai lacks counts as its source's.
+  const messages = c.messages.map((m) =>
+    m.role === "assistant" && m.provider === c.provider
+      ? { ...m, provider: source }
+      : m,
+  );
+  for await (const event of models.streamSimple(
+    model,
+    { systemPrompt: c.systemPrompt, messages, tools: c.tools },
+    {
       apiKey: c.apiKey,
-      credentials,
-      sessionId: c.sessionId,
-      signal,
-      maxTokens: 4096,
       reasoning: c.reasoning,
-    }))
+      sessionId: c.sessionId,
+      maxTokens: 4096,
+      signal: AbortSignal.timeout(5000),
+    },
+  ))
+    if (["text_delta", "thinking_delta", "done", "error"].includes(event.type))
       events.push(event);
-  const turn = settle(events, transport === "ogma");
+  const turn = settle(events, false);
   // pi-ai's reply names the provider it went through.
   turn.end.message.provider = c.provider;
   return turn;
@@ -432,10 +428,7 @@ describe("API-key services", () => {
     // Otherwise the same models as pi-ai's.
     for (const provider of Object.keys(SOURCES))
       for (const model of builtinModels(provider)) {
-        const source = piCatalog().getModel(
-          piSource(provider, model.id),
-          model.id,
-        );
+        const source = builtinModel(piSource(provider, model.id), model.id);
         expect({ ...model, provider: "", baseUrl: "" }).toEqual(
           JSON.parse(JSON.stringify({ ...source, provider: "", baseUrl: "" })),
         );

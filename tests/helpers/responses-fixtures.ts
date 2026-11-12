@@ -1,6 +1,7 @@
 // Fixtures for parity tests of OpenAI Responses transports: a local server
 // that records each request and replies with a scripted event stream, builders
 // for the stream's events, and helpers that normalize a finished turn.
+import { trackServer } from "./pi-recording.ts";
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -33,6 +34,7 @@ export async function closeServers() {
 
 export async function server(reply: Reply) {
   const captured: Captured[] = [];
+  trackServer(captured);
   const instance = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));

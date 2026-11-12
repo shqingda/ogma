@@ -1,52 +1,52 @@
-// Ogma's own model table against pi-ai 1.5.2's catalog: the providers Ogma
-// serves itself must offer exactly pi-ai's models, the catalog must list them
-// in pi-ai's order, and reasoning levels must be read the same way. Removed
-// with pi-ai in C8, after which models.json is maintained by hand.
+// Ogma's own model table. It began as an export of pi-ai 1.5.2's catalog
+// (scripts/export-model-catalog.mjs, before pi-ai was removed in C8b) and is
+// now maintained by hand. Reasoning levels are still read as pi-ai read them,
+// checked against levels recorded from pi-ai for every model it knew.
 import { describe, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai/models";
-import { builtinModels as piCatalog } from "@earendil-works/pi-ai/providers/all";
 import { ProviderCatalog } from "../packages/provider/src/catalog.ts";
 import { builtinModels } from "../packages/provider/src/models.ts";
 import { builtinProviders } from "../packages/provider/src/providers.ts";
 import { supportedThinkingLevels } from "../packages/provider/src/transport/shared.ts";
-import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
-
-/** The models scripts/export-model-catalog.mjs exports: pi-ai's, in its order. */
-const piModels = () =>
-  piCatalog()
-    .getModels()
-    .filter((model) => Object.hasOwn(builtinProviders, model.provider));
-
-/** As stored in JSON: without undefined fields. */
-const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
-
-/** Providers pi-ai has; the others are endpoints only Ogma serves. */
-const inPi = (provider: string) =>
-  piCatalog()
-    .getProviders()
-    .some((p) => p.id === provider);
+import {
+  InMemoryCredentialStore,
+  type ProviderModel,
+} from "../packages/provider/src/types.ts";
+import { asPi, piAi } from "./helpers/pi-recording.ts";
 
 describe("Ogma's model table", () => {
-  it("holds exactly pi-ai's models for the providers Ogma serves", () => {
-    // Endpoints pi-ai lacks are checked in api-key-providers-parity.test.ts.
-    expect(builtinModels().filter((m) => inPi(m.provider))).toEqual(
-      plain(piModels()),
-    );
-    // The script and the provider list name the same providers.
+  it("serves exactly the providers Ogma lists", () => {
     expect(new Set(builtinModels().map((m) => m.provider))).toEqual(
       new Set(Object.keys(builtinProviders)),
     );
   });
 
-  it("reads every model's reasoning levels as pi-ai does", () => {
-    for (const model of piCatalog().getModels())
-      expect([model.id, supportedThinkingLevels(model)]).toEqual([
+  it("reads every model's reasoning levels as pi-ai does", async () => {
+    const recorded: {
+      model: Pick<ProviderModel, "id" | "reasoning" | "thinkingLevelMap">;
+      levels: string[];
+    }[] = await asPi(async () => {
+      const { getSupportedThinkingLevels } = await piAi("models");
+      const { builtinModels: piCatalog } = await piAi("providers/all");
+      return piCatalog()
+        .getModels()
+        .map((model: ProviderModel) => ({
+          model: {
+            id: model.id,
+            reasoning: model.reasoning,
+            thinkingLevelMap: model.thinkingLevelMap,
+          },
+          levels: getSupportedThinkingLevels(model),
+        }));
+    });
+    expect(recorded.length).toBeGreaterThan(1000);
+    for (const { model, levels } of recorded)
+      expect([
         model.id,
-        getSupportedThinkingLevels(model),
-      ]);
+        supportedThinkingLevels(model as ProviderModel),
+      ]).toEqual([model.id, levels]);
   });
 
   it("lists every model of the table, in its order", async () => {

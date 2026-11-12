@@ -2,8 +2,8 @@
 // against pi-ai 1.5.2's, on the same inputs and the same scripted server: the
 // requests on the wire and the parsed turns must match. Removed with pi-ai in C8.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
+import { absolute, asPi, piAi, relative } from "./helpers/pi-recording.ts";
+import { builtinModel } from "../packages/provider/src/models.ts";
 import {
   builtinProviders,
   streamBuiltin,
@@ -71,33 +71,61 @@ type Case = {
 };
 
 function catalogModel(id: string, baseUrl: string) {
-  const model = xaiProvider()
-    .getModels()
-    .find((m) => m.id === id);
-  if (!model) throw Error(`pi-ai has no xai/${id}`);
+  const model = builtinModel("xai", id);
+  if (!model) throw Error(`Ogma has no xai/${id}`);
   return { ...model, baseUrl };
+}
+
+async function piXai() {
+  const { createModels } = await piAi("models");
+  const { xaiProvider } = await piAi("providers/xai");
+  return { createModels, xaiProvider };
 }
 
 async function run(
   c: Case,
   baseUrl: string,
   transport: "pi" | "ogma",
+  ...observed: unknown[][]
 ): Promise<{ turn: Turn; credentials: InMemoryCredentialStore }> {
-  const model = catalogModel(c.model ?? "grok-4.3", baseUrl);
+  if (transport === "pi") {
+    const { turn, saved } = await asPi(
+      async () => {
+        const { turn, credentials } = await runOn(c, baseUrl, "pi");
+        return { turn, saved: relative(await credentials.read("xai")) };
+      },
+      ...observed,
+    );
+    const credentials = new InMemoryCredentialStore();
+    if (saved) await credentials.modify("xai", async () => absolute(saved));
+    return { turn, credentials };
+  }
+  return runOn(c, baseUrl, "ogma");
+}
+
+async function runOn(
+  c: Case,
+  baseUrl: string,
+  transport: "pi" | "ogma",
+): Promise<{ turn: Turn; credentials: InMemoryCredentialStore }> {
   const credentials = new InMemoryCredentialStore();
   if (c.stored) await credentials.modify("xai", async () => c.stored);
   if (c.env) process.env.XAI_API_KEY = c.env;
   const events: TransportEvent[] = [];
   try {
     if (transport === "pi") {
+      const { createModels, xaiProvider } = await piXai();
+      const model = xaiProvider()
+        .getModels()
+        .find((m: { id: string }) => m.id === (c.model ?? "grok-4.3"));
       const models = createModels({ credentials });
       models.setProvider(xaiProvider());
       const stream = models.streamSimple(
-        model,
+        { ...model, baseUrl },
         {
           systemPrompt: c.systemPrompt,
-          messages: c.messages as any,
-          tools: c.tools as any,
+          messages: c.messages,
+          tools: c.tools,
         },
         {
           apiKey: c.apiKey,
@@ -111,10 +139,13 @@ async function run(
         if (
           ["text_delta", "thinking_delta", "done", "error"].includes(event.type)
         )
-          events.push(event as unknown as TransportEvent);
+          events.push(event);
     } else {
       for await (const event of streamBuiltin({
-        model: model as unknown as ResponsesModel,
+        model: catalogModel(
+          c.model ?? "grok-4.3",
+          baseUrl,
+        ) as unknown as ResponsesModel,
         systemPrompt: c.systemPrompt,
         messages: c.messages,
         tools: c.tools,
@@ -528,7 +559,6 @@ describe("xAI credentials", () => {
 
   it("refreshes an expiring subscription token like pi-ai", async () => {
     const tokenRequests: string[] = [];
-    let issued = 0;
     globalThis.fetch = (async (
       input: RequestInfo | URL,
       init?: RequestInit,
@@ -536,7 +566,7 @@ describe("xAI credentials", () => {
       const url = String(input instanceof Request ? input.url : input);
       if (!url.startsWith("https://auth.x.ai/")) return realFetch(input, init);
       tokenRequests.push(`${url} ${String(init?.body)}`);
-      issued++;
+      const issued = tokenRequests.length;
       return new Response(
         JSON.stringify({
           access_token: `fresh-${issued}`,
@@ -557,6 +587,7 @@ describe("xAI credentials", () => {
       { stored: stale, messages: [user("hi")], reply: done },
       target.baseUrl,
       "pi",
+      tokenRequests,
     );
     const ogma = await run(
       { stored: stale, messages: [user("hi")], reply: done },
@@ -649,17 +680,23 @@ describe("xAI login", () => {
         prompt: async () => "",
         notify: (event: unknown) => events.push(event),
       };
-      if (transport === "pi") {
-        const models = createModels({ credentials });
-        models.setProvider(xaiProvider());
-        await models.login("xai", "oauth", interaction);
-      } else
-        await login(builtinProviders.xai!, "oauth", interaction, credentials);
-      const saved = (await credentials.read("xai")) as Record<string, unknown>;
-      results.push({
-        events,
-        saved: { ...saved, expires: typeof saved.expires },
-      });
+      const signIn = async () => {
+        if (transport === "pi") {
+          const { createModels, xaiProvider } = await piXai();
+          const models = createModels({ credentials });
+          models.setProvider(xaiProvider());
+          await models.login("xai", "oauth", interaction);
+        } else
+          await login(builtinProviders.xai!, "oauth", interaction, credentials);
+        const saved = (await credentials.read("xai")) as Record<
+          string,
+          unknown
+        >;
+        return { events, saved: { ...saved, expires: typeof saved.expires } };
+      };
+      results.push(
+        transport === "pi" ? await asPi(signIn, requests) : await signIn(),
+      );
     }
     expect(results[1]).toEqual(results[0]);
     expect(results[0]!.saved).toEqual({

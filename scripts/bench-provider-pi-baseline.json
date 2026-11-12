@@ -1,0 +1,85 @@
+{
+  "note": "pi-ai 1.5.2 per-chunk cost (µs), measured by scripts/bench-provider-stream.mjs on 2026-11-13 before pi-ai was removed; the machine is in environment.",
+  "environment": {
+    "runtime": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 11,
+    "loadAverage": [
+      4.2294921875,
+      10.4501953125,
+      8.62890625
+    ],
+    "freeMemoryMiB": 70.890625,
+    "revision": "752ff81e302d96b40c578600947a6b075671270a",
+    "dirty": true
+  },
+  "pi": {
+    "chat/text-100": {
+      "p50": 5.72,
+      "p95": 8.34
+    },
+    "responses/text-100": {
+      "p50": 6.17,
+      "p95": 8.17
+    },
+    "messages/text-100": {
+      "p50": 3,
+      "p95": 4.09
+    },
+    "gemini/text-100": {
+      "p50": 10.77,
+      "p95": 15.77
+    },
+    "chat/text-1000": {
+      "p50": 4.04,
+      "p95": 4.51
+    },
+    "responses/text-1000": {
+      "p50": 4.57,
+      "p95": 6.74
+    },
+    "messages/text-1000": {
+      "p50": 2.1,
+      "p95": 3.55
+    },
+    "gemini/text-1000": {
+      "p50": 8.27,
+      "p95": 9.58
+    },
+    "chat/text-1000-burst": {
+      "p50": 3.46,
+      "p95": 3.81
+    },
+    "responses/text-1000-burst": {
+      "p50": 3.1,
+      "p95": 3.32
+    },
+    "messages/text-1000-burst": {
+      "p50": 6.21,
+      "p95": 6.65
+    },
+    "gemini/text-1000-burst": {
+      "p50": 25.05,
+      "p95": 27.06
+    },
+    "chat/tool-1000": {
+      "p50": 4.33,
+      "p95": 4.65
+    },
+    "responses/tool-1000": {
+      "p50": 4.2,
+      "p95": 4.53
+    },
+    "messages/tool-1000": {
+      "p50": 2.15,
+      "p95": 2.44
+    },
+    "gemini/tool-1000": {
+      "p50": 11.81,
+      "p95": 14.38
+    }
+  }
+}

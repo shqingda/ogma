@@ -2,12 +2,12 @@
 // inputs and the same scripted server: the requests on the wire and the parsed
 // turns must match. Removed with pi-ai in C8.
 import { afterEach, describe, expect, it } from "vitest";
+import { asPi, piAi, trackServer } from "./helpers/pi-recording.ts";
 import {
   createServer,
   type IncomingHttpHeaders,
   type ServerResponse,
 } from "node:http";
-import { createModels } from "@earendil-works/pi-ai/models";
 import {
   endpointCredentialId,
   endpointModel,
@@ -41,6 +41,7 @@ afterEach(async () => {
 
 async function server(reply: Reply) {
   const captured: Captured[] = [];
+  trackServer(captured);
   const instance = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
@@ -130,6 +131,16 @@ async function run(
   baseUrl: string,
   transport: "pi" | "ogma",
 ): Promise<Turn> {
+  return transport === "pi"
+    ? asPi(() => runOn(c, baseUrl, transport))
+    : runOn(c, baseUrl, transport);
+}
+
+async function runOn(
+  c: Case,
+  baseUrl: string,
+  transport: "pi" | "ogma",
+): Promise<Turn> {
   const selection = {
     provider: c.provider ?? "local",
     model: c.model ?? "fixture",
@@ -145,6 +156,7 @@ async function run(
     }));
   const events: TransportEvent[] = [];
   if (transport === "pi") {
+    const { createModels } = await piAi("models");
     const models = createModels();
     models.setProvider(await compatibleEndpointProvider(model, credentials));
     const stream = models.streamSimple(
@@ -656,7 +668,11 @@ describe("Chat Completions transport", () => {
     const c: Case = { messages: [user("hi")], reply: () => {} };
     const pi = await run(c, closed, "pi");
     const ogma = await run(c, closed, "ogma");
-    expect(ogma.end.message.errorMessage).toBe(pi.end.message.errorMessage);
+    // The port is a fresh one on every run.
+    const port = (message?: string) => message?.replace(/:\d+$/, ":<port>");
+    expect(port(ogma.end.message.errorMessage)).toBe(
+      port(pi.end.message.errorMessage),
+    );
     expect(ogma.end.message.errorMessage).toMatch(
       /^Connection error\.: .*ECONNREFUSED/,
     );
@@ -698,8 +714,7 @@ async function compatibleEndpointProvider(
   model: ReturnType<typeof endpointModel>,
   credentials?: InMemoryCredentialStore,
 ): Promise<any> {
-  const { stream, streamSimple } =
-    await import("@earendil-works/pi-ai/api/openai-completions");
+  const { stream, streamSimple } = await piAi("api/openai-completions");
   const id = endpointCredentialId(model.baseUrl);
   return {
     id: model.provider,

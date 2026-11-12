@@ -8,8 +8,8 @@ import { createServer } from "node:http";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
+import { absolute, asPi, piAi, relative } from "./helpers/pi-recording.ts";
+import { builtinModel as ownModel } from "../packages/provider/src/models.ts";
 import {
   builtinProviders,
   streamBuiltin,
@@ -102,14 +102,31 @@ type Case = {
 };
 
 function catalogModel(id: string, baseUrl: string) {
-  const model = openaiProvider()
-    .getModels()
-    .find((m) => m.id === id);
-  if (!model) throw Error(`pi-ai has no openai/${id}`);
+  const model = ownModel("openai", id);
+  if (!model) throw Error(`Ogma has no openai/${id}`);
   return { ...model, baseUrl };
 }
 
 async function run(
+  c: Case,
+  baseUrl: string,
+  transport: "pi" | "ogma",
+  ...observed: unknown[][]
+): Promise<{ turn: Turn; credentials: InMemoryCredentialStore }> {
+  if (transport === "ogma") return runOn(c, baseUrl, transport);
+  const { turn, saved } = await asPi(
+    async () => {
+      const { turn, credentials } = await runOn(c, baseUrl, "pi");
+      return { turn, saved: relative(await credentials.read("openai")) };
+    },
+    ...observed,
+  );
+  const credentials = new InMemoryCredentialStore();
+  if (saved) await credentials.modify("openai", async () => absolute(saved));
+  return { turn, credentials };
+}
+
+async function runOn(
   c: Case,
   baseUrl: string,
   transport: "pi" | "ogma",
@@ -125,6 +142,7 @@ async function run(
   const signal = AbortSignal.timeout(5000);
   try {
     if (transport === "pi") {
+      const { createModels, openaiProvider } = await piModule();
       const models = createModels({ credentials });
       models.setProvider(openaiProvider());
       const context = {
@@ -467,11 +485,10 @@ describe("OpenAI credentials", () => {
 
   it("refreshes an expiring ChatGPT token like pi-ai", async () => {
     const tokenBodies: string[] = [];
-    let issued = 0;
     const target = await server(done);
     intercept(target.baseUrl, (body) => {
       tokenBodies.push(body.toString());
-      issued++;
+      const issued = tokenBodies.length;
       return Response.json({
         access_token: `fresh-${issued}`,
         refresh_token: `rotated-${issued}`,
@@ -486,7 +503,7 @@ describe("OpenAI credentials", () => {
       messages: [user("hi")],
       reply: done,
     };
-    const pi = await run(c, target.baseUrl, "pi");
+    const pi = await run(c, target.baseUrl, "pi", tokenBodies);
     const ogma = await run(c, target.baseUrl, "ogma");
     expect(ogma.turn).toEqual(pi.turn);
     expect(tokenBodies).toEqual([
@@ -588,16 +605,27 @@ const grant = {
 async function chatgptLogin(
   transport: "pi" | "ogma",
   flow: ReturnType<typeof browser>,
+  ...observed: unknown[][]
 ) {
+  if (transport === "pi")
+    return asPi(
+      async () => {
+        const credentials = new InMemoryCredentialStore();
+        const { createModels, openaiProvider } = await piModule();
+        const models = createModels({ credentials });
+        models.setProvider(openaiProvider());
+        await models.login("openai", "oauth", flow.interaction, {
+          agentName: "Ogma",
+          getDeviceId: () => DEVICE,
+        } as any);
+        return (await credentials.read("openai")) ?? null;
+      },
+      flow.events,
+      flow.prompts,
+      ...observed,
+    );
   const credentials = new InMemoryCredentialStore();
-  if (transport === "pi") {
-    const models = createModels({ credentials });
-    models.setProvider(openaiProvider());
-    await models.login("openai", "oauth", flow.interaction, {
-      agentName: "Ogma",
-      getDeviceId: () => DEVICE,
-    } as any);
-  } else
+  if (transport === "ogma")
     await login(
       builtinProviders.openai!,
       "oauth",
@@ -610,9 +638,9 @@ async function chatgptLogin(
 
 describe("Sign in with ChatGPT", () => {
   it("signs in through the browser callback like pi-ai", async () => {
-    const tokenBodies: URLSearchParams[] = [];
+    const tokenBodies: string[] = [];
     intercept(undefined, (body) => {
-      tokenBodies.push(body);
+      tokenBodies.push(body.toString());
       return Response.json(grant);
     });
     const results = [];
@@ -620,13 +648,14 @@ describe("Sign in with ChatGPT", () => {
       const flow = browser(
         (state) => `code=auth-code&state=${state}&client_id=issued-client`,
       );
-      const saved = (await chatgptLogin(transport, flow)) as Record<
-        string,
-        unknown
-      >;
+      const saved = (await chatgptLogin(
+        transport,
+        flow,
+        tokenBodies,
+      )) as Record<string, unknown>;
       const authorize = new URL(flow.events[0]!.url as string);
       const params = Object.fromEntries(authorize.searchParams);
-      const token = Object.fromEntries(tokenBodies.at(-1)!);
+      const token = Object.fromEntries(new URLSearchParams(tokenBodies.at(-1)));
       // PKCE: the verifier sent with the code hashes to the challenge.
       expect(
         createHash("sha256").update(token.code_verifier!).digest("base64url"),
@@ -816,3 +845,10 @@ describe("OpenAI through Ogma's provider", () => {
     ]);
   });
 });
+
+/** pi-ai's models and openai provider, loaded only while recording. */
+async function piModule() {
+  const { createModels } = await piAi("models");
+  const { openaiProvider } = await piAi("providers/openai");
+  return { createModels, openaiProvider };
+}

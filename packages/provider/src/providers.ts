@@ -120,7 +120,7 @@ const chatProviders: BuiltinProvider[] = [
     "XIAOMI_TOKEN_PLAN_SGP_API_KEY",
   ),
   chat("zai", "Z.AI", "Z.AI API key", "ZAI_API_KEY"),
-  // Endpoints pi-ai lacks (DERIVED in scripts/export-model-catalog.mjs).
+  // Endpoints pi-ai lacked: the same models at another base URL.
   chat(
     "kimi-coding-global",
     "Kimi For Coding Global",

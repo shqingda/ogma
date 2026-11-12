@@ -43,7 +43,7 @@
 ## Pi 集成决策（2026-11-11）
 
 - 移除 Pi 进程集成（`--backend pi`、`--install-pi`、`--pi-command`、Pi 扩展 `/hikaro` 与 `pi-bridge.json`），不再以 Pi 双向互通为目标。
-- 保留 `pi-ai`（模型接入与凭据）和 `pi-tui`（终端渲染）库依赖；pi-tui 只经 `packages/tui/src/kernel.ts` 引入，编辑器 vendor 到 `packages/tui/src/vendor/pi-tui`。
+- 保留 `pi-tui`（终端渲染）库依赖（`pi-ai` 已于 2026-11-13 被自研 provider 层替换并删除）；pi-tui 只经 `packages/tui/src/kernel.ts` 引入，编辑器 vendor 到 `packages/tui/src/vendor/pi-tui`。
 
 ## 去除上游依赖决策（2026-11-11）
 

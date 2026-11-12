@@ -1,28 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
-const sdk = vi.hoisted(() => ({ loaded: false, entries: new Set<string>() }));
-vi.mock("@earendil-works/pi-ai", async (original) => {
-  sdk.loaded = true;
-  sdk.entries.add("@earendil-works/pi-ai");
-  return original();
-});
-// Every pi-ai entry point the provider package can load.
-for (const entry of [
-  "@earendil-works/pi-ai/models",
-  "@earendil-works/pi-ai/providers/all",
-  "@earendil-works/pi-ai/providers/anthropic",
-  "@earendil-works/pi-ai/providers/google",
-  "@earendil-works/pi-ai/providers/openai",
-  "@earendil-works/pi-ai/providers/xai",
-  "@earendil-works/pi-ai/api/openai-completions",
-])
-  vi.doMock(entry, async (original) => {
-    sdk.entries.add(entry);
-    return original();
-  });
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -34,7 +13,7 @@ afterEach(async () => {
 });
 
 describe("startup dependency budget", () => {
-  it("reads saved model selection without loading the aggregate provider SDK", async () => {
+  it("reads the saved model selection", async () => {
     const home = await mkdtemp(join(tmpdir(), "ogma-model-startup-"));
     directories.push(home);
     const selected = {
@@ -50,10 +29,9 @@ describe("startup dependency budget", () => {
     const { readModelDefault } =
       await import("../packages/provider/src/catalog.ts");
     expect(await readModelDefault(home)).toEqual(selected);
-    expect(sdk.loaded).toBe(false);
   });
 
-  it("serves the providers Ogma owns without loading pi-ai", async () => {
+  it("serves its own providers offline", async () => {
     const home = await mkdtemp(join(tmpdir(), "ogma-own-providers-"));
     directories.push(home);
     const { ProviderCatalog } =
@@ -107,8 +85,7 @@ describe("startup dependency budget", () => {
     } finally {
       globalThis.fetch = realFetch;
     }
-    expect([...sdk.entries]).toEqual([]);
-    // Providers pi-ai served and Ogma does not are gone, not loaded from pi-ai.
+    // Providers pi-ai served and Ogma does not are gone.
     await expect(
       createProvider({
         provider: "mistral",
@@ -116,6 +93,5 @@ describe("startup dependency budget", () => {
         credentials,
       }),
     ).rejects.toThrow("Unknown model mistral/codestral-latest");
-    expect([...sdk.entries]).toEqual([]);
   });
 });

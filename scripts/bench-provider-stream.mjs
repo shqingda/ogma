@@ -1,24 +1,20 @@
 // Run with: node --import tsx scripts/bench-provider-stream.mjs [--check]
 //
 // Per-chunk cost of turning a streamed response into a finished assistant
-// turn: pi-ai 1.5.2 (OpenAI, Anthropic and Google SDKs) against Ogma's own
-// transports, on the same in-memory responses, for Chat Completions (custom
-// endpoints), the Responses API (xAI), the Messages API (Anthropic) and the
-// Gemini API (Google). `fetch` is stubbed, so there is no network or
-// server time in the numbers; each response is delivered as one read per
-// chunk, or as a single burst. With --check, Ogma's p50 and p95 must not be
-// slower than pi-ai's beyond measurement noise.
-import { createModels } from "@earendil-works/pi-ai/models";
-import {
-  compatibleEndpointProvider,
-  endpointModel,
-} from "../packages/provider/src/endpoint.ts";
+// turn with Ogma's own transports, for Chat Completions (custom endpoints),
+// the Responses API (xAI), the Messages API (Anthropic) and the Gemini API
+// (Google). `fetch` is stubbed, so there is no network or server time in the
+// numbers; each response is delivered as one read per chunk, or as a single
+// burst. pi-ai 1.5.2's numbers on the same workloads were measured before it
+// was removed (bench-provider-pi-baseline.json, with the machine they were
+// taken on); with --check, Ogma's p50 and p95 must not be slower than them
+// beyond measurement noise. Compare only on similar hardware.
+import { readFileSync } from "node:fs";
+import { endpointModel } from "../packages/provider/src/endpoint.ts";
 import { streamEndpoint } from "../packages/provider/src/index.ts";
 import { streamBuiltin } from "../packages/provider/src/providers.ts";
+import { builtinModel } from "../packages/provider/src/models.ts";
 import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
-import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
-import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { googleProvider } from "@earendil-works/pi-ai/providers/google";
 import {
   environment,
   isMain,
@@ -26,6 +22,10 @@ import {
   saveReport,
 } from "./bench-support.mjs";
 
+/** pi-ai 1.5.2's numbers, measured before it was removed. */
+const PI_BASELINE = JSON.parse(
+  readFileSync(new URL("./bench-provider-pi-baseline.json", import.meta.url)),
+);
 /** Ogma may be this much slower than pi-ai before --check fails (noise). */
 const TOLERANCE = { p50: 1.1, p95: 1.25 };
 const encoder = new TextEncoder();
@@ -272,18 +272,6 @@ const tools = [
   },
 ];
 
-async function runPi(models) {
-  const stream = models.streamSimple(
-    model,
-    { ...context, tools },
-    { maxTokens: 4096 },
-  );
-  for await (const event of stream) {
-    if (event.type === "error") throw Error(event.error.errorMessage);
-    if (event.type === "done") return event.message;
-  }
-}
-
 async function runOgma() {
   for await (const event of streamEndpoint({
     model,
@@ -298,40 +286,22 @@ async function runOgma() {
 }
 
 const xaiModel = {
-  ...xaiProvider()
-    .getModels()
-    .find((m) => m.id === "grok-4.3"),
+  ...builtinModel("xai", "grok-4.3"),
   baseUrl: "http://bench.invalid/v1",
 };
 const xaiKey = { type: "api_key", key: "bench-key" };
 
 const anthropicModel = {
-  ...anthropicProvider()
-    .getModels()
-    .find((m) => m.id === "claude-sonnet-4-6"),
+  ...builtinModel("anthropic", "claude-sonnet-4-6"),
   baseUrl: "http://bench.invalid",
 };
 const anthropicKey = { type: "api_key", key: "bench-key" };
 
 const geminiModel = {
-  ...googleProvider()
-    .getModels()
-    .find((m) => m.id === "gemini-3-flash-preview"),
+  ...builtinModel("google", "gemini-3-flash-preview"),
   baseUrl: "http://bench.invalid/v1beta",
 };
 const geminiKey = { type: "api_key", key: "bench-key" };
-
-async function runPiBuiltin(models, builtinModel) {
-  const stream = models.streamSimple(
-    builtinModel,
-    { ...context, tools },
-    { maxTokens: 4096 },
-  );
-  for await (const event of stream) {
-    if (event.type === "error") throw Error(event.error.errorMessage);
-    if (event.type === "done") return event.message;
-  }
-}
 
 async function runOgmaBuiltin(credentials, builtinModel) {
   for await (const event of streamBuiltin({
@@ -350,37 +320,25 @@ export async function runProviderStreamBench({
   samples = 40,
   warmup = 10,
 } = {}) {
-  const models = createModels();
-  models.setProvider(await compatibleEndpointProvider(model));
   const credentials = new InMemoryCredentialStore();
   await credentials.modify("xai", async () => xaiKey);
   await credentials.modify("anthropic", async () => anthropicKey);
   await credentials.modify("google", async () => geminiKey);
-  const geminiModels = createModels({ credentials });
-  geminiModels.setProvider(googleProvider());
-  const xaiModels = createModels({ credentials });
-  xaiModels.setProvider(xaiProvider());
-  const anthropicModels = createModels({ credentials });
-  anthropicModels.setProvider(anthropicProvider());
   const protocols = {
     chat: {
       build: response,
-      pi: () => runPi(models),
       ogma: runOgma,
     },
     responses: {
       build: responsesResponse,
-      pi: () => runPiBuiltin(xaiModels, xaiModel),
       ogma: () => runOgmaBuiltin(credentials, xaiModel),
     },
     messages: {
       build: messagesResponse,
-      pi: () => runPiBuiltin(anthropicModels, anthropicModel),
       ogma: () => runOgmaBuiltin(credentials, anthropicModel),
     },
     gemini: {
       build: geminiResponse,
-      pi: () => runPiBuiltin(geminiModels, geminiModel),
       ogma: () => runOgmaBuiltin(credentials, geminiModel),
     },
   };
@@ -403,29 +361,21 @@ export async function runProviderStreamBench({
       const transports = protocols[workload.protocol];
       const parts = transports.build(workload.count, workload.kind);
       globalThis.fetch = stubFetch(parts, workload.burst);
-      const times = { pi: [], ogma: [] };
-      const [a, b] = [await transports.pi(), await transports.ogma()];
-      if (JSON.stringify(a.content) !== JSON.stringify(b.content))
-        throw Error(`${workload.name}: transports disagree`);
-      // Interleave the two so drift in the machine's state hits both alike.
+      const times = { ogma: [] };
+      await transports.ogma();
       for (let i = 0; i < warmup + samples; i++) {
-        for (const name of i % 2 ? ["pi", "ogma"] : ["ogma", "pi"]) {
-          const start = performance.now();
-          await transports[name]();
-          const perChunkUs =
-            ((performance.now() - start) * 1000) / parts.length;
-          if (i >= warmup) times[name].push(perChunkUs);
-        }
+        const start = performance.now();
+        await transports.ogma();
+        const perChunkUs = ((performance.now() - start) * 1000) / parts.length;
+        if (i >= warmup) times.ogma.push(perChunkUs);
       }
-      results[workload.name] = Object.fromEntries(
-        Object.entries(times).map(([name, list]) => [
-          name,
-          {
-            p50: round(percentile(list, 0.5)),
-            p95: round(percentile(list, 0.95)),
-          },
-        ]),
-      );
+      results[workload.name] = {
+        pi: PI_BASELINE.pi[workload.name],
+        ogma: {
+          p50: round(percentile(times.ogma, 0.5)),
+          p95: round(percentile(times.ogma, 0.95)),
+        },
+      };
     }
   } finally {
     globalThis.fetch = realFetch;
@@ -450,7 +400,7 @@ if (isMain(import.meta.url)) {
   const check = process.argv.includes("--check");
   const results = await runProviderStreamBench();
   console.log(
-    "µs per chunk               pi-ai p50/p95      ogma p50/p95      speed-up (p50)",
+    `µs per chunk               pi-ai p50/p95      ogma p50/p95      speed-up (p50)   (pi-ai: ${PI_BASELINE.environment.cpu}, recorded)`,
   );
   for (const [workload, { pi, ogma }] of Object.entries(results))
     console.log(
