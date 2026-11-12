@@ -5,6 +5,8 @@
 // starting with ':' are comments. As in the OpenAI SDK, an event left without
 // its closing blank line when the stream ends is dropped.
 
+import { ProviderError, errorText } from "./http.ts";
+
 export type ServerSentEvent = { event: string | null; data: string };
 
 /** Splits a byte stream into server-sent events. */
@@ -88,5 +90,46 @@ export class SseParser {
     if (value.charCodeAt(0) === 32) value = value.slice(1);
     if (field === "data") this.data.push(value);
     else if (field === "event") this.event = value;
+  }
+}
+
+/**
+ * The JSON events of an OpenAI-style stream, ending at `[DONE]`, read the way
+ * the OpenAI SDK reads them: `thread.*` events are skipped, malformed JSON
+ * fails the stream, and an `error` event or an object with an `error` field
+ * becomes a ProviderError.
+ */
+export async function* readJsonEvents(
+  response: Response,
+): AsyncGenerator<Record<string, any>> {
+  if (!response.body) return;
+  for await (const sse of readServerSentEvents(response.body)) {
+    if (sse.data === "[DONE]") return;
+    if (sse.event !== null && sse.event.startsWith("thread.")) continue;
+    let data: any;
+    try {
+      data = JSON.parse(sse.data);
+    } catch {
+      throw new SyntaxError(
+        "Error reading response: malformed server-sent event JSON.",
+      );
+    }
+    if (sse.event === "error") {
+      const error = data?.error ?? data;
+      throw new ProviderError(
+        errorText(error) ?? "(no status code or body)",
+        undefined,
+        response.headers,
+        error,
+      );
+    }
+    if (data && data.error)
+      throw new ProviderError(
+        errorText(data.error)!,
+        undefined,
+        response.headers,
+        data.error,
+      );
+    yield data;
   }
 }

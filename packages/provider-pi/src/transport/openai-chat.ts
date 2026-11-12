@@ -19,11 +19,28 @@ import type {
   TransportEvent,
   Usage,
 } from "../types.ts";
-import { readServerSentEvents } from "./sse.ts";
+import { readJsonEvents } from "./sse.ts";
+import {
+  calculateCost,
+  elapsed,
+  emptyUsage,
+  parseToolArguments,
+  runtimeUserAgent,
+  sanitizeSurrogates,
+  shortHash,
+  transformMessages,
+  type TransportModel,
+} from "./shared.ts";
+
+export {
+  clampThinkingLevel,
+  estimateInputTokens,
+  parseToolArguments,
+  simpleOptions,
+  supportedThinkingLevels,
+} from "./shared.ts";
 import {
   AbortedError,
-  ProviderError,
-  errorText,
   formatProviderError,
   postJson,
   withRetries,
@@ -52,25 +69,7 @@ export type ChatCompat = {
   promptCacheKeyMode?: "auto" | "enabled" | "disabled";
 };
 
-export type ChatModel = {
-  id: string;
-  provider: string;
-  baseUrl: string;
-  reasoning: boolean;
-  /** Per level: the value to send, or null when the level is unsupported. */
-  thinkingLevelMap?: Partial<Record<"off" | ThinkingLevel, string | null>>;
-  input: ("text" | "image")[];
-  contextWindow: number;
-  maxTokens: number;
-  cost: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-  };
-  headers?: Record<string, string>;
-  compat?: ChatCompat;
-};
+export type ChatModel = TransportModel & { compat?: ChatCompat };
 
 export type ChatRequest = {
   model: ChatModel;
@@ -207,180 +206,7 @@ export function resolveCompat(model: ChatModel): ResolvedCompat {
 }
 
 // ---------------------------------------------------------------------------
-// Reasoning and output budget (the "simple" request options)
-
-const LEVELS = [
-  "off",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-  "max",
-] as const;
-
-export function supportedThinkingLevels(model: ChatModel): string[] {
-  if (!model.reasoning) return ["off"];
-  return LEVELS.filter((level) => {
-    const mapped = model.thinkingLevelMap?.[level];
-    if (mapped === null) return false;
-    if (level === "xhigh" || level === "max") return mapped !== undefined;
-    return true;
-  });
-}
-
-/** The supported level nearest to `level`, preferring higher ones. */
-export function clampThinkingLevel(model: ChatModel, level: string): string {
-  const available = supportedThinkingLevels(model);
-  if (available.includes(level)) return level;
-  const index = LEVELS.indexOf(level as (typeof LEVELS)[number]);
-  if (index === -1) return available[0] ?? "off";
-  for (let i = index; i < LEVELS.length; i++)
-    if (available.includes(LEVELS[i]!)) return LEVELS[i]!;
-  for (let i = index - 1; i >= 0; i--)
-    if (available.includes(LEVELS[i]!)) return LEVELS[i]!;
-  return available[0] ?? "off";
-}
-
-const CHARS_PER_TOKEN = 3.5;
-const IMAGE_CHARS = 4800;
-const textTokens = (text: string) => Math.ceil(text.length / CHARS_PER_TOKEN);
-const json = (value: unknown) => {
-  try {
-    return JSON.stringify(value) ?? "undefined";
-  } catch {
-    return "[unserializable]";
-  }
-};
-function contentTokens(
-  content: string | (TextContent | ImageContent)[],
-): number {
-  if (typeof content === "string") return textTokens(content);
-  let chars = 0;
-  for (const block of content)
-    chars += block.type === "text" ? block.text.length : IMAGE_CHARS;
-  return Math.ceil(chars / CHARS_PER_TOKEN);
-}
-const usageTotal = (usage: Usage) =>
-  usage.totalTokens ||
-  usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
-
-/**
- * Estimated input tokens: the last successful reply's reported usage plus an
- * estimate (3.5 characters a token) for everything after it.
- */
-export function estimateInputTokens(
-  systemPrompt: string | undefined,
-  tools: ToolDefinition[] | undefined,
-  messages: TranscriptMessage[],
-): number {
-  const systemTokens =
-    (systemPrompt?.length || tools?.length
-      ? textTokens(systemPrompt ?? "")
-      : 0) + (tools?.length ? textTokens(json(tools)) : 0);
-  const hasSystem = !!systemPrompt?.length || !!tools?.length;
-  const estimate = (message: TranscriptMessage) => {
-    if (message.role !== "assistant") return contentTokens(message.content);
-    let chars = 0;
-    for (const block of message.content)
-      chars +=
-        block.type === "text"
-          ? block.text.length
-          : block.type === "thinking"
-            ? block.thinking.length
-            : block.name.length + json(block.arguments).length;
-    return Math.ceil(chars / CHARS_PER_TOKEN);
-  };
-  // The system message has timestamp 0 and counts as the first prefix message.
-  let latestPrefix = hasSystem ? 0 : Number.NEGATIVE_INFINITY;
-  let last = -1;
-  for (let i = 0; i < messages.length; i++) {
-    const message = messages[i]!;
-    if (
-      message.role === "assistant" &&
-      message.timestamp >= latestPrefix &&
-      message.stopReason !== "aborted" &&
-      message.stopReason !== "error" &&
-      usageTotal(message.usage) > 0
-    )
-      last = i;
-    latestPrefix = Math.max(latestPrefix, message.timestamp);
-  }
-  if (last >= 0) {
-    let tokens = usageTotal((messages[last] as AssistantMessage).usage);
-    for (let i = last + 1; i < messages.length; i++)
-      tokens += estimate(messages[i]!);
-    return tokens;
-  }
-  let tokens = hasSystem ? systemTokens : 0;
-  for (const message of messages) tokens += estimate(message);
-  return tokens;
-}
-
-/** Fits the output budget into the context window with a safety margin for miscounted input. */
-export function clampMaxTokensToContext(
-  model: ChatModel,
-  inputTokens: number,
-  maxTokens: number,
-): number {
-  if (model.contextWindow <= 0) return Math.max(1, maxTokens);
-  const margin = Math.max(4096, Math.ceil(inputTokens * 0.15));
-  let room = model.contextWindow - inputTokens - margin;
-  if (room < 32768)
-    room = Math.min(32768, model.contextWindow - inputTokens - 4096);
-  return Math.min(maxTokens, Math.max(1, room));
-}
-
-/** Request options for a reasoning level and output cap, resolved like pi-ai's streamSimple. */
-export function simpleOptions(
-  request: Pick<ChatRequest, "model" | "systemPrompt" | "tools" | "messages">,
-  options: { reasoning?: ThinkingLevel; maxTokens?: number },
-): { reasoningEffort?: string; maxTokens: number } {
-  const clamped = options.reasoning
-    ? clampThinkingLevel(request.model, options.reasoning)
-    : undefined;
-  const input = estimateInputTokens(
-    request.systemPrompt,
-    request.tools,
-    request.messages,
-  );
-  return {
-    reasoningEffort: clamped === "off" ? undefined : clamped,
-    maxTokens: clampMaxTokensToContext(
-      request.model,
-      input,
-      options.maxTokens ?? request.model.maxTokens,
-    ),
-  };
-}
-
-// ---------------------------------------------------------------------------
 // Messages
-
-/** Removes unpaired UTF-16 surrogates, which many providers reject in JSON. */
-export function sanitizeSurrogates(text: string): string {
-  return text.replace(
-    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
-    "",
-  );
-}
-
-function shortHash(text: string): string {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 =
-    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
-    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 =
-    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
-    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
-}
 
 /** Tool call ids from the Responses API ("call|item") shortened to what Chat Completions accepts. */
 function normalizeToolCallId(model: ChatModel, id: string): string {
@@ -395,141 +221,6 @@ function normalizeToolCallId(model: ChatModel, id: string): string {
   }
   if (model.provider === "openai") return id.length > 40 ? id.slice(0, 40) : id;
   return id;
-}
-
-function replaceImages<T extends TextContent | ImageContent>(
-  content: T[],
-  placeholder: string,
-): (T | TextContent)[] {
-  const result: (T | TextContent)[] = [];
-  let previousWasPlaceholder = false;
-  for (const block of content) {
-    if (block.type === "image") {
-      if (!previousWasPlaceholder)
-        result.push({ type: "text", text: placeholder });
-      previousWasPlaceholder = true;
-      continue;
-    }
-    result.push(block);
-    previousWasPlaceholder = (block as TextContent).text === placeholder;
-  }
-  return result;
-}
-
-/**
- * Prepares stored messages for this model: images become placeholders when it
- * cannot see them, thinking from other models is dropped, foreign tool call
- * ids are shortened, failed turns are skipped, and tool calls left without a
- * result get an error result.
- */
-export function transformMessages(
-  messages: TranscriptMessage[],
-  model: ChatModel,
-): TranscriptMessage[] {
-  const idMap = new Map<string, string>();
-  const vision = model.input.includes("image");
-  const transformed = messages.map((original): TranscriptMessage => {
-    let message =
-      original.content == null
-        ? ({ ...original, content: [] } as TranscriptMessage)
-        : original;
-    if (!vision) {
-      if (message.role === "user" && Array.isArray(message.content))
-        message = {
-          ...message,
-          content: replaceImages(
-            message.content,
-            "(image omitted: model does not support images)",
-          ),
-        };
-      else if (message.role === "toolResult")
-        message = {
-          ...message,
-          content: replaceImages(
-            message.content,
-            "(tool image omitted: model does not support images)",
-          ),
-        };
-    }
-    if (message.role === "user") return message;
-    if (message.role === "toolResult") {
-      const id = idMap.get(message.toolCallId);
-      return id && id !== message.toolCallId
-        ? { ...message, toolCallId: id }
-        : message;
-    }
-    const same =
-      message.provider === model.provider &&
-      message.api === CHAT_COMPLETIONS_API &&
-      message.model === model.id;
-    const content = message.content.flatMap(
-      (block): AssistantMessage["content"] => {
-        if (block.type === "thinking") {
-          if (!same) return [];
-          if (block.redacted || block.thinkingSignature) return [block];
-          if (!block.thinking || block.thinking.trim() === "") return [];
-          return [block];
-        }
-        if (block.type === "text")
-          return [same ? block : { type: "text", text: block.text }];
-        let call: ToolCall = block;
-        if (!same && call.thoughtSignature) {
-          call = { ...call };
-          delete call.thoughtSignature;
-        }
-        if (!same) {
-          const id = normalizeToolCallId(model, call.id);
-          if (id !== call.id) {
-            idMap.set(call.id, id);
-            call = { ...call, id };
-          }
-        }
-        return [call];
-      },
-    );
-    return { ...message, content };
-  });
-
-  const result: TranscriptMessage[] = [];
-  let pending: ToolCall[] = [];
-  let answered = new Set<string>();
-  const closePending = () => {
-    for (const call of pending)
-      if (!answered.has(call.id))
-        result.push({
-          role: "toolResult",
-          toolCallId: call.id,
-          toolName: call.name,
-          content: [{ type: "text", text: "No result provided" }],
-          isError: true,
-          timestamp: Date.now(),
-        });
-    pending = [];
-    answered = new Set();
-  };
-  for (const message of transformed) {
-    if (message.role === "assistant") {
-      closePending();
-      if (message.stopReason === "error" || message.stopReason === "aborted")
-        continue;
-      const calls = message.content.filter(
-        (block): block is ToolCall => block.type === "toolCall",
-      );
-      if (calls.length > 0) {
-        pending = calls;
-        answered = new Set();
-      }
-      result.push(message);
-    } else if (message.role === "toolResult") {
-      answered.add(message.toolCallId);
-      result.push(message);
-    } else {
-      closePending();
-      result.push(message);
-    }
-  }
-  closePending();
-  return result;
 }
 
 type ReasoningDetail = {
@@ -620,7 +311,12 @@ export function convertMessages(
           : "system",
       content: sanitizeSurrogates(systemPrompt),
     });
-  const transformed = transformMessages(messages, model);
+  const transformed = transformMessages(
+    messages,
+    model,
+    CHAT_COMPLETIONS_API,
+    (id) => normalizeToolCallId(model, id),
+  );
   let lastRole: string | null = null;
   for (let i = 0; i < transformed.length; i++) {
     const message = transformed[i]!;
@@ -798,10 +494,6 @@ export function convertMessages(
 // ---------------------------------------------------------------------------
 // Request
 
-function runtimeUserAgent(): string {
-  return `ogma (${process.platform}; node/${process.version}; ${process.arch})`;
-}
-
 /** URL, headers and JSON body of a streaming Chat Completions request. */
 export function buildChatRequest(request: ChatRequest): {
   url: string;
@@ -945,90 +637,6 @@ function applyAnthropicCacheControl(
 }
 
 // ---------------------------------------------------------------------------
-// Tool call arguments
-
-const VALID_ESCAPES = new Set(['"', "\\", "/", "b", "f", "n", "r", "t"]);
-
-/** Escapes raw control characters and stray backslashes inside JSON strings. */
-function repairJson(text: string): string {
-  let out = "";
-  let inString = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (!inString) {
-      out += ch;
-      if (ch === '"') inString = true;
-      continue;
-    }
-    if (ch === '"') {
-      out += ch;
-      inString = false;
-      continue;
-    }
-    if (ch === "\\") {
-      const next = text[i + 1];
-      if (next === undefined) {
-        out += "\\\\";
-        continue;
-      }
-      if (next === "u" && /^[0-9a-fA-F]{4}$/.test(text.slice(i + 2, i + 6))) {
-        out += `\\u${text.slice(i + 2, i + 6)}`;
-        i += 5;
-        continue;
-      }
-      if (VALID_ESCAPES.has(next)) {
-        out += `\\${next}`;
-        i += 1;
-        continue;
-      }
-      out += "\\\\";
-      continue;
-    }
-    const code = ch.charCodeAt(0);
-    if (code <= 0x1f) {
-      out +=
-        ch === "\b"
-          ? "\\b"
-          : ch === "\f"
-            ? "\\f"
-            : ch === "\n"
-              ? "\\n"
-              : ch === "\r"
-                ? "\\r"
-                : ch === "\t"
-                  ? "\\t"
-                  : `\\u${code.toString(16).padStart(4, "0")}`;
-    } else out += ch;
-  }
-  return out;
-}
-
-/** Parses a finished call's arguments; malformed text gives `{}` and an explanation. */
-export function parseToolArguments(
-  text: string,
-): Pick<ToolCall, "arguments" | "argumentsError"> {
-  if (!text?.trim()) return { arguments: {} };
-  try {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      const repaired = repairJson(text);
-      if (repaired === text) throw error;
-      parsed = JSON.parse(repaired);
-    }
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-      throw new Error("Tool arguments must be a JSON object");
-    return { arguments: parsed as Record<string, unknown> };
-  } catch (error) {
-    return {
-      arguments: {},
-      argumentsError: `${error instanceof Error ? error.message : String(error)}\n\nReceived arguments:\n${text}`,
-    };
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Response stream
 
 function parseUsage(raw: Record<string, any>, model: ChatModel): Usage {
@@ -1041,25 +649,17 @@ function parseUsage(raw: Record<string, any>, model: ChatModel): Usage {
   const cacheWrite = raw.prompt_tokens_details?.cache_write_tokens || 0;
   const input = Math.max(0, prompt - cacheRead - cacheWrite);
   const output = raw.completion_tokens || 0;
-  const rates = model.cost;
-  const cost = {
-    input: (rates.input / 1_000_000) * input,
-    output: (rates.output / 1_000_000) * output,
-    cacheRead: (rates.cacheRead / 1_000_000) * cacheRead,
-    cacheWrite: (rates.cacheWrite * cacheWrite) / 1_000_000,
-    total: 0,
-    totalFromProvider: false,
-  };
-  cost.total = cost.input + cost.output + cost.cacheRead + cost.cacheWrite;
-  return {
+  const usage: Usage = {
     input,
     output,
     cacheRead,
     cacheWrite,
     reasoning: raw.completion_tokens_details?.reasoning_tokens || 0,
     totalTokens: input + output + cacheRead + cacheWrite,
-    cost,
+    cost: emptyUsage().cost,
   };
+  calculateCost(model, usage);
+  return usage;
 }
 
 function stopReasonOf(reason: string | null): {
@@ -1084,42 +684,6 @@ function stopReasonOf(reason: string | null): {
   }
 }
 
-/** Parsed JSON chunks of a Chat Completions stream, ending at `[DONE]`. */
-async function* chunks(
-  response: Response,
-): AsyncGenerator<Record<string, any>> {
-  if (!response.body) return;
-  for await (const sse of readServerSentEvents(response.body)) {
-    if (sse.data === "[DONE]") return;
-    if (sse.event !== null && sse.event.startsWith("thread.")) continue;
-    let data: any;
-    try {
-      data = JSON.parse(sse.data);
-    } catch {
-      throw new SyntaxError(
-        "Error reading response: malformed server-sent event JSON.",
-      );
-    }
-    if (sse.event === "error") {
-      const error = data?.error ?? data;
-      throw new ProviderError(
-        errorText(error) ?? "(no status code or body)",
-        undefined,
-        response.headers,
-        error,
-      );
-    }
-    if (data && data.error)
-      throw new ProviderError(
-        errorText(data.error)!,
-        undefined,
-        response.headers,
-        data.error,
-      );
-    yield data;
-  }
-}
-
 /** Streams one assistant turn from a Chat Completions endpoint. Never throws: failures end in an `error` event. */
 export async function* streamChatCompletions(
   request: ChatRequest,
@@ -1132,14 +696,7 @@ export async function* streamChatCompletions(
     api: CHAT_COMPLETIONS_API,
     provider: model.provider,
     model: model.id,
-    usage: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    },
+    usage: emptyUsage(),
     stopReason: "pending",
     timestamp: Date.now(),
   };
@@ -1193,7 +750,7 @@ export async function* streamChatCompletions(
       return call;
     };
 
-    for await (const chunk of chunks(response)) {
+    for await (const chunk of readJsonEvents(response)) {
       if (!chunk || typeof chunk !== "object") continue;
       output.responseId ||= chunk.id;
       if (
@@ -1348,9 +905,4 @@ export async function* streamChatCompletions(
       error: output,
     };
   }
-}
-
-/** Whole milliseconds since `startedAt`, on the monotonic clock. */
-function elapsed(startedAt: number): number {
-  return Math.max(0, Math.round(performance.now() - startedAt));
 }

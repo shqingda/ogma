@@ -3,6 +3,7 @@ import { endpointCapabilitiesSchema, reasoningLevels } from "./settings.ts";
 import type { Model, Provider } from "@earendil-works/pi-ai";
 import type { AuthOperationOptions, CredentialStore } from "./types.ts";
 import { sha256Hex } from "../../core/src/util.ts";
+import { authError } from "./auth.ts";
 
 export function normalizeEndpointUrl(baseUrl: string): string {
   const url = new URL(baseUrl);
@@ -106,9 +107,7 @@ export async function endpointApiKey(
     return stored?.key;
   } catch (error) {
     signal?.throwIfAborted();
-    throw Error(`API key auth failed for provider ${provider}`, {
-      cause: error,
-    });
+    throw authError(`API key auth failed for provider ${provider}`, error);
   }
 }
 

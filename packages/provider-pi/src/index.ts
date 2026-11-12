@@ -4,6 +4,8 @@ import {
   type ModelSettings,
 } from "./settings.ts";
 import { endpointApiKey, endpointModel } from "./endpoint.ts";
+import { ownProvider, streamBuiltin } from "./providers.ts";
+import type { ResponsesModel } from "./transport/openai-responses.ts";
 import {
   simpleOptions,
   streamChatCompletions,
@@ -198,20 +200,36 @@ export async function createPiProvider(options: {
             speedEffort:
               preferences.reasoning === "off" ? "none" : preferences.reasoning,
           })
-        : ((speed
-            ? models.stream(selected, context, {
-                ...settings,
-                serviceTier: preferences.speed,
-                reasoningEffort:
-                  preferences.reasoning === "off"
-                    ? "none"
-                    : preferences.reasoning,
-              } as any)
-            : models.streamSimple(
-                selected,
-                context,
-                settings,
-              )) as unknown as AsyncIterable<TransportEvent>);
+        : !speed && ownProvider(selected)
+          ? streamBuiltin({
+              model: selected as unknown as ResponsesModel,
+              systemPrompt: input.system,
+              messages: context.messages as unknown as TranscriptMessage[],
+              tools: input.tools as unknown as ToolDefinition[],
+              apiKey: options.apiKey,
+              credentials: options.credentials,
+              sessionId: input.sessionId,
+              signal: input.signal,
+              maxTokens: maxOutputTokens,
+              reasoning:
+                preferences.reasoning === "off"
+                  ? undefined
+                  : preferences.reasoning,
+            })
+          : ((speed
+              ? models.stream(selected, context, {
+                  ...settings,
+                  serviceTier: preferences.speed,
+                  reasoningEffort:
+                    preferences.reasoning === "off"
+                      ? "none"
+                      : preferences.reasoning,
+                } as any)
+              : models.streamSimple(
+                  selected,
+                  context,
+                  settings,
+                )) as unknown as AsyncIterable<TransportEvent>);
       for await (const event of stream) {
         if (event.type === "text_delta")
           yield { type: "text", text: event.delta };

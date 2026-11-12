@@ -162,6 +162,13 @@ export type AuthPrompt = { signal?: AbortSignal } & (
   | { type: "manual_code"; message: string; placeholder?: string }
 );
 
+/** How a login flow talks to the user: questions, progress and cancellation. */
+export interface AuthInteraction {
+  signal?: AbortSignal;
+  prompt(prompt: AuthPrompt): Promise<string>;
+  notify(event: AuthEvent): void;
+}
+
 /** Progress reported by a login flow. */
 export type AuthEvent =
   | {
@@ -204,6 +211,8 @@ export type ToolCall = {
   name: string;
   arguments: Record<string, unknown>;
   thoughtSignature?: string;
+  /** The tool namespace a Responses API model called the tool in. */
+  namespace?: string;
   /** Set when the model sent arguments that are not a JSON object. */
   argumentsError?: string;
 };

@@ -128,20 +128,27 @@ export function errorText(error: unknown): string | undefined {
 /**
  * The text Ogma shows for a failed request. With a status and an error body
  * that the message does not already contain, shows "<status>: <body>";
- * otherwise the message.
+ * otherwise the message. A `prefix` (such as "xai API error") turns the
+ * former into "<prefix> (<status>): <body>" and is also put before a message
+ * that has a status.
  */
-export function formatProviderError(error: unknown): string {
+export function formatProviderError(error: unknown, prefix?: string): string {
   if (!(error instanceof Error)) return safeJson(error);
   if (!(error instanceof ProviderError))
     return withCauseDetail(error.message, error.cause);
   const body = bodyText(error.body);
+  const status = error.status;
   if (
-    error.status === undefined ||
+    status === undefined ||
     body === undefined ||
     error.message.includes(body)
   )
-    return error.message;
-  return `${error.status}: ${body}`;
+    return prefix !== undefined && status !== undefined
+      ? `${prefix} (${status}): ${error.message}`
+      : error.message;
+  return prefix !== undefined
+    ? `${prefix} (${status}): ${body}`
+    : `${status}: ${body}`;
 }
 
 function bodyText(body: unknown): string | undefined {

@@ -8,6 +8,8 @@ import {
   endpointCapabilitiesSchema,
 } from "./settings.ts";
 import { endpointModel } from "./endpoint.ts";
+import { login as ownLogin } from "./auth.ts";
+import { builtinProviders } from "./providers.ts";
 import type { ModelSelection } from "../../core/src/types.ts";
 import * as z from "zod";
 import {
@@ -39,12 +41,12 @@ export async function readModelDefault(
 }
 import type {
   MutableModels,
-  AuthInteraction,
   ModelsStore,
   ModelsStoreEntry,
 } from "@earendil-works/pi-ai";
 import {
   InMemoryCredentialStore,
+  type AuthInteraction,
   type AuthType,
   type CredentialStore,
 } from "./types.ts";
@@ -192,6 +194,16 @@ export class ProviderCatalog {
     return result.errors.get(provider)?.message;
   }
   async login(provider: string, type: AuthType, interaction: AuthInteraction) {
+    // Providers Ogma serves itself also log in through Ogma's own flows.
+    if (Object.hasOwn(builtinProviders, provider)) {
+      await ownLogin(
+        builtinProviders[provider]!,
+        type,
+        interaction,
+        this.credentials,
+      );
+      return;
+    }
     await (
       await this.collection()
     ).login(provider, type, interaction, { agentName: "Ogma" });

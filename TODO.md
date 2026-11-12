@@ -83,7 +83,7 @@ codemode
 
 - [x] C0 自有 provider 类型（`packages/provider-pi/src/types.ts`：凭据、登录、思考档位、内存凭据库；模型类型暂为 pi-ai 别名，C6 替换），TUI/测试不再直接引入 pi-ai；守卫测试 `tests/pi-ai-guard.test.ts`（仍直连 pi-ai 内部的 4 个测试列入白名单，随 C6/C8 缩减）。
 - [x] C1 自写 fetch/SSE 传输层（`packages/provider-pi/src/transport/`：SSE 解析、超时与取消、SDK 同款重试策略、流式工具参数拼接），`--base-url` 的 Chat Completions 路径已不再经过 pi-ai。对比测试 `tests/openai-chat-parity.test.ts`（25 个场景，请求与解析结果逐项与 pi-ai 一致）；`pnpm bench:provider:check` 每块解析耗时约为 pi-ai 的 1/3（本机 p50：文本 1000 块 1.35 µs 对 3.69 µs，工具参数 1000 块 1.54 µs 对 4.66 µs）。
-- [ ] C2 xAI：API 与订阅 OAuth。
+- [x] C2 xAI：自写 Responses API 传输层（`transport/openai-responses.ts`，C3 复用）、凭据解析与 OAuth 刷新（`auth.ts`：显式 key → 已存凭据（过期前 5 分钟在凭据锁内刷新，并发只刷新一次）→ `XAI_API_KEY`）、设备码登录（`oauth/xai.ts`，请求与 pi-ai 逐字段一致，已登录账号无需重新登录）。xAI 的对话和登录不再经过 pi-ai，模型目录仍来自 pi-ai（C6）。对比测试 `tests/xai-parity.test.ts`（31 项：请求、解析、错误措辞、凭据优先级、token 刷新、设备码登录）；`pnpm bench:provider:check` 中 Responses 每块解析耗时约为 pi-ai 的 1/4（本机 p50：文本 1000 块 0.97 µs 对 3.45 µs，工具参数 1000 块 0.83 µs 对 3.75 µs）。待用户本人用订阅做一次真实对话验收。
 - [ ] C3 OpenAI：Responses API 与 ChatGPT 订阅登录。
 - [ ] C4 Anthropic Messages API。
 - [ ] C5 Gemini Generative AI API。

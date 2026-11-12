@@ -20,6 +20,7 @@ const allowedTests = [
   "tests/provider-endpoint.test.ts",
   "tests/provider.test.ts",
   "tests/session-settings.test.ts",
+  "tests/xai-parity.test.ts",
 ];
 
 function sources(dir: string): string[] {

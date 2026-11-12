@@ -1,8 +1,9 @@
 // Run with: node --import tsx scripts/bench-provider-stream.mjs [--check]
 //
-// Per-chunk cost of turning a Chat Completions SSE response into a finished
-// assistant turn: pi-ai 1.5.2 (OpenAI SDK) against Ogma's own transport, on
-// the same in-memory responses. `fetch` is stubbed, so there is no network or
+// Per-chunk cost of turning a streamed response into a finished assistant
+// turn: pi-ai 1.5.2 (OpenAI SDK) against Ogma's own transports, on the same
+// in-memory responses, for Chat Completions (custom endpoints) and the
+// Responses API (xAI). `fetch` is stubbed, so there is no network or
 // server time in the numbers; each response is delivered as one read per
 // chunk, or as a single burst. With --check, Ogma's p50 and p95 must not be
 // slower than pi-ai's beyond measurement noise.
@@ -12,6 +13,9 @@ import {
   endpointModel,
 } from "../packages/provider-pi/src/endpoint.ts";
 import { streamEndpoint } from "../packages/provider-pi/src/index.ts";
+import { streamBuiltin } from "../packages/provider-pi/src/providers.ts";
+import { InMemoryCredentialStore } from "../packages/provider-pi/src/types.ts";
+import { xaiProvider } from "@earendil-works/pi-ai/providers/xai";
 import {
   environment,
   isMain,
@@ -62,6 +66,73 @@ function response(count, kind) {
     );
   parts.push(chunk({}, kind === "tool" ? "tool_calls" : "stop"));
   parts.push("data: [DONE]\n\n");
+  return parts.map((part) => encoder.encode(part));
+}
+
+const event = (data) =>
+  `event: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`;
+
+/** Responses API events for one response: `count` text or tool-argument deltas. */
+function responsesResponse(count, kind) {
+  const item =
+    kind === "tool"
+      ? { type: "function_call", id: "fc_1", call_id: "call_1", name: "write" }
+      : { type: "message", id: "msg_1", role: "assistant" };
+  const parts = [
+    event({ type: "response.created", response: { id: "resp_1" } }),
+    event({
+      type: "response.output_item.added",
+      output_index: 0,
+      item:
+        kind === "tool" ? { ...item, arguments: "" } : { ...item, content: [] },
+    }),
+  ];
+  let text = kind === "tool" ? '{"text":"' : "";
+  if (kind === "tool")
+    parts.push(
+      event({
+        type: "response.function_call_arguments.delta",
+        output_index: 0,
+        delta: text,
+      }),
+    );
+  for (let i = 0; i < count; i++) {
+    const words = `word${i} and some more streamed text, `;
+    text += words;
+    parts.push(
+      event({
+        type:
+          kind === "tool"
+            ? "response.function_call_arguments.delta"
+            : "response.output_text.delta",
+        output_index: 0,
+        delta: words,
+      }),
+    );
+  }
+  if (kind === "tool") text += '"}';
+  parts.push(
+    event({
+      type: "response.output_item.done",
+      output_index: 0,
+      item:
+        kind === "tool"
+          ? { ...item, arguments: text }
+          : { ...item, content: [{ type: "output_text", text }] },
+    }),
+    event({
+      type: "response.completed",
+      response: {
+        id: "resp_1",
+        status: "completed",
+        usage: {
+          input_tokens: 10,
+          output_tokens: count,
+          total_tokens: 10 + count,
+        },
+      },
+    }),
+  );
   return parts.map((part) => encoder.encode(part));
 }
 
@@ -134,24 +205,79 @@ async function runOgma() {
   }
 }
 
+const xaiModel = {
+  ...xaiProvider()
+    .getModels()
+    .find((m) => m.id === "grok-4.3"),
+  baseUrl: "http://bench.invalid/v1",
+};
+const xaiKey = { type: "api_key", key: "bench-key" };
+
+async function runPiXai(models) {
+  const stream = models.streamSimple(
+    xaiModel,
+    { ...context, tools },
+    { maxTokens: 4096 },
+  );
+  for await (const event of stream) {
+    if (event.type === "error") throw Error(event.error.errorMessage);
+    if (event.type === "done") return event.message;
+  }
+}
+
+async function runOgmaXai(credentials) {
+  for await (const event of streamBuiltin({
+    model: xaiModel,
+    ...context,
+    tools,
+    credentials,
+    maxTokens: 4096,
+  })) {
+    if (event.type === "error") throw Error(event.error.errorMessage);
+    if (event.type === "done") return event.message;
+  }
+}
+
 export async function runProviderStreamBench({
   samples = 40,
   warmup = 10,
 } = {}) {
   const models = createModels();
   models.setProvider(await compatibleEndpointProvider(model));
-  const transports = { pi: () => runPi(models), ogma: runOgma };
+  const credentials = new InMemoryCredentialStore();
+  await credentials.modify("xai", async () => xaiKey);
+  const xaiModels = createModels({ credentials });
+  xaiModels.setProvider(xaiProvider());
+  const protocols = {
+    chat: {
+      build: response,
+      pi: () => runPi(models),
+      ogma: runOgma,
+    },
+    responses: {
+      build: responsesResponse,
+      pi: () => runPiXai(xaiModels),
+      ogma: () => runOgmaXai(credentials),
+    },
+  };
   const workloads = [
     { name: "text-100", count: 100, kind: "text", burst: false },
     { name: "text-1000", count: 1000, kind: "text", burst: false },
     { name: "text-1000-burst", count: 1000, kind: "text", burst: true },
     { name: "tool-1000", count: 1000, kind: "tool", burst: false },
-  ];
+  ].flatMap((workload) =>
+    Object.keys(protocols).map((protocol) => ({
+      ...workload,
+      protocol,
+      name: `${protocol}/${workload.name}`,
+    })),
+  );
   const realFetch = globalThis.fetch;
   const results = {};
   try {
     for (const workload of workloads) {
-      const parts = response(workload.count, workload.kind);
+      const transports = protocols[workload.protocol];
+      const parts = transports.build(workload.count, workload.kind);
       globalThis.fetch = stubFetch(parts, workload.burst);
       const times = { pi: [], ogma: [] };
       const [a, b] = [await transports.pi(), await transports.ogma()];
@@ -200,11 +326,11 @@ if (isMain(import.meta.url)) {
   const check = process.argv.includes("--check");
   const results = await runProviderStreamBench();
   console.log(
-    "µs per chunk     pi-ai p50/p95      ogma p50/p95      speed-up (p50)",
+    "µs per chunk               pi-ai p50/p95      ogma p50/p95      speed-up (p50)",
   );
   for (const [workload, { pi, ogma }] of Object.entries(results))
     console.log(
-      `${workload.padEnd(16)} ${`${pi.p50} / ${pi.p95}`.padEnd(18)} ${`${ogma.p50} / ${ogma.p95}`.padEnd(17)} ${(pi.p50 / ogma.p50).toFixed(2)}×`,
+      `${workload.padEnd(26)} ${`${pi.p50} / ${pi.p95}`.padEnd(18)} ${`${ogma.p50} / ${ogma.p95}`.padEnd(17)} ${(pi.p50 / ogma.p50).toFixed(2)}×`,
     );
   await saveReport(
     process.env.OGMA_PROVIDER_BENCH_OUTPUT ??
