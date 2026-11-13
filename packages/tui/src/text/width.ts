@@ -18,7 +18,7 @@ export const getWordSegmenter = () => wordSegmenter;
 export const cjkBreakRegex =
   /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}\p{Script_Extensions=Hangul}\p{Script_Extensions=Bopomofo}]/u;
 // CJK letters stay part of words and paths; only punctuation separates prose from completions.
-const cjkPunctuationRegex = new RegExp(
+export const cjkPunctuationRegex = new RegExp(
   `(?:(?=\\p{Punctuation})${cjkBreakRegex.source}|[，．：；！？（）［］｛｝“”‘’…—])`,
   "u",
 );

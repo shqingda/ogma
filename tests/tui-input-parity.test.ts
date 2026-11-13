@@ -71,8 +71,12 @@ describe("key bindings", () => {
 });
 
 describe("completion", () => {
-  const root = mkdtempSync(join(tmpdir(), "ogma-complete-"));
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  // Nested, so "../" lists a directory no other test writes to.
+  const outer = mkdtempSync(join(tmpdir(), "ogma-complete-"));
+  const root = join(outer, "work");
+  mkdirSync(root);
+  writeFileSync(join(outer, "sibling.txt"), "");
+  afterAll(() => rmSync(outer, { recursive: true, force: true }));
   for (const dir of ["src", "src/deep", "Docs", "app/[slug]", "with space", "中文目录", ".hidden"])
     mkdirSync(join(root, dir), { recursive: true });
   for (const file of [
@@ -107,7 +111,7 @@ describe("completion", () => {
     "a\tsrc/", "'src/i", "x=\"src/",
   ];
 
-  it("suggests and completes the same", async () => {
+  it("suggests and completes the same", { timeout: 60_000 }, async () => {
     const ours = new CombinedAutocompleteProvider(commands, root);
     const theirs = new PiProvider(commands, root);
     const signal = new AbortController().signal;

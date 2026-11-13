@@ -513,7 +513,7 @@ export function extractSegments(
 }
 
 const SEGMENT_RESET = "\x1b[0m\x1b]8;;\x07";
-const isImageLine = (line: string) =>
+export const isImageLine = (line: string) =>
   line.includes("\x1b_G") || line.includes("\x1b]1337;File=");
 
 /** `overlayLine` drawn over `baseLine` at `startCol`, `overlayWidth` wide. */

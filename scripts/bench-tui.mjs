@@ -4,7 +4,8 @@
 // inputs: width, truncation and column slices of ASCII, CJK, emoji and
 // ANSI-styled lines, fuzzy filtering of 20,000 paths, word wrapping and
 // compositing of styled text, rendering the simple components, matching key
-// bindings and completing commands and paths. Each sample runs a
+// bindings, completing commands and paths, and rendering Markdown (long
+// documents, code, tables, math, and streaming appends). Each sample runs a
 // whole batch; the two implementations alternate so drift in the machine's
 // state hits both alike. With --check, Ogma's p50 and p95 must not be slower
 // than pi-tui's beyond measurement noise (D in TODO.md); a failing workload
@@ -19,6 +20,9 @@ import { SelectList as PiSelectList } from "@earendil-works/pi-tui/dist/componen
 import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.js";
 import * as piKeys from "@earendil-works/pi-tui/dist/keybindings.js";
 import { CombinedAutocompleteProvider as PiProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
+import { Markdown as PiMarkdown } from "@earendil-works/pi-tui/dist/components/markdown.js";
+import { Markdown } from "../packages/tui/src/text/markdown.ts";
+import { markdownTheme } from "../packages/tui/src/theme.ts";
 import * as own from "../packages/tui/src/text/width.ts";
 import * as ownAnsi from "../packages/tui/src/text/ansi.ts";
 import { fuzzyFilter } from "../packages/tui/src/text/fuzzy.ts";
@@ -198,7 +202,44 @@ function componentWorkloads() {
     }
   };
   list.push({ name: "input/type", pi: type(PiInput), ogma: type(Input) });
-  return list.concat(inputWorkloads());
+  return list.concat(inputWorkloads(), markdownWorkloads());
+}
+
+function markdownWorkloads() {
+  const section = (i) =>
+    `## Section ${i}\n\nSome **bold** and *italic* prose with \`code\`, a [link](https://example.com/${i}) ` +
+    `and 中文**强调**内容，还有 $x^2 + y_${i}$。\n\n- item one\n- item two with more words\n  1. nested\n\n` +
+    "```ts\n" +
+    `const value${i} = compute(input, options);\nreturn value${i};\n` +
+    "```\n\n" +
+    `| key | value | notes |\n|---|---|---|\n| a${i} | ${i} | a longer cell that has to wrap at narrow widths |\n| b | 中文 | x |\n\n` +
+    `> quoted ${i}\n\n$$\n\\sum_{k=1}^{${i}} k = \\frac{n(n+1)}{2}\n$$\n`;
+  const doc = Array.from({ length: 40 }, (_, i) => section(i)).join("\n");
+  const render = (M) => () => {
+    new M(doc, 1, 1, markdownTheme).render(100);
+    new M(doc, 1, 1, markdownTheme).render(60);
+  };
+  // A streamed reply: the text grows by a chunk and renders each time.
+  const chunks = [];
+  for (let i = 80; i < 6000; i += 80) chunks.push(doc.slice(0, i));
+  const stream = (M) => () => {
+    const markdown = new M("", 1, 0, markdownTheme);
+    for (const text of chunks) {
+      markdown.setText(text);
+      markdown.render(100);
+    }
+  };
+  // A resize re-wraps every block of a long transcript message.
+  const resize = (M) => {
+    const markdown = new M(doc, 1, 1, markdownTheme);
+    let width = 80;
+    return () => markdown.render((width = width === 80 ? 81 : 80));
+  };
+  return [
+    { name: "markdown/render", pi: render(PiMarkdown), ogma: render(Markdown) },
+    { name: "markdown/stream", pi: stream(PiMarkdown), ogma: stream(Markdown) },
+    { name: "markdown/resize", pi: resize(PiMarkdown), ogma: resize(Markdown) },
+  ];
 }
 
 function inputWorkloads() {

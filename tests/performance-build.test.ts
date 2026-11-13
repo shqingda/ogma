@@ -70,7 +70,7 @@ describe("production startup packaging", () => {
     expect(value.output).not.toContain("**");
   });
 
-  it("preserves external plugin Zod metadata, validation, Unicode width and native helper lookup", async () => {
+  it("preserves external plugin Zod metadata, validation, Unicode width, lazy Markdown and native helper lookup", async () => {
     const { cliBuildOptions } = await import(buildOptionsPath);
     const directory = await fixtureDirectory();
     const tuiEntry = fileURLToPath(
@@ -82,7 +82,8 @@ describe("production startup packaging", () => {
       `
       import { ToolRegistry } from ${JSON.stringify(resolve("packages/core/src/index.ts"))};
       import * as z from "zod";
-      import { visibleWidth, Markdown } from "@earendil-works/pi-tui";
+      import { visibleWidth } from ${JSON.stringify(resolve("packages/tui/src/text/width.ts"))};
+      import { Markdown } from ${JSON.stringify(resolve("packages/tui/src/text/markdown.ts"))};
       import { getNativeModuleCandidates } from ${JSON.stringify(join(dirname(tuiEntry), "native-module-path.js"))};
       const externalZodUrl = ${JSON.stringify(import.meta.resolve("zod"))};
       const { z: pluginZod } = await import(externalZodUrl);
@@ -94,7 +95,8 @@ describe("production startup packaging", () => {
         parameters: tools.definitions()[0].parameters,
         parsed: schema.parse({ count: 2 }),
         invalidRejected: !schema.safeParse({ count: 0 }).success,
-        width: visibleWidth("A中"), markdown: typeof Markdown,
+        width: visibleWidth("A中"),
+        markdown: new Markdown("**中文**强调", 0, 0, new Proxy({}, { get: () => (text) => "<" + text + ">" })).render(20)[0].trim(),
         nativeCandidates: getNativeModuleCandidates("native/fixture.node"),
       }));
     `,
@@ -120,7 +122,8 @@ describe("production startup packaging", () => {
       parsed: { count: 2 },
       invalidRejected: true,
       width: 3,
-      markdown: "function",
+      // marked resolves at runtime with the CJK-friendly emphasis.
+      markdown: "<中文>强调",
     });
     expect(value.nativeCandidates[0]).toBe(
       join(dirname(tuiEntry), "../native/fixture.node"),
@@ -130,16 +133,12 @@ describe("production startup packaging", () => {
         path.includes("zod/v4/"),
       ),
     ).toBe(true);
+    // marked loads on the first render, not in the startup bundle.
     expect(
       Object.keys(result.metafile!.inputs).some((path) =>
-        path.includes("marked/lib/"),
+        /marked(?:-cjk-friendly)?\/(?:lib|dist)\//.test(path),
       ),
-    ).toBe(true);
-    expect(
-      Object.keys(result.metafile!.inputs).some((path) =>
-        path.includes("marked-cjk-friendly/dist/"),
-      ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("starts the production launcher with disabled or unavailable compile cache", async () => {

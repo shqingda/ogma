@@ -26,20 +26,17 @@ export function cliBuildOptions() {
         name: "startup-js-dependencies",
         setup(build) {
           // Bundle the measured startup graph, keeping optional SDKs and native
-          // addons external. Resolve TUI's dependencies from its pnpm location.
+          // addons external. Resolve pi-tui's own dependency from its pnpm location.
           build.onResolve(
             {
               filter:
-                /^(?:zod(?:\/.*)?|@earendil-works\/pi-tui(?:\/.*)?|marked|marked-cjk-friendly|get-east-asian-width)$/,
+                /^(?:zod(?:\/.*)?|@earendil-works\/pi-tui(?:\/.*)?|get-east-asian-width)$/,
             },
             ({ path }) => ({
-              path: [
-                "marked",
-                "marked-cjk-friendly",
-                "get-east-asian-width",
-              ].includes(path)
-                ? tuiRequire.resolve(path)
-                : fileURLToPath(import.meta.resolve(path)),
+              path:
+                path === "get-east-asian-width"
+                  ? tuiRequire.resolve(path)
+                  : fileURLToPath(import.meta.resolve(path)),
             }),
           );
         },

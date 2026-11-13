@@ -7,7 +7,11 @@ import {
   type Component,
   type TuiMouseEvent,
 } from "./primitives.ts";
-import { createMarkdown } from "./markdown.cjs";
+import { Markdown } from "./text/markdown.ts";
+
+const createMarkdown = (
+  ...args: ConstructorParameters<typeof Markdown>
+) => new Markdown(...args);
 import { presentUserText } from "./image-chips.ts";
 import {
   accent,
@@ -107,7 +111,7 @@ class StreamingMarkdown implements Component {
 
 let textShapingWarm = false;
 /**
- * The first emoji/CJK frame compiles pi-tui's RGI_Emoji regex and loads ICU
+ * The first emoji/CJK frame compiles the RGI_Emoji regex, loads marked and ICU
  * segmentation (~20–35 ms once per process). Pay it when the user submits, before
  * the run exists, instead of in the first streamed frame. Returns whether it ran.
  */

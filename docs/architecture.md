@@ -12,8 +12,19 @@ The TUI is active; Pi is used only through the `pi-tui` library. Model access is
 - `tools`: coding, sandboxed shell/PTY, worker-isolated QuickJS, MCP, LSP, search, optional browser.
 - `runtime`: composes the host and official plugins. It does not render UI.
 - `protocol`: bounded JSONL, stable command IDs, independent client scopes, public projections.
-- `tui`: renders execution state and handles terminal interaction. pi-tui is reached only through `src/kernel.ts`, and is being replaced module by module (phase D); text width, truncation, column slices, fuzzy filtering and styled word wrapping (`src/text/`) the Text, VStack/HStack, ScrollView, SelectList and Input components (`src/components/`), and key bindings and editor completion (`src/input/`) are Ogma's own, checked against pi-tui by `tests/tui-text-parity.test.ts`, `tests/tui-components-parity.test.ts`, `tests/tui-input-parity.test.ts` and `pnpm bench:tui:check`. `kernel.ts` hands Ogma's key-binding manager to pi-tui so its alternate screen uses the same bindings. The stacks and scroll view keep pi-tui's global layout-node symbol so its alternate-screen layout still recognizes them until the kernel is replaced (D7).
+- `tui`: renders execution state and handles terminal interaction. pi-tui is reached only through `src/kernel.ts`, and is being replaced module by module (phase D); text width, truncation, column slices, fuzzy filtering, styled word wrapping, Markdown and LaTeX rendering (`src/text/`), the Text, VStack/HStack, ScrollView, SelectList and Input components (`src/components/`), and key bindings and editor completion (`src/input/`) are Ogma's own, checked against pi-tui by `tests/tui-text-parity.test.ts`, `tests/tui-components-parity.test.ts`, `tests/tui-input-parity.test.ts`, `tests/tui-markdown-parity.test.ts` and `pnpm bench:tui:check`. `kernel.ts` hands Ogma's key-binding manager to pi-tui so its alternate screen uses the same bindings. The stacks and scroll view keep pi-tui's global layout-node symbol so its alternate-screen layout still recognizes them until the kernel is replaced (D7).
   It imports pi-tui only through `kernel.ts`; the editor is vendored under `vendor/pi-tui` (see its README for provenance and upgrade steps).
+
+## Third-party libraries
+
+Ogma writes its own code by default and takes a library only when writing it would be a large or error-prone project and the library is small, has few dependencies and a permissive license (decided with the maintainer each time).
+
+| Library | Used for | Why not written in house |
+| --- | --- | --- |
+| `marked` 18 (MIT, no dependencies, ~44 KB) | Parsing Markdown (CommonMark and GFM: tables, strikethrough, task lists, autolinks) in `packages/tui/src/text/markdown.ts`. | A conforming parser covers some 650 CommonMark spec examples plus the GFM extensions; the terminal rendering on top of its tokens is Ogma's own. |
+| `marked-cjk-friendly` 0.1 (MIT, no dependencies, ~10 KB) | Emphasis next to CJK punctuation (`中文**强调。**后面`), which CommonMark's flanking rules otherwise leave as literal asterisks. | It implements the CJK-friendly emphasis proposal for marked's tokenizer; Ogma uses only its `emStrong` tokenizer. |
+
+Both were already installed as pi-tui's dependencies, so taking them directly added no package.
 
 ## Defects corrected during review
 

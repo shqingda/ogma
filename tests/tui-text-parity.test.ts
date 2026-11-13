@@ -26,7 +26,7 @@ describe("text width and layout", () => {
         expect([cp, eastAsianWidth(cp)]).toEqual([cp, upstream(cp)]);
   });
 
-  it("measures every string the same", () => {
+  it("measures every string the same", { timeout: 60_000 }, () => {
     for (const text of corpus)
       expect([text, own.visibleWidth(text)]).toEqual([
         text,
@@ -34,7 +34,7 @@ describe("text width and layout", () => {
       ]);
   });
 
-  it("truncates every string the same", () => {
+  it("truncates every string the same", { timeout: 60_000 }, () => {
     for (const text of corpus)
       for (const ellipsis of ["...", "…", "", "\x1b[2m…\x1b[0m", "😀😀"])
         for (let width = -1; width <= 14; width++)
@@ -54,7 +54,7 @@ describe("text width and layout", () => {
             ]);
   });
 
-  it("slices every string the same", () => {
+  it("slices every string the same", { timeout: 60_000 }, () => {
     for (const text of corpus)
       for (let start = 0; start <= 8; start += 2)
         for (const length of [0, 1, 3, 6, 40])

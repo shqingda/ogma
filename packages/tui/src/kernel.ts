@@ -45,7 +45,6 @@ export type {
   TuiMouseEvent,
   TuiMouseEventResult,
 } from "@earendil-works/pi-tui/dist/tui.js";
-export type { MarkdownTheme } from "@earendil-works/pi-tui";
 // Ogma's own components (D2). They import Container and the keybindings from
 // this module, so these exports must stay after the pi-tui ones above: the
 // re-exports resolve to pi-tui's modules, evaluated before these.
@@ -64,6 +63,8 @@ export type {
   AutocompleteProvider,
   AutocompleteSuggestions,
 } from "./input/autocomplete.ts";
+// Ogma's own Markdown (D4); marked loads on the first render.
+export type { MarkdownTheme } from "./text/markdown.ts";
 export type {
   SelectItem,
   SelectListLayoutOptions,
