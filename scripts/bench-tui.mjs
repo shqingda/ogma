@@ -3,7 +3,8 @@
 // Ogma's own terminal text modules against pi-tui 1.5.2's, on the same
 // inputs: width, truncation and column slices of ASCII, CJK, emoji and
 // ANSI-styled lines, fuzzy filtering of 20,000 paths, word wrapping and
-// compositing of styled text, and rendering the simple components. Each sample runs a
+// compositing of styled text, rendering the simple components, matching key
+// bindings and completing commands and paths. Each sample runs a
 // whole batch; the two implementations alternate so drift in the machine's
 // state hits both alike. With --check, Ogma's p50 and p95 must not be slower
 // than pi-tui's beyond measurement noise (D in TODO.md); a failing workload
@@ -16,6 +17,8 @@ import { HStack as PiHStack } from "@earendil-works/pi-tui/dist/components/h-sta
 import { VStack as PiVStack } from "@earendil-works/pi-tui/dist/components/v-stack.js";
 import { SelectList as PiSelectList } from "@earendil-works/pi-tui/dist/components/select-list.js";
 import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.js";
+import * as piKeys from "@earendil-works/pi-tui/dist/keybindings.js";
+import { CombinedAutocompleteProvider as PiProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
 import * as own from "../packages/tui/src/text/width.ts";
 import * as ownAnsi from "../packages/tui/src/text/ansi.ts";
 import { fuzzyFilter } from "../packages/tui/src/text/fuzzy.ts";
@@ -26,6 +29,8 @@ import {
   Text,
   VStack,
 } from "../packages/tui/src/kernel.ts";
+import * as ownKeys from "../packages/tui/src/input/keybindings.ts";
+import { CombinedAutocompleteProvider } from "../packages/tui/src/input/autocomplete.ts";
 import {
   environment,
   isMain,
@@ -193,7 +198,55 @@ function componentWorkloads() {
     }
   };
   list.push({ name: "input/type", pi: type(PiInput), ogma: type(Input) });
-  return list;
+  return list.concat(inputWorkloads());
+}
+
+function inputWorkloads() {
+  // Every binding against a mix of keystrokes, as the editor checks them.
+  const data = [..."abc 中", "\r", "\x7f", "\x1b[A", "\x1b[1;5D", "\x17", "\x1b[97u"];
+  const ids = Object.keys(piKeys.TUI_KEYBINDINGS);
+  const config = { "tui.editor.undo": ["ctrl+-", "ctrl+z"] };
+  const piManager = new piKeys.KeybindingsManager(piKeys.TUI_KEYBINDINGS, config);
+  const ownManager = new ownKeys.KeybindingsManager(ownKeys.TUI_KEYBINDINGS, config);
+  const match = (manager) => () => {
+    for (let round = 0; round < 20; round++)
+      for (const key of data) for (const id of ids) manager.matches(key, id);
+  };
+  const commands = Array.from({ length: 300 }, (_, i) => ({
+    name: i % 3 ? `command-${i}` : `skill:skill-${i}`,
+    description: `does thing ${i}`,
+    ...(i % 5 ? {} : { argumentHint: "<arg>" }),
+  }));
+  const signal = new AbortController().signal;
+  // The work is synchronous: neither awaits before suggesting command names
+  // or directory entries.
+  const complete = (provider) => () => {
+    for (let round = 0; round < 10; round++) suggest(provider);
+  };
+  const suggest = (provider) => {
+    for (const text of ["/", "/c", "/com 1", "/sk", "/skill-1", "/zz"])
+      provider.getSuggestions([text], 0, text.length, { signal });
+    for (const text of ["packages/", "packages/t", "scripts/bench", "./", "x src/"])
+      provider.getSuggestions([text], 0, text.length, { signal, force: true });
+  };
+  const apply = (provider) => () => {
+    for (let i = 0; i < 20000; i++)
+      provider.applyCompletion(
+        [`see @"src dir/fi" and more ${i}`],
+        0,
+        16,
+        { value: '@"src dir/file.ts"', label: "file.ts" },
+        '@"src dir/fi',
+      );
+  };
+  const cwd = process.cwd();
+  const piProvider = new PiProvider(commands, cwd);
+  const ownProvider = new CombinedAutocompleteProvider(commands, cwd);
+  return [
+    { name: "keys/match", pi: match(piManager), ogma: match(ownManager) },
+    { name: "complete/suggest", pi: complete(piProvider), ogma: complete(ownProvider) },
+    { name: "complete/apply", pi: apply(piProvider), ogma: apply(ownProvider) },
+  ];
 }
 
 export function runTuiBench({ samples = 30, warmup = 5, only } = {}) {

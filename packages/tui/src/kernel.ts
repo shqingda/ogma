@@ -17,10 +17,7 @@ export {
   decodePrintableKey,
   decodeKittyPrintable,
 } from "@earendil-works/pi-tui/dist/keys.js";
-export {
-  getKeybindings,
-  getSelectPageIndex,
-} from "@earendil-works/pi-tui/dist/keybindings.js";
+import { setKeybindings as setPiKeybindings } from "@earendil-works/pi-tui/dist/keybindings.js";
 export {
   allocateImageId,
   getCapabilities,
@@ -40,7 +37,6 @@ export {
   cjkBreakRegex,
   PUNCTUATION_REGEX,
 } from "./text/width.ts";
-export { CombinedAutocompleteProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
 export { fuzzyFilter } from "./text/fuzzy.ts";
 export type {
   Component,
@@ -49,10 +45,6 @@ export type {
   TuiMouseEvent,
   TuiMouseEventResult,
 } from "@earendil-works/pi-tui/dist/tui.js";
-export type {
-  AutocompleteProvider,
-  AutocompleteSuggestions,
-} from "@earendil-works/pi-tui/dist/autocomplete.js";
 export type { MarkdownTheme } from "@earendil-works/pi-tui";
 // Ogma's own components (D2). They import Container and the keybindings from
 // this module, so these exports must stay after the pi-tui ones above: the
@@ -62,8 +54,23 @@ export { Input } from "./components/input.ts";
 export { ScrollView } from "./components/scroll-view.ts";
 export { VStack, HStack } from "./components/stack.ts";
 export { SelectList } from "./components/select-list.ts";
+// Ogma's own key bindings and completion (D3).
+export {
+  getKeybindings,
+  getSelectPageIndex,
+} from "./input/keybindings.ts";
+export { CombinedAutocompleteProvider } from "./input/autocomplete.ts";
+export type {
+  AutocompleteProvider,
+  AutocompleteSuggestions,
+} from "./input/autocomplete.ts";
 export type {
   SelectItem,
   SelectListLayoutOptions,
   SelectListTheme,
 } from "./components/select-list.ts";
+
+// pi-tui's alternate screen and transcript search read its own global
+// bindings; give them Ogma's manager, so a user rebinding applies there too.
+import { getKeybindings as ownKeybindings } from "./input/keybindings.ts";
+setPiKeybindings(ownKeybindings() as never);
