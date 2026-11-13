@@ -18,12 +18,7 @@ export {
   decodeKittyPrintable,
 } from "@earendil-works/pi-tui/dist/keys.js";
 import { setKeybindings as setPiKeybindings } from "@earendil-works/pi-tui/dist/keybindings.js";
-export {
-  allocateImageId,
-  getCapabilities,
-  getPngDimensions,
-  renderImage,
-} from "@earendil-works/pi-tui/dist/terminal-image.js";
+import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
 // Ogma's own (D1); pi-tui's remaining modules still use their copies internally.
 export {
   visibleWidth,
@@ -63,6 +58,13 @@ export type {
   AutocompleteProvider,
   AutocompleteSuggestions,
 } from "./input/autocomplete.ts";
+// Ogma's own terminal images and capabilities (D5).
+export {
+  allocateImageId,
+  getCapabilities,
+  getPngDimensions,
+  renderImage,
+} from "./terminal/image.ts";
 // Ogma's own Markdown (D4); marked loads on the first render.
 export type { MarkdownTheme } from "./text/markdown.ts";
 export type {
@@ -75,3 +77,7 @@ export type {
 // bindings; give them Ogma's manager, so a user rebinding applies there too.
 import { getKeybindings as ownKeybindings } from "./input/keybindings.ts";
 setPiKeybindings(ownKeybindings() as never);
+// pi-tui's render loop measures the cell size, switches images off on the
+// alternate screen and crops the Kitty images it knows: share its state.
+import { linkImageKernel } from "./terminal/image.ts";
+linkImageKernel(piImage);

@@ -5,7 +5,8 @@
 // ANSI-styled lines, fuzzy filtering of 20,000 paths, word wrapping and
 // compositing of styled text, rendering the simple components, matching key
 // bindings, completing commands and paths, and rendering Markdown (long
-// documents, code, tables, math, and streaming appends). Each sample runs a
+// documents, code, tables, math, and streaming appends), and encoding,
+// placing, cropping and measuring terminal images. Each sample runs a
 // whole batch; the two implementations alternate so drift in the machine's
 // state hits both alike. With --check, Ogma's p50 and p95 must not be slower
 // than pi-tui's beyond measurement noise (D in TODO.md); a failing workload
@@ -21,7 +22,9 @@ import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.j
 import * as piKeys from "@earendil-works/pi-tui/dist/keybindings.js";
 import { CombinedAutocompleteProvider as PiProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
 import { Markdown as PiMarkdown } from "@earendil-works/pi-tui/dist/components/markdown.js";
+import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
 import { Markdown } from "../packages/tui/src/text/markdown.ts";
+import * as ownImage from "../packages/tui/src/terminal/image.ts";
 import { markdownTheme } from "../packages/tui/src/theme.ts";
 import * as own from "../packages/tui/src/text/width.ts";
 import * as ownAnsi from "../packages/tui/src/text/ansi.ts";
@@ -202,7 +205,7 @@ function componentWorkloads() {
     }
   };
   list.push({ name: "input/type", pi: type(PiInput), ogma: type(Input) });
-  return list.concat(inputWorkloads(), markdownWorkloads());
+  return list.concat(inputWorkloads(), markdownWorkloads(), imageWorkloads());
 }
 
 function markdownWorkloads() {
@@ -239,6 +242,50 @@ function markdownWorkloads() {
     { name: "markdown/render", pi: render(PiMarkdown), ogma: render(Markdown) },
     { name: "markdown/stream", pi: stream(PiMarkdown), ogma: stream(Markdown) },
     { name: "markdown/resize", pi: resize(PiMarkdown), ogma: resize(Markdown) },
+  ];
+}
+
+function imageWorkloads() {
+  // A 200 KB PNG: Kitty sends it in 4 KB chunks; headers give its size.
+  const bytes = Buffer.alloc(150_000, 0x5a);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes);
+  bytes.writeUInt32BE(1600, 16);
+  bytes.writeUInt32BE(1200, 20);
+  const png = bytes.toString("base64");
+  const gif = Buffer.concat([Buffer.from("GIF89a"), bytes.subarray(6)]).toString("base64");
+  const dims = { widthPx: 1600, heightPx: 1200 };
+  // The alternate screen's image state is pi-tui's until D7; Ogma reads it through the link.
+  piImage.setCapabilities({ images: "kitty", trueColor: true, hyperlinks: true });
+  const encode = (m) => () => {
+    for (let i = 0; i < 10; i++) {
+      const { sequence } = m.renderImage(png, dims, { maxWidthCells: 80 + i, maxHeightCells: 30, imageId: 7000 + i, moveCursor: false });
+      // Read the middle, as writing it out would: a concatenated string is flattened.
+      sequence.charCodeAt(sequence.length >> 1);
+    }
+  };
+  const sample = piImage.renderImage(png, dims, { maxWidthCells: 80, maxHeightCells: 30, imageId: 6999 });
+  ownImage.registerKittyImageMetadata({ imageId: 6999, columns: sample.columns, rows: sample.rows, ...dims });
+  const line = `  ${sample.sequence}  `;
+  // What each frame asks of an image line while it scrolls through the viewport.
+  const frame = (m) => () => {
+    for (let hidden = 0; hidden < sample.rows; hidden++) {
+      m.isImageLine(line);
+      m.getKittyImagePlacementRows(line);
+      m.cropKittyImageLine(line, hidden, 20);
+    }
+    m.getKittyImagePlacement(line);
+  };
+  const measure = (m) => () => {
+    for (let i = 0; i < 20; i++) {
+      m.getImageDimensions(png, "image/png");
+      m.getImageDimensions(gif, "image/gif");
+      m.calculateImageCellSize(dims, 40 + i, 20, { widthPx: 9, heightPx: 18 }, true);
+    }
+  };
+  return [
+    { name: "image/encode", pi: encode(piImage), ogma: encode(ownImage) },
+    { name: "image/frame", pi: frame(piImage), ogma: frame(ownImage) },
+    { name: "image/measure", pi: measure(piImage), ogma: measure(ownImage) },
   ];
 }
 
