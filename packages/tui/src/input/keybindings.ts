@@ -148,7 +148,7 @@ export class KeybindingsManager {
 
   matches(data: string, keybinding: string): boolean {
     for (const key of this.keysById.get(keybinding) ?? [])
-      if (matchesKey(data, key as never)) return true;
+      if (matchesKey(data, key)) return true;
     return false;
   }
 

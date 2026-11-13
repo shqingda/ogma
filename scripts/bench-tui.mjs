@@ -4,7 +4,7 @@
 // inputs: width, truncation and column slices of ASCII, CJK, emoji and
 // ANSI-styled lines, fuzzy filtering of 20,000 paths, word wrapping and
 // compositing of styled text, rendering the simple components, matching key
-// bindings, completing commands and paths, and rendering Markdown (long
+// bindings, parsing key sequences (legacy, modifyOtherKeys, Kitty), completing commands and paths, and rendering Markdown (long
 // documents, code, tables, math, and streaming appends), and encoding,
 // placing, cropping and measuring terminal images. Each sample runs a
 // whole batch; the two implementations alternate so drift in the machine's
@@ -22,6 +22,8 @@ import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.j
 import * as piKeys from "@earendil-works/pi-tui/dist/keybindings.js";
 import { CombinedAutocompleteProvider as PiProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
 import { Markdown as PiMarkdown } from "@earendil-works/pi-tui/dist/components/markdown.js";
+import * as piKeyParsing from "@earendil-works/pi-tui/dist/keys.js";
+import * as ownKeyParsing from "../packages/tui/src/input/keys.ts";
 import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
 import { Markdown } from "../packages/tui/src/text/markdown.ts";
 import * as ownImage from "../packages/tui/src/terminal/image.ts";
@@ -291,7 +293,10 @@ function imageWorkloads() {
 
 function inputWorkloads() {
   // Every binding against a mix of keystrokes, as the editor checks them.
-  const data = [..."abc 中", "\r", "\x7f", "\x1b[A", "\x1b[1;5D", "\x17", "\x1b[97u"];
+  const data = [
+    ..."abc 中", "\r", "\x7f", "\x1b[A", "\x1b[1;5D", "\x17", "\x1b[97u",
+    "\x1b[13;2u", "\x1b[99;5:3u", "\x1b[1089::99;5u", "\x1b[27;5;13~", "\x1b[3~",
+  ];
   const ids = Object.keys(piKeys.TUI_KEYBINDINGS);
   const config = { "tui.editor.undo": ["ctrl+-", "ctrl+z"] };
   const piManager = new piKeys.KeybindingsManager(piKeys.TUI_KEYBINDINGS, config);
@@ -330,7 +335,20 @@ function inputWorkloads() {
   const cwd = process.cwd();
   const piProvider = new PiProvider(commands, cwd);
   const ownProvider = new CombinedAutocompleteProvider(commands, cwd);
+  // Naming and decoding each keystroke, and the release check a large paste gets.
+  const paste = `\x1b[200~${"line of pasted text 90:62:3F:A5 中文\n".repeat(3000)}\x1b[201~`;
+  const parse = (keys) => () => {
+    for (let round = 0; round < 200; round++)
+      for (const key of data) {
+        keys.parseKey(key);
+        keys.decodePrintableKey(key);
+        keys.isKeyRelease(key);
+      }
+    keys.isKeyRelease(paste);
+    keys.isKeyRepeat(paste);
+  };
   return [
+    { name: "keys/parse", pi: parse(piKeyParsing), ogma: parse(ownKeyParsing) },
     { name: "keys/match", pi: match(piManager), ogma: match(ownManager) },
     { name: "complete/suggest", pi: complete(piProvider), ogma: complete(ownProvider) },
     { name: "complete/apply", pi: apply(piProvider), ogma: apply(ownProvider) },

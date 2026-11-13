@@ -11,12 +11,7 @@ export {
   FAKE_CURSOR_END,
   renderFakeCursor,
 } from "@earendil-works/pi-tui/dist/tui.js";
-export {
-  matchesKey,
-  isKeyRelease,
-  decodePrintableKey,
-  decodeKittyPrintable,
-} from "@earendil-works/pi-tui/dist/keys.js";
+import { isKittyProtocolActive as piKittyProtocolActive } from "@earendil-works/pi-tui/dist/keys.js";
 import { setKeybindings as setPiKeybindings } from "@earendil-works/pi-tui/dist/keybindings.js";
 import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
 // Ogma's own (D1); pi-tui's remaining modules still use their copies internally.
@@ -58,6 +53,14 @@ export type {
   AutocompleteProvider,
   AutocompleteSuggestions,
 } from "./input/autocomplete.ts";
+// Ogma's own key parsing (D6).
+export {
+  matchesKey,
+  isKeyRelease,
+  decodePrintableKey,
+  decodeKittyPrintable,
+} from "./input/keys.ts";
+export type { KeyId } from "./input/keys.ts";
 // Ogma's own terminal images and capabilities (D5).
 export {
   allocateImageId,
@@ -81,3 +84,6 @@ setPiKeybindings(ownKeybindings() as never);
 // alternate screen and crops the Kitty images it knows: share its state.
 import { linkImageKernel } from "./terminal/image.ts";
 linkImageKernel(piImage);
+// pi-tui's terminal negotiates the Kitty keyboard protocol; read its answer.
+import { linkKeyKernel } from "./input/keys.ts";
+linkKeyKernel(piKittyProtocolActive);
