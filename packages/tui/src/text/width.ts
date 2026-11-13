@@ -5,7 +5,7 @@
 // tests/tui-text-parity.test.ts compares the two on a shared corpus.
 import { eastAsianWidth } from "./east-asian-width.ts";
 
-const graphemeSegmenter = new Intl.Segmenter(undefined, {
+export const graphemeSegmenter = new Intl.Segmenter(undefined, {
   granularity: "grapheme",
 });
 const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" });
@@ -74,7 +74,7 @@ function couldBeEmoji(segment: string): boolean {
   );
 }
 
-function graphemeWidth(segment: string): number {
+export function graphemeWidth(segment: string): number {
   if (segment.length === 1) {
     const code = segment.charCodeAt(0);
     if (code >= 0x20 && code <= 0x7e) return 1;
@@ -117,7 +117,7 @@ function graphemeWidth(segment: string): number {
 // Escape sequences
 
 /** Length of the CSI, OSC or APC sequence at `pos`, or 0 when there is none. */
-function ansiCodeLength(str: string, pos: number): number {
+export function ansiCodeLength(str: string, pos: number): number {
   if (pos >= str.length || str.charCodeAt(pos) !== 0x1b) return 0;
   const next = str[pos + 1];
   if (next === "[") {
@@ -139,7 +139,7 @@ function ansiCodeLength(str: string, pos: number): number {
   return 0;
 }
 
-function extractAnsiCode(
+export function extractAnsiCode(
   str: string,
   pos: number,
 ): { code: string; length: number } | null {
@@ -148,7 +148,7 @@ function extractAnsiCode(
 }
 
 /** Where the visible run starting at `from` ends: the next escape sequence (or tab). */
-function runEnd(str: string, from: number, tabs: boolean): number {
+export function runEnd(str: string, from: number, tabs: boolean): number {
   for (let j = from; j < str.length; j++) {
     const code = str.charCodeAt(j);
     if (tabs && code === 0x09) return j;
@@ -242,7 +242,7 @@ export function visibleWidth(str: string): number {
 // ---------------------------------------------------------------------------
 // Truncation
 
-function isPrintableAscii(str: string): boolean {
+export function isPrintableAscii(str: string): boolean {
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i);
     if (code < 0x20 || code > 0x7e) return false;
@@ -454,9 +454,34 @@ export function sliceByColumn(
   length: number,
   strict = false,
 ): string {
+  return slice(line, startCol, length, strict);
+}
+
+/** Like sliceByColumn, with the slice's visible width. */
+export function sliceWithWidth(
+  line: string,
+  startCol: number,
+  length: number,
+  strict = false,
+): { text: string; width: number } {
+  const text = slice(line, startCol, length, strict);
+  return { text, width: sliceWidth };
+}
+
+/** The visible width of the last slice, kept out of its result to save allocating. */
+let sliceWidth = 0;
+
+function slice(
+  line: string,
+  startCol: number,
+  length: number,
+  strict: boolean,
+): string {
+  sliceWidth = 0;
   if (length <= 0) return "";
   const endCol = startCol + length;
   let result = "";
+  let width = 0;
   let col = 0;
   let i = 0;
   let pendingAnsi = "";
@@ -483,6 +508,7 @@ export function sliceByColumn(
       if (to > from) {
         result += pendingAnsi + run.slice(from, to);
         pendingAnsi = "";
+        width += to - from;
       }
       col += Math.min(run.length, endCol - col);
       i = textEnd;
@@ -494,6 +520,7 @@ export function sliceByColumn(
       if (col >= startCol && col < endCol && (!strict || col + w <= endCol)) {
         result += pendingAnsi + segment;
         pendingAnsi = "";
+        width += w;
       }
       col += w;
       if (col >= endCol) break;
@@ -501,5 +528,6 @@ export function sliceByColumn(
     i = textEnd;
     if (col >= endCol) break;
   }
+  sliceWidth = width;
   return result;
 }

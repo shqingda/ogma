@@ -21,7 +21,10 @@ it("imports pi-tui only through kernel.ts", () => {
   const offenders = sources("packages").filter(
     (path) =>
       path !== kernel &&
-      readFileSync(path, "utf8").includes("@earendil-works/pi-tui"),
+      // Module specifiers only: the layout-node symbol shares pi-tui's name.
+      /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']@earendil-works\/pi-tui/.test(
+        readFileSync(path, "utf8"),
+      ),
   );
   expect(offenders).toEqual([]);
 });

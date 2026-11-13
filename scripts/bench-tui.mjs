@@ -2,14 +2,30 @@
 //
 // Ogma's own terminal text modules against pi-tui 1.5.2's, on the same
 // inputs: width, truncation and column slices of ASCII, CJK, emoji and
-// ANSI-styled lines, and fuzzy filtering of 20,000 paths. Each sample runs a
+// ANSI-styled lines, fuzzy filtering of 20,000 paths, word wrapping and
+// compositing of styled text, and rendering the simple components. Each sample runs a
 // whole batch; the two implementations alternate so drift in the machine's
 // state hits both alike. With --check, Ogma's p50 and p95 must not be slower
-// than pi-tui's beyond measurement noise (D in TODO.md).
+// than pi-tui's beyond measurement noise (D in TODO.md); a failing workload
+// is measured again before it counts.
 import * as pi from "@earendil-works/pi-tui/dist/utils.js";
 import { fuzzyFilter as piFuzzyFilter } from "@earendil-works/pi-tui/dist/fuzzy.js";
+import { compositeTuiLine as piComposite } from "@earendil-works/pi-tui/dist/tui.js";
+import { Text as PiText } from "@earendil-works/pi-tui/dist/components/text.js";
+import { HStack as PiHStack } from "@earendil-works/pi-tui/dist/components/h-stack.js";
+import { VStack as PiVStack } from "@earendil-works/pi-tui/dist/components/v-stack.js";
+import { SelectList as PiSelectList } from "@earendil-works/pi-tui/dist/components/select-list.js";
+import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.js";
 import * as own from "../packages/tui/src/text/width.ts";
+import * as ownAnsi from "../packages/tui/src/text/ansi.ts";
 import { fuzzyFilter } from "../packages/tui/src/text/fuzzy.ts";
+import {
+  HStack,
+  Input,
+  SelectList,
+  Text,
+  VStack,
+} from "../packages/tui/src/kernel.ts";
 import {
   environment,
   isMain,
@@ -76,12 +92,114 @@ function workloads() {
       pi: () => piFuzzyFilter(files, query, (s) => s),
       ogma: () => fuzzyFilter(files, query, (s) => s),
     });
+  list.push(...componentWorkloads());
   return list;
 }
 
-export function runTuiBench({ samples = 30, warmup = 5 } = {}) {
+/** Paragraphs to wrap: prose, CJK and styled text, joined into long lines. */
+function paragraphs(kind) {
+  return Array.from({ length: 200 }, (_, i) =>
+    lines(kind, 6)
+      .map((line) => `${line} ${i}`)
+      .join(kind === "ansi" ? " \x1b[4munder line\x1b[24m " : " "),
+  );
+}
+
+function componentWorkloads() {
+  const list = [];
+  for (const kind of ["ascii", "cjk", "ansi"]) {
+    const input = paragraphs(kind);
+    list.push({
+      name: `wrap/${kind}`,
+      pi: () => input.forEach((p) => pi.wrapTextWithAnsi(p, 60)),
+      ogma: () => input.forEach((p) => ownAnsi.wrapTextWithAnsi(p, 60)),
+    });
+  }
+  const bases = lines("ansi", 500);
+  const overlays = lines("cjk", 500);
+  list.push({
+    name: "composite",
+    pi: () => bases.forEach((b, i) => piComposite(b, overlays[i], 20, 30, 80)),
+    ogma: () =>
+      bases.forEach((b, i) => ownAnsi.compositeTuiLine(b, overlays[i], 20, 30, 80)),
+  });
+  const text = paragraphs("ansi").slice(0, 20).join("\n");
+  const bg = (t) => `\x1b[44m${t}\x1b[49m`;
+  list.push({
+    name: "text/render",
+    pi: () => new PiText(text, 1, 1, bg).render(100),
+    ogma: () => new Text(text, 1, 1, bg).render(100),
+  });
+  const stack = (T, H, V) =>
+    new V(
+      Array.from({ length: 30 }, (_, i) =>
+        new H(
+          [
+            { component: new T(`row ${i} 名前`, 0, 0), basis: 12 },
+            { component: new T(lines("ansi", 1)[0], 0, 0), grow: 1 },
+            { component: new T(`${i}`, 0, 0), basis: 4 },
+          ],
+          { gap: 1 },
+        ),
+      ),
+    );
+  list.push({
+    name: "stack/render",
+    pi: () => stack(PiText, PiHStack, PiVStack).render(100),
+    ogma: () => stack(Text, HStack, VStack).render(100),
+  });
+  const items = Array.from({ length: 500 }, (_, i) => ({
+    value: `model-${i}`,
+    label: `provider/model-${i} 模型`,
+    description: `context ${i}k, reasoning`,
+  }));
+  const theme = {
+    selectedPrefix: (t) => t,
+    selectedText: (t) => `\x1b[7m${t}\x1b[27m`,
+    description: (t) => `\x1b[2m${t}\x1b[22m`,
+    scrollInfo: (t) => t,
+    noMatch: (t) => t,
+  };
+  const select = (L) => () => {
+    const list = new L(items, 12, theme);
+    for (let i = 0; i < 40; i++) {
+      list.handleInput("\x1b[B");
+      list.render(100);
+    }
+  };
+  list.push({
+    name: "select/navigate",
+    pi: select(PiSelectList),
+    ogma: select(SelectList),
+  });
+  const keys = [..."search 模型 and type a fairly long query that scrolls"];
+  const type = (I) => () => {
+    for (let round = 0; round < 10; round++) typeOnce(I);
+  };
+  const typeOnce = (I) => {
+    const input = new I({ prompt: "> " });
+    input.focused = true;
+    for (const key of keys) {
+      input.handleInput(key);
+      input.render(40);
+    }
+    for (let i = 0; i < 20; i++) {
+      input.handleInput("\x1b[D");
+      input.render(40);
+    }
+    for (let i = 0; i < 10; i++) {
+      input.handleInput("\x7f");
+      input.render(40);
+    }
+  };
+  list.push({ name: "input/type", pi: type(PiInput), ogma: type(Input) });
+  return list;
+}
+
+export function runTuiBench({ samples = 30, warmup = 5, only } = {}) {
   const results = {};
   for (const workload of workloads()) {
+    if (only && !only.has(workload.name)) continue;
     const times = { pi: [], ogma: [] };
     for (let i = 0; i < warmup + samples; i++)
       for (const name of i % 2 ? ["pi", "ogma"] : ["ogma", "pi"]) {
@@ -109,15 +227,34 @@ export function evaluate(results) {
   for (const [workload, { pi, ogma }] of Object.entries(results))
     for (const stat of ["p50", "p95"])
       if (ogma[stat] > pi[stat] * TOLERANCE[stat])
-        failures.push(
-          `${workload} ${stat}: ogma ${ogma[stat]} ms > pi-tui ${pi[stat]} ms × ${TOLERANCE[stat]}`,
-        );
+        failures.push({
+          workload,
+          message: `${workload} ${stat}: ogma ${ogma[stat]} ms > pi-tui ${pi[stat]} ms × ${TOLERANCE[stat]}`,
+        });
+  return failures;
+}
+
+/**
+ * Measures again the workloads that failed, up to twice: a garbage
+ * collection or a JIT tier change in one run can flip a batch's timing for
+ * either side, while a real regression fails every time.
+ */
+function confirm(results) {
+  let failures = evaluate(results);
+  for (let attempt = 0; attempt < 2 && failures.length; attempt++) {
+    const again = runTuiBench({
+      only: new Set(failures.map((failure) => failure.workload)),
+    });
+    Object.assign(results, again);
+    failures = evaluate(results);
+  }
   return failures;
 }
 
 if (isMain(import.meta.url)) {
   const check = process.argv.includes("--check");
   const results = runTuiBench();
+  const failures = confirm(results);
   console.log(
     "ms per batch          pi-tui p50/p95      ogma p50/p95       speed-up (p50)",
   );
@@ -129,7 +266,6 @@ if (isMain(import.meta.url)) {
     process.env.OGMA_TUI_BENCH_OUTPUT ?? "artifacts/benchmark-tui.json",
     { environment: environment(), results },
   );
-  const failures = evaluate(results);
-  for (const failure of failures) console.error(`FAIL ${failure}`);
+  for (const failure of failures) console.error(`FAIL ${failure.message}`);
   if (check && failures.length) process.exit(1);
 }

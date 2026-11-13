@@ -9,77 +9,7 @@ import { fuzzyFilter as piFuzzyFilter } from "@earendil-works/pi-tui/dist/fuzzy.
 import * as own from "../packages/tui/src/text/width.ts";
 import { fuzzyFilter } from "../packages/tui/src/text/fuzzy.ts";
 import { eastAsianWidth } from "../packages/tui/src/text/east-asian-width.ts";
-
-const FRAGMENTS = [
-  "hello",
-  " ",
-  "a",
-  "path/to/file.ts",
-  "中文",
-  "汉字测试",
-  "日本語",
-  "カタカナ",
-  "한국어",
-  "ｆｕｌｌ",
-  "ｶﾀｶﾅ",
-  "😀",
-  "👍🏽",
-  "👨‍👩‍👧‍👦",
-  "🇨🇦",
-  "🇯",
-  "1️⃣",
-  "❤️",
-  "☺",
-  "⌚",
-  "é",
-  "́",
-  "क्षि",
-  "ไทย",
-  "ำ",
-  "ລາວ",
-  "각",
-  "​",
-  "‍",
-  "️",
-  "\t",
-  "\x07",
-  "\x7f",
-  "\ud800",
-  "\x1b[31m",
-  "\x1b[1;38;5;240m",
-  "\x1b[0m",
-  "\x1b[2K",
-  "\x1b]8;;https://example.com\x07",
-  "\x1b]8;;\x07",
-  "\x1b]8;id=1;https://example.com/x\x1b\\",
-  "\x1b]8;;\x1b\\",
-  "\x1b_pi:c\x07",
-  "\x1b[",
-  "\x1b",
-  "…",
-  "—",
-  "，",
-];
-
-/** A seeded generator, so a failure names a reproducible case. */
-function random(seed: number) {
-  return () => {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    return seed / 0x80000000;
-  };
-}
-
-const next = random(42);
-const corpus = [
-  "",
-  ...FRAGMENTS,
-  ...Array.from({ length: 1500 }, () =>
-    Array.from(
-      { length: 1 + Math.floor(next() * 8) },
-      () => FRAGMENTS[Math.floor(next() * FRAGMENTS.length)],
-    ).join(""),
-  ),
-];
+import { FRAGMENTS, corpus } from "./helpers/text-corpus.ts";
 
 describe("text width and layout", () => {
   it("matches the East Asian width table pi-tui uses", async () => {

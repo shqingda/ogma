@@ -11,25 +11,23 @@ export {
   FAKE_CURSOR_END,
   renderFakeCursor,
 } from "@earendil-works/pi-tui/dist/tui.js";
-export { Text } from "@earendil-works/pi-tui/dist/components/text.js";
-export { Input } from "@earendil-works/pi-tui/dist/components/input.js";
-export { ScrollView } from "@earendil-works/pi-tui/dist/components/scroll-view.js";
-export { VStack } from "@earendil-works/pi-tui/dist/components/v-stack.js";
-export { HStack } from "@earendil-works/pi-tui/dist/components/h-stack.js";
-export { SelectList } from "@earendil-works/pi-tui/dist/components/select-list.js";
 export {
   matchesKey,
   isKeyRelease,
   decodePrintableKey,
+  decodeKittyPrintable,
 } from "@earendil-works/pi-tui/dist/keys.js";
-export { getKeybindings } from "@earendil-works/pi-tui/dist/keybindings.js";
+export {
+  getKeybindings,
+  getSelectPageIndex,
+} from "@earendil-works/pi-tui/dist/keybindings.js";
 export {
   allocateImageId,
   getCapabilities,
   getPngDimensions,
   renderImage,
 } from "@earendil-works/pi-tui/dist/terminal-image.js";
-// Ogma's own (D1); pi-tui's components still use their copies internally.
+// Ogma's own (D1); pi-tui's remaining modules still use their copies internally.
 export {
   visibleWidth,
   truncateToWidth,
@@ -52,12 +50,20 @@ export type {
   TuiMouseEventResult,
 } from "@earendil-works/pi-tui/dist/tui.js";
 export type {
-  SelectItem,
-  SelectListLayoutOptions,
-  SelectListTheme,
-} from "@earendil-works/pi-tui/dist/components/select-list.js";
-export type {
   AutocompleteProvider,
   AutocompleteSuggestions,
 } from "@earendil-works/pi-tui/dist/autocomplete.js";
 export type { MarkdownTheme } from "@earendil-works/pi-tui";
+// Ogma's own components (D2). They import Container and the keybindings from
+// this module, so these exports must stay after the pi-tui ones above: the
+// re-exports resolve to pi-tui's modules, evaluated before these.
+export { Text } from "./components/text.ts";
+export { Input } from "./components/input.ts";
+export { ScrollView } from "./components/scroll-view.ts";
+export { VStack, HStack } from "./components/stack.ts";
+export { SelectList } from "./components/select-list.ts";
+export type {
+  SelectItem,
+  SelectListLayoutOptions,
+  SelectListTheme,
+} from "./components/select-list.ts";
