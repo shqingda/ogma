@@ -3,7 +3,7 @@
 ## 一行安装（macOS Apple Silicon）
 
 ```sh
-curl -fsSL https://github.com/shqingda/ogma/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/shqingda/ogma-releases/releases/latest/download/install.sh | sh
 ```
 
 安装包自带 Node.js 26.12.1 运行时，不需要预装 Node、npm 或 sudo。程序装在 `~/.local/share/ogma`，命令 `ogma` 和简写 `og` 链接到 `~/.local/bin`；如果该目录不在 PATH 中，安装脚本会在 shell 配置里补一行。下载会核对 SHA-256，校验失败不改动已装版本；同名命令若不是 Ogma 安装的，安装会拒绝覆盖。
@@ -20,7 +20,9 @@ curl -fsSL https://github.com/shqingda/ogma/releases/latest/download/install.sh 
 
 1. 将 `package.json` 的 `version` 设为要发布的 `X.Y.Z`，与标签 `vX.Y.Z` 对应。
 2. 写 `docs/releases/vX.Y.Z.md`，第一行 `# 标题` 作为 Release 标题，其余为发版说明。
-3. 提交并推送 `main`，再推送 `vX.Y.Z` 标签。`.github/workflows/release.yml` 在 macOS arm64 上打 CLI 包并实际安装一遍，成功后创建 Release 并上传 CLI 附件。
+3. 提交并推送 `main`，再推送 `vX.Y.Z` 标签。`.github/workflows/release.yml` 在 macOS arm64 上打 CLI 包并实际安装一遍，成功后在公开仓库 `shqingda/ogma-releases` 创建 Release 并上传 CLI 附件（源码仓库 `shqingda/ogma` 是私有的）。
+
+首次发版前需要：建好公开仓库 `shqingda/ogma-releases`（至少有一个提交，例如 README，Release 的标签建在它的默认分支上）；创建只对该仓库有 Contents 读写权限的 fine-grained token，存为源码仓库的 Actions secret `OGMA_RELEASES_TOKEN`。
 
 下文为源码安装与 npm tarball 候选流程。
 

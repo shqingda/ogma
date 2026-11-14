@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import metadata from "../../../package.json" with { type: "json" };
 
 const releaseBase =
-  "https://github.com/shqingda/ogma/releases/latest/download";
+  "https://github.com/shqingda/ogma-releases/releases/latest/download";
 export const installerUrl = `${releaseBase}/install.sh`;
 
 /** The launcher from install.sh exports OGMA_INSTALL_ROOT; nothing else can self-update. */

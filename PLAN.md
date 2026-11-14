@@ -58,7 +58,7 @@
 ## 改名与品牌决策（2026-11-11）
 
 - 产品改名为 **Ogma**（凯尔特神话中的口才之神、欧甘文字的发明者）。起因：品牌色换成红色后，"实心圆 + 字母"的标志容易让人联想到国旗；旧名字 hikaro 又绑定了"光/太阳"题材。候选里排除了 rune（与 Svelte 5 Runes、rune-rs、RuneScape 撞名）。
-- 命令 `ogma`，简写 `og`。数据目录 `~/.ogma`、钥匙串 `ogma.providers` 从头开始，不迁移旧数据。仓库地址改为 `shqingda/ogma`，GitHub 上的改名由用户操作。
+- 命令 `ogma`，简写 `og`。数据目录 `~/.ogma`、钥匙串 `ogma.providers` 从头开始，不迁移旧数据。仓库地址改为 `shqingda/ogma`，GitHub 上的改名由用户操作。2026-11-13：源码仓库 `shqingda/ogma` 改为私有；发版改到另建的公开仓库 `shqingda/ogma-releases`（只放发布包和 install.sh），安装脚本、`ogma update` 和文档都指向它。
 - 品牌：字标为 Bricolage Grotesque Bold 的小写 ogma（转成路径）；标志是命令 `og` 两个字母放在 Ogma Blue 方块上。不用圆、太阳、旗帜类构图，避开被挪用过的北欧/凯尔特符号。当天短暂采用的 Dusk 砖红方案作废；2026-11-12 起欧甘笔画标志因看不懂而停用，归档在 `brand/archive/2026-11-ogham-stemline`。
 - 主题色改为蓝色：Ogma Blue `#2B5FA6`（品牌主色、浅色终端强调色）、Night `#7AA8EA`（深色终端强调色）、Ink `#12131A`、Paper `#F4F5F7`。
 - `docs/history` 和带日期的验证记录保留旧名，作为历史。

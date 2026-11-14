@@ -1,9 +1,9 @@
 #!/bin/sh
 # Ogma standalone installer. No sudo, package manager, or existing Node required.
-# curl -fsSL https://github.com/shqingda/ogma/releases/latest/download/install.sh | sh
+# curl -fsSL https://github.com/shqingda/ogma-releases/releases/latest/download/install.sh | sh
 set -eu
 main() {
-  base=${OGMA_DOWNLOAD_BASE:-https://github.com/shqingda/ogma/releases/latest/download}
+  base=${OGMA_DOWNLOAD_BASE:-https://github.com/shqingda/ogma-releases/releases/latest/download}
   base=${base%/}
   install_dir=${OGMA_INSTALL_DIR:-"$HOME/.local/share/ogma"}
   bin_dir=${OGMA_BIN_DIR:-"$HOME/.local/bin"}

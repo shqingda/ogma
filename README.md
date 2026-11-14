@@ -7,7 +7,7 @@ Independent TypeScript coding agent with a fullscreen TUI. See [TODO.md](TODO.md
 Install the macOS Apple Silicon CLI (bundles its own Node.js runtime):
 
 ```sh
-curl -fsSL https://github.com/shqingda/ogma/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/shqingda/ogma-releases/releases/latest/download/install.sh | sh
 ```
 
 Run `ogma` or `og`. Use `ogma update --check` to compare versions and `ogma update` to install the release. Details: [TUI installation guide](docs/install-release.md).

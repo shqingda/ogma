@@ -2,7 +2,9 @@ name: release
 run-name: Release · ${{ github.ref_name }}
 # Push a vX.Y.Z tag whose version matches package.json and which has
 # docs/releases/vX.Y.Z.md. Builds the curl-installable CLI,
-# then publishes it in one GitHub Release.
+# then publishes it in one GitHub Release of the public shqingda/ogma-releases
+# (this source repository is private). OGMA_RELEASES_TOKEN is a fine-grained
+# token with Contents read and write on that repository only.
 on:
   push:
     tags: ["v*"]
@@ -76,7 +78,7 @@ jobs:
           merge-multiple: true
       - name: Publish GitHub Release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OGMA_RELEASES_TOKEN }}
         run: |
           cd dist-release
           sha256sum -c ogma-*-SHA256SUMS.txt
@@ -84,7 +86,8 @@ jobs:
           notes="$GITHUB_WORKSPACE/docs/releases/${GITHUB_REF_NAME}.md"
           title=$(sed -n '1s/^# //p' "$notes")
           sed '1,2d' "$notes" > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest \
+          # The tag is created there on its default branch; the code stays here.
+          gh release create "$GITHUB_REF_NAME" --repo shqingda/ogma-releases \
+            --title "$title" --notes-file "$RUNNER_TEMP/notes.md" --latest \
             install.sh latest-darwin-arm64.txt ogma-*-darwin-arm64.tar.gz \
             ogma-*-SHA256SUMS.txt
