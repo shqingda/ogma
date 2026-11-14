@@ -2,7 +2,7 @@
 // image protocols, OSC 8 hyperlinks and truecolor; image encoding, sizing in
 // cells, Kitty placement, cropping and deletion; image dimensions from PNG,
 // JPEG, GIF and WebP headers. Ported from pi-tui 1.5.2 (MIT, Copyright (c)
-// 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE) and behaves the same
+// 2025 Mario Zechner; see ../LICENSE.pi-tui) and behaves the same
 // (tests/tui-image-parity.test.ts). Ogma's half-block fallback lives in
 // ../image-preview.ts.
 import { execSync } from "node:child_process";

@@ -1,15 +1,17 @@
 // Ogma's own styled-text wrapping, compositing and simple components against
 // pi-tui 1.5.2's: the same inputs must give the same lines and state.
 import { describe, expect, it } from "vitest";
-import * as pi from "@earendil-works/pi-tui/dist/utils.js";
-import { compositeTuiLine as piComposite } from "@earendil-works/pi-tui/dist/tui.js";
-import { Text as PiText } from "@earendil-works/pi-tui/dist/components/text.js";
-import { VStack as PiVStack } from "@earendil-works/pi-tui/dist/components/v-stack.js";
-import { HStack as PiHStack } from "@earendil-works/pi-tui/dist/components/h-stack.js";
-import { ScrollView as PiScrollView } from "@earendil-works/pi-tui/dist/components/scroll-view.js";
-import { SelectList as PiSelectList } from "@earendil-works/pi-tui/dist/components/select-list.js";
-import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.js";
-import { getLayoutNode } from "@earendil-works/pi-tui/dist/layout-node.js";
+import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
+const pi = await piTui("dist/utils.js");
+const { compositeTuiLine: piComposite } = await piTui("dist/tui.js");
+const { Text: PiText } = await piTui("dist/components/text.js");
+const { VStack: PiVStack } = await piTui("dist/components/v-stack.js");
+const { HStack: PiHStack } = await piTui("dist/components/h-stack.js");
+const { ScrollView: PiScrollView } = await piTui("dist/components/scroll-view.js");
+const { SelectList: PiSelectList } = await piTui("dist/components/select-list.js");
+const { Input: PiInput } = await piTui("dist/components/input.js");
+const { getLayoutNode } = await piTui("dist/layout-node.js");
+import { getLayoutNode as ownLayoutNode } from "../packages/tui/src/render/layout.ts";
 import * as own from "../packages/tui/src/text/ansi.ts";
 import { Text } from "../packages/tui/src/components/text.ts";
 import { HStack, VStack } from "../packages/tui/src/components/stack.ts";
@@ -157,7 +159,7 @@ describe("components", () => {
           width,
           theirs.render(width),
         ]);
-        const node = getLayoutNode(ours as never) as unknown as { entries: unknown[] };
+        const node = ownLayoutNode(ours as never) as unknown as { entries: unknown[] };
         const piNode = getLayoutNode(theirs as never) as unknown as { entries: unknown[] };
         expect({ ...node, entries: node.entries.length }).toEqual({
           ...piNode,
@@ -176,7 +178,7 @@ describe("components", () => {
     ]) {
       const a = new ScrollView(child, options);
       const b = new PiScrollView(child, options);
-      const state = (v: ScrollView | PiScrollView) => [
+      const state = (v: ScrollView) => [
         v.scrollTop,
         v.isFollowingEnd,
         v.viewportHeight,
@@ -202,7 +204,7 @@ describe("components", () => {
         }
         expect([step, state(a)]).toEqual([step, state(b)]);
       }
-      const node = getLayoutNode(a as never) as { type: string; state: unknown };
+      const node = ownLayoutNode(a as never) as { type: string; state: unknown };
       expect(node.type).toBe("scroll");
       expect(node.state).toBe(a);
       a.setScrollbarActive(false);
@@ -273,9 +275,9 @@ describe("components", () => {
       const b = new PiSelectList(items, 7, theme, layout);
       const log: unknown[][] = [[], []];
       for (const [i, list] of [a, b].entries()) {
-        list.onSelect = (item) => log[i]!.push(["select", item.value]);
+        list.onSelect = (item: { value: string }) => log[i]!.push(["select", item.value]);
         list.onCancel = () => log[i]!.push(["cancel"]);
-        list.onSelectionChange = (item) => log[i]!.push(["change", item.value]);
+        list.onSelectionChange = (item: { value: string }) => log[i]!.push(["change", item.value]);
       }
       const r = random(11);
       for (let step = 0; step < 300; step++) {
@@ -297,7 +299,7 @@ describe("components", () => {
         });
         expect([step, key, results[0]]).toEqual([step, key, results[1]]);
       }
-      expect(log[0]).toEqual(log[1]);
+      expect(log[0]).toEqual(recorded(() => log[1]));
     }
   });
 
@@ -310,7 +312,7 @@ describe("components", () => {
       const b = new PiInput(options);
       const log: unknown[][] = [[], []];
       for (const [i, input] of [a, b].entries()) {
-        input.onSubmit = (value) => log[i]!.push(["submit", value]);
+        input.onSubmit = (value: string) => log[i]!.push(["submit", value]);
         input.onEscape = () => log[i]!.push(["escape"]);
       }
       const r = random(5);
@@ -331,7 +333,7 @@ describe("components", () => {
         });
         expect([step, key, results[0]]).toEqual([step, key, results[1]]);
       }
-      expect(log[0]).toEqual(log[1]);
+      expect(log[0]).toEqual(recorded(() => log[1]));
     }
   });
 });

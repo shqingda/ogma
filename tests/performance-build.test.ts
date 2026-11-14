@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build } from "esbuild";
 
@@ -70,12 +70,9 @@ describe("production startup packaging", () => {
     expect(value.output).not.toContain("**");
   });
 
-  it("preserves external plugin Zod metadata, validation, Unicode width, lazy Markdown and native helper lookup", async () => {
+  it("preserves external plugin Zod metadata, validation, Unicode width, and lazy Markdown", async () => {
     const { cliBuildOptions } = await import(buildOptionsPath);
     const directory = await fixtureDirectory();
-    const tuiEntry = fileURLToPath(
-      import.meta.resolve("@earendil-works/pi-tui"),
-    );
     const input = join(directory, "fixture.ts");
     await writeFile(
       input,
@@ -84,7 +81,6 @@ describe("production startup packaging", () => {
       import * as z from "zod";
       import { visibleWidth } from ${JSON.stringify(resolve("packages/tui/src/text/width.ts"))};
       import { Markdown } from ${JSON.stringify(resolve("packages/tui/src/text/markdown.ts"))};
-      import { getNativeModuleCandidates } from ${JSON.stringify(join(dirname(tuiEntry), "native-module-path.js"))};
       const externalZodUrl = ${JSON.stringify(import.meta.resolve("zod"))};
       const { z: pluginZod } = await import(externalZodUrl);
       const schema = pluginZod.object({ count: pluginZod.number().int().min(1).describe("Positive count") }).meta({ title: "External plugin input" });
@@ -97,7 +93,6 @@ describe("production startup packaging", () => {
         invalidRejected: !schema.safeParse({ count: 0 }).success,
         width: visibleWidth("A中"),
         markdown: new Markdown("**中文**强调", 0, 0, new Proxy({}, { get: () => (text) => "<" + text + ">" })).render(20)[0].trim(),
-        nativeCandidates: getNativeModuleCandidates("native/fixture.node"),
       }));
     `,
     );
@@ -125,9 +120,6 @@ describe("production startup packaging", () => {
       // marked resolves at runtime with the CJK-friendly emphasis.
       markdown: "<中文>强调",
     });
-    expect(value.nativeCandidates[0]).toBe(
-      join(dirname(tuiEntry), "../native/fixture.node"),
-    );
     expect(
       Object.keys(result.metafile!.inputs).some((path) =>
         path.includes("zod/v4/"),

@@ -33,6 +33,8 @@ await copyFile(
   "dist/sandbox-runner.mjs",
 );
 await chmod("dist/ogma.mjs", 0o755);
+// The terminal kernel and editor are ported from pi-tui and bundled: ship its notice.
+await copyFile("packages/tui/src/LICENSE.pi-tui", "dist/LICENSE.pi-tui");
 
 await copyFile(
   "packages/tools/src/codemode-worker.mjs",

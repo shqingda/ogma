@@ -3,7 +3,8 @@
 // Terminal, must match the same key identifiers, name the same keys and
 // decode the same characters.
 import { afterAll, describe, expect, it } from "vitest";
-import * as pi from "@earendil-works/pi-tui/dist/keys.js";
+import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
+const pi = await piTui("dist/keys.js");
 import * as own from "../packages/tui/src/input/keys.ts";
 
 const savedEnv = { WT_SESSION: process.env.WT_SESSION, SSH_TTY: process.env.SSH_TTY };

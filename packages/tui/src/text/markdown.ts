@@ -3,7 +3,7 @@
 // width, links (OSC 8 where supported), strikethrough, inline HTML as text,
 // and LaTeX math. Parsing is marked's (CommonMark + GFM) with CJK-friendly
 // emphasis; rendering is ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025
-// Mario Zechner; see ../vendor/pi-tui/LICENSE) and gives the same lines
+// Mario Zechner; see ../LICENSE.pi-tui) and gives the same lines
 // (tests/tui-markdown-parity.test.ts).
 import { createRequire } from "node:module";
 import type {

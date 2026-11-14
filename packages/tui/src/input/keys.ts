@@ -3,7 +3,7 @@
 // printable characters, across legacy sequences, xterm modifyOtherKeys and
 // the Kitty keyboard protocol (https://sw.kovidgoyal.net/kitty/keyboard-protocol/).
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE) and matches the same (tests/tui-keys-parity.test.ts).
+// ../LICENSE.pi-tui) and matches the same (tests/tui-keys-parity.test.ts).
 // Key identifiers are parsed once and cached; Kitty sequences are only
 // parsed when the input is a CSI sequence.
 

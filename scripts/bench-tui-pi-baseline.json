@@ -1,0 +1,177 @@
+{
+  "note": "pi-tui 1.5.2 ms per batch, measured by scripts/bench-tui.mjs on 2026-11-14 before pi-tui was removed: garbage collected before each sample, the median of five runs, each in its own process; the machine is in environment.",
+  "environment": {
+    "runtime": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 11,
+    "loadAverage": [
+      5.75390625,
+      5.68408203125,
+      5.05322265625
+    ],
+    "freeMemoryMiB": 1895.265625,
+    "revision": "6ffac4765ec014902b4a17400ebccc08cc5b1a2c",
+    "dirty": true
+  },
+  "pi": {
+    "width/ascii": {
+      "p50": 0.347,
+      "p95": 0.562
+    },
+    "truncate/ascii": {
+      "p50": 0.385,
+      "p95": 0.63
+    },
+    "slice/ascii": {
+      "p50": 5.639,
+      "p95": 6.379
+    },
+    "width/cjk": {
+      "p50": 14.199,
+      "p95": 15.609
+    },
+    "truncate/cjk": {
+      "p50": 8.652,
+      "p95": 9.173
+    },
+    "slice/cjk": {
+      "p50": 8.439,
+      "p95": 9.331
+    },
+    "width/emoji": {
+      "p50": 7.432,
+      "p95": 7.697
+    },
+    "truncate/emoji": {
+      "p50": 6.074,
+      "p95": 6.58
+    },
+    "slice/emoji": {
+      "p50": 5.843,
+      "p95": 6.142
+    },
+    "width/ansi": {
+      "p50": 6.196,
+      "p95": 6.644
+    },
+    "truncate/ansi": {
+      "p50": 16.674,
+      "p95": 17.619
+    },
+    "slice/ansi": {
+      "p50": 16.414,
+      "p95": 17.261
+    },
+    "fuzzy/kernel": {
+      "p50": 3.129,
+      "p95": 3.6
+    },
+    "fuzzy/pkg/src+width": {
+      "p50": 1.945,
+      "p95": 2.17
+    },
+    "fuzzy/md": {
+      "p50": 4.639,
+      "p95": 5.064
+    },
+    "wrap/ascii": {
+      "p50": 2.041,
+      "p95": 2.191
+    },
+    "wrap/cjk": {
+      "p50": 6.078,
+      "p95": 6.301
+    },
+    "wrap/ansi": {
+      "p50": 6.402,
+      "p95": 6.498
+    },
+    "composite": {
+      "p50": 6.598,
+      "p95": 6.993
+    },
+    "text/render": {
+      "p50": 0.776,
+      "p95": 1.048
+    },
+    "stack/render": {
+      "p50": 1.603,
+      "p95": 1.882
+    },
+    "select/navigate": {
+      "p50": 3.623,
+      "p95": 3.98
+    },
+    "input/type": {
+      "p50": 10.274,
+      "p95": 11.102
+    },
+    "input/split": {
+      "p50": 1.589,
+      "p95": 2.104
+    },
+    "keys/parse": {
+      "p50": 0.877,
+      "p95": 1.263
+    },
+    "keys/match": {
+      "p50": 4.893,
+      "p95": 5.834
+    },
+    "complete/suggest": {
+      "p50": 4.658,
+      "p95": 5.416
+    },
+    "complete/apply": {
+      "p50": 1.663,
+      "p95": 2.11
+    },
+    "markdown/render": {
+      "p50": 10.1,
+      "p95": 12.115
+    },
+    "markdown/stream": {
+      "p50": 25.149,
+      "p95": 33.839
+    },
+    "markdown/resize": {
+      "p50": 3.093,
+      "p95": 3.971
+    },
+    "image/encode": {
+      "p50": 0.159,
+      "p95": 0.249
+    },
+    "image/frame": {
+      "p50": 0.092,
+      "p95": 0.184
+    },
+    "image/measure": {
+      "p50": 0.666,
+      "p95": 1.102
+    },
+    "render/full": {
+      "p50": 0.621,
+      "p95": 1
+    },
+    "render/diff": {
+      "p50": 3.499,
+      "p95": 4.211
+    },
+    "render/scroll": {
+      "p50": 49.98,
+      "p95": 53.419
+    },
+    "render/select": {
+      "p50": 67.867,
+      "p95": 78.414
+    },
+    "render/search": {
+      "p50": 163.752,
+      "p95": 186.783
+    }
+  }
+}

@@ -2,7 +2,7 @@
 // cursor markers components emit, and mouse dispatch into nested children.
 // A leaf module: components import it directly, so it loads before anything
 // that extends Container. Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025
-// Mario Zechner; see ../vendor/pi-tui/LICENSE); compared in
+// Mario Zechner; see ../LICENSE.pi-tui); compared in
 // tests/tui-kernel-parity.test.ts.
 
 export type TuiMouseEventType = "press" | "release" | "move" | "drag" | "click" | "wheel";

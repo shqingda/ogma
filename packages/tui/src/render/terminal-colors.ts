@@ -1,7 +1,7 @@
 // Replies to the terminal color queries (OSC 10 foreground, OSC 11
 // background, OSC 4 palette) and color-scheme change reports (DSR 997).
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE); compared in tests/tui-kernel-parity.test.ts.
+// ../LICENSE.pi-tui); compared in tests/tui-kernel-parity.test.ts.
 
 export type RgbColor = { r: number; g: number; b: number };
 export type TerminalColorScheme = "light" | "dark";

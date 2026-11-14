@@ -1,7 +1,4 @@
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-
-const tuiRequire = createRequire(import.meta.resolve("@earendil-works/pi-tui"));
 
 export function cliBuildOptions() {
   return {
@@ -26,17 +23,13 @@ export function cliBuildOptions() {
         name: "startup-js-dependencies",
         setup(build) {
           // Bundle the measured startup graph, keeping optional SDKs and native
-          // addons external. Resolve pi-tui's own dependency from its pnpm location.
+          // addons external.
           build.onResolve(
             {
-              filter:
-                /^(?:zod(?:\/.*)?|@earendil-works\/pi-tui(?:\/.*)?|get-east-asian-width)$/,
+              filter: /^zod(?:\/.*)?$/,
             },
             ({ path }) => ({
-              path:
-                path === "get-east-asian-width"
-                  ? tuiRequire.resolve(path)
-                  : fileURLToPath(import.meta.resolve(path)),
+              path: fileURLToPath(import.meta.resolve(path)),
             }),
           );
         },

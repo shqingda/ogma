@@ -3,7 +3,7 @@
 // it paints the boxes, scrollbars and partly scrolled-away Kitty images onto
 // the screen rows, and answers which boxes and scroll views are at a cell.
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE); compared in tests/tui-kernel-parity.test.ts.
+// ../LICENSE.pi-tui); compared in tests/tui-kernel-parity.test.ts.
 import { LAYOUT_NODE, type LayoutViewport } from "../components/layout-node.ts";
 import type { ScrollView } from "../components/scroll-view.ts";
 import { allocateStackSizes, type StackEntry, visibleStackEntries } from "../components/stack.ts";

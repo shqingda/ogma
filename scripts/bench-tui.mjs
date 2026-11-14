@@ -1,39 +1,26 @@
-// Run with: node --import tsx scripts/bench-tui.mjs [--check]
+// Run with: node --expose-gc --import tsx scripts/bench-tui.mjs [--check]
 //
-// Ogma's own terminal text modules against pi-tui 1.5.2's, on the same
-// inputs: width, truncation and column slices of ASCII, CJK, emoji and
-// ANSI-styled lines, fuzzy filtering of 20,000 paths, word wrapping and
-// compositing of styled text, rendering the simple components, matching key
-// bindings, parsing key sequences (legacy, modifyOtherKeys, Kitty), splitting
-// terminal input into keys, completing commands and paths, and rendering Markdown (long
-// documents, code, tables, math, and streaming appends), and encoding,
-// placing, cropping and measuring terminal images, and the alternate
-// screen's frames: full redraws, one changed row, scrolling 10,000 lines of
-// history, a drag selection and transcript search. Each sample runs a
-// whole batch; the two implementations alternate so drift in the machine's
-// state hits both alike. With --check, Ogma's p50 and p95 must not be slower
-// than pi-tui's beyond measurement noise (D in TODO.md); a failing workload
-// is measured again before it counts.
-import * as pi from "@earendil-works/pi-tui/dist/utils.js";
-import { fuzzyFilter as piFuzzyFilter } from "@earendil-works/pi-tui/dist/fuzzy.js";
-import { compositeTuiLine as piComposite } from "@earendil-works/pi-tui/dist/tui.js";
-import { Text as PiText } from "@earendil-works/pi-tui/dist/components/text.js";
-import { HStack as PiHStack } from "@earendil-works/pi-tui/dist/components/h-stack.js";
-import { VStack as PiVStack } from "@earendil-works/pi-tui/dist/components/v-stack.js";
-import { SelectList as PiSelectList } from "@earendil-works/pi-tui/dist/components/select-list.js";
-import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.js";
-import * as piKeys from "@earendil-works/pi-tui/dist/keybindings.js";
-import { CombinedAutocompleteProvider as PiProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
-import { Markdown as PiMarkdown } from "@earendil-works/pi-tui/dist/components/markdown.js";
-import { StdinBuffer as PiStdinBuffer } from "@earendil-works/pi-tui/dist/stdin-buffer.js";
-import { TuiAltScreen as PiTuiAltScreen } from "@earendil-works/pi-tui/dist/tui-alt-screen.js";
-import { ScrollView as PiScrollView } from "@earendil-works/pi-tui/dist/components/scroll-view.js";
+// Ogma's own terminal modules on fixed workloads: width, truncation and
+// column slices of ASCII, CJK, emoji and ANSI-styled lines, fuzzy filtering
+// of 20,000 paths, word wrapping and compositing of styled text, rendering
+// the simple components, matching key bindings, parsing key sequences
+// (legacy, modifyOtherKeys, Kitty), splitting terminal input into keys,
+// completing commands and paths, rendering Markdown (long documents, code,
+// tables, math, and streaming appends), encoding, placing, cropping and
+// measuring terminal images, and the alternate screen's frames: full
+// redraws, one changed row, scrolling 10,000 lines of history, a drag
+// selection and transcript search. Each sample runs a whole batch, after a
+// garbage collection. pi-tui 1.5.2's numbers on the same workloads were
+// measured before it was removed (bench-tui-pi-baseline.json, with the
+// machine they were taken on); with
+// --check, Ogma's p50 and p95 must not be slower than them beyond
+// measurement noise (D in TODO.md), and a failing workload is measured again
+// before it counts. Compare only on similar hardware.
+import { readFileSync } from "node:fs";
 import { TuiAltScreen } from "../packages/tui/src/render/alt-screen.ts";
 import { ScrollView } from "../packages/tui/src/components/scroll-view.ts";
 import { StdinBuffer } from "../packages/tui/src/terminal/stdin-buffer.ts";
-import * as piKeyParsing from "@earendil-works/pi-tui/dist/keys.js";
 import * as ownKeyParsing from "../packages/tui/src/input/keys.ts";
-import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
 import { Markdown } from "../packages/tui/src/text/markdown.ts";
 import * as ownImage from "../packages/tui/src/terminal/image.ts";
 import { markdownTheme } from "../packages/tui/src/theme.ts";
@@ -56,6 +43,10 @@ import {
   saveReport,
 } from "./bench-support.mjs";
 
+/** pi-tui 1.5.2's numbers, measured before it was removed. */
+const PI_BASELINE = JSON.parse(
+  readFileSync(new URL("./bench-tui-pi-baseline.json", import.meta.url)),
+);
 /** Ogma may be this much slower than pi-tui before --check fails (noise). */
 const TOLERANCE = { p50: 1.1, p95: 1.25 };
 
@@ -93,17 +84,14 @@ function workloads() {
     list.push(
       {
         name: `width/${kind}`,
-        pi: () => input.forEach((l) => pi.visibleWidth(l)),
         ogma: () => input.forEach((l) => own.visibleWidth(l)),
       },
       {
         name: `truncate/${kind}`,
-        pi: () => input.forEach((l) => pi.truncateToWidth(l, 40, "…", true)),
         ogma: () => input.forEach((l) => own.truncateToWidth(l, 40, "…", true)),
       },
       {
         name: `slice/${kind}`,
-        pi: () => input.forEach((l) => pi.sliceByColumn(l, 10, 30, true)),
         ogma: () => input.forEach((l) => own.sliceByColumn(l, 10, 30, true)),
       },
     );
@@ -112,7 +100,6 @@ function workloads() {
   for (const query of ["kernel", "pkg/src width", "md"])
     list.push({
       name: `fuzzy/${query.replace(/\s+/g, "+")}`,
-      pi: () => piFuzzyFilter(files, query, (s) => s),
       ogma: () => fuzzyFilter(files, query, (s) => s),
     });
   list.push(...componentWorkloads());
@@ -135,7 +122,6 @@ function componentWorkloads() {
     const input = paragraphs(kind);
     list.push({
       name: `wrap/${kind}`,
-      pi: () => input.forEach((p) => pi.wrapTextWithAnsi(p, 60)),
       ogma: () => input.forEach((p) => ownAnsi.wrapTextWithAnsi(p, 60)),
     });
   }
@@ -143,7 +129,6 @@ function componentWorkloads() {
   const overlays = lines("cjk", 500);
   list.push({
     name: "composite",
-    pi: () => bases.forEach((b, i) => piComposite(b, overlays[i], 20, 30, 80)),
     ogma: () =>
       bases.forEach((b, i) => ownAnsi.compositeTuiLine(b, overlays[i], 20, 30, 80)),
   });
@@ -151,7 +136,6 @@ function componentWorkloads() {
   const bg = (t) => `\x1b[44m${t}\x1b[49m`;
   list.push({
     name: "text/render",
-    pi: () => new PiText(text, 1, 1, bg).render(100),
     ogma: () => new Text(text, 1, 1, bg).render(100),
   });
   const stack = (T, H, V) =>
@@ -169,7 +153,6 @@ function componentWorkloads() {
     );
   list.push({
     name: "stack/render",
-    pi: () => stack(PiText, PiHStack, PiVStack).render(100),
     ogma: () => stack(Text, HStack, VStack).render(100),
   });
   const items = Array.from({ length: 500 }, (_, i) => ({
@@ -193,7 +176,6 @@ function componentWorkloads() {
   };
   list.push({
     name: "select/navigate",
-    pi: select(PiSelectList),
     ogma: select(SelectList),
   });
   const keys = [..."search 模型 and type a fairly long query that scrolls"];
@@ -216,7 +198,7 @@ function componentWorkloads() {
       input.render(40);
     }
   };
-  list.push({ name: "input/type", pi: type(PiInput), ogma: type(Input) });
+  list.push({ name: "input/type", ogma: type(Input) });
   return list.concat(inputWorkloads(), markdownWorkloads(), imageWorkloads());
 }
 
@@ -251,9 +233,9 @@ function markdownWorkloads() {
     return () => markdown.render((width = width === 80 ? 81 : 80));
   };
   return [
-    { name: "markdown/render", pi: render(PiMarkdown), ogma: render(Markdown) },
-    { name: "markdown/stream", pi: stream(PiMarkdown), ogma: stream(Markdown) },
-    { name: "markdown/resize", pi: resize(PiMarkdown), ogma: resize(Markdown) },
+    { name: "markdown/render", ogma: render(Markdown) },
+    { name: "markdown/stream", ogma: stream(Markdown) },
+    { name: "markdown/resize", ogma: resize(Markdown) },
   ];
 }
 
@@ -267,7 +249,7 @@ function imageWorkloads() {
   const gif = Buffer.concat([Buffer.from("GIF89a"), bytes.subarray(6)]).toString("base64");
   const dims = { widthPx: 1600, heightPx: 1200 };
   // Each side keeps its own image capabilities.
-  for (const m of [piImage, ownImage]) m.setCapabilities({ images: "kitty", trueColor: true, hyperlinks: true });
+  for (const m of [ownImage]) m.setCapabilities({ images: "kitty", trueColor: true, hyperlinks: true });
   const encode = (m) => () => {
     for (let i = 0; i < 10; i++) {
       const { sequence } = m.renderImage(png, dims, { maxWidthCells: 80 + i, maxHeightCells: 30, imageId: 7000 + i, moveCursor: false });
@@ -275,7 +257,7 @@ function imageWorkloads() {
       sequence.charCodeAt(sequence.length >> 1);
     }
   };
-  const sample = piImage.renderImage(png, dims, { maxWidthCells: 80, maxHeightCells: 30, imageId: 6999 });
+  const sample = ownImage.renderImage(png, dims, { maxWidthCells: 80, maxHeightCells: 30, imageId: 6999 });
   ownImage.registerKittyImageMetadata({ imageId: 6999, columns: sample.columns, rows: sample.rows, ...dims });
   const line = `  ${sample.sequence}  `;
   // What each frame asks of an image line while it scrolls through the viewport.
@@ -295,9 +277,9 @@ function imageWorkloads() {
     }
   };
   return [
-    { name: "image/encode", pi: encode(piImage), ogma: encode(ownImage) },
-    { name: "image/frame", pi: frame(piImage), ogma: frame(ownImage) },
-    { name: "image/measure", pi: measure(piImage), ogma: measure(ownImage) },
+    { name: "image/encode", ogma: encode(ownImage) },
+    { name: "image/frame", ogma: frame(ownImage) },
+    { name: "image/measure", ogma: measure(ownImage) },
   ];
 }
 
@@ -363,10 +345,9 @@ function renderWorkloads() {
       }
     };
   const sides = {
-    pi: make(withInput(PiTuiAltScreen), PiText, PiVStack, PiScrollView),
     ogma: make(withInput(TuiAltScreen), Text, VStack, ScrollView),
   };
-  const per = (body) => ({ pi: () => body(sides.pi), ogma: () => body(sides.ogma) });
+  const per = (body) => ({ ogma: () => body(sides.ogma) });
   const sgr = (button, x, y, release = false) => `\x1b[<${button};${x + 1};${y + 1}${release ? "m" : "M"}`;
   return [
     { name: "render/full", ...per(({ tui }) => { for (let i = 0; i < 5; i++) tui.renderNow(true); }) },
@@ -416,9 +397,8 @@ function inputWorkloads() {
     ..."abc 中", "\r", "\x7f", "\x1b[A", "\x1b[1;5D", "\x17", "\x1b[97u",
     "\x1b[13;2u", "\x1b[99;5:3u", "\x1b[1089::99;5u", "\x1b[27;5;13~", "\x1b[3~",
   ];
-  const ids = Object.keys(piKeys.TUI_KEYBINDINGS);
+  const ids = Object.keys(ownKeys.TUI_KEYBINDINGS);
   const config = { "tui.editor.undo": ["ctrl+-", "ctrl+z"] };
-  const piManager = new piKeys.KeybindingsManager(piKeys.TUI_KEYBINDINGS, config);
   const ownManager = new ownKeys.KeybindingsManager(ownKeys.TUI_KEYBINDINGS, config);
   const match = (manager) => () => {
     for (let round = 0; round < 20; round++)
@@ -452,7 +432,6 @@ function inputWorkloads() {
       );
   };
   const cwd = process.cwd();
-  const piProvider = new PiProvider(commands, cwd);
   const ownProvider = new CombinedAutocompleteProvider(commands, cwd);
   // Naming and decoding each keystroke, and the release check a large paste gets.
   const paste = `\x1b[200~${"line of pasted text 90:62:3F:A5 中文\n".repeat(3000)}\x1b[201~`;
@@ -480,11 +459,11 @@ function inputWorkloads() {
     buffer.destroy();
   };
   return [
-    { name: "input/split", pi: split(PiStdinBuffer), ogma: split(StdinBuffer) },
-    { name: "keys/parse", pi: parse(piKeyParsing), ogma: parse(ownKeyParsing) },
-    { name: "keys/match", pi: match(piManager), ogma: match(ownManager) },
-    { name: "complete/suggest", pi: complete(piProvider), ogma: complete(ownProvider) },
-    { name: "complete/apply", pi: apply(piProvider), ogma: apply(ownProvider) },
+    { name: "input/split", ogma: split(StdinBuffer) },
+    { name: "keys/parse", ogma: parse(ownKeyParsing) },
+    { name: "keys/match", ogma: match(ownManager) },
+    { name: "complete/suggest", ogma: complete(ownProvider) },
+    { name: "complete/apply", ogma: apply(ownProvider) },
   ];
 }
 
@@ -492,22 +471,18 @@ export function runTuiBench({ samples = 30, warmup = 5, only } = {}) {
   const results = {};
   for (const workload of workloads()) {
     if (only && !only.has(workload.name)) continue;
-    const times = { pi: [], ogma: [] };
-    for (let i = 0; i < warmup + samples; i++)
-      for (const name of i % 2 ? ["pi", "ogma"] : ["ogma", "pi"]) {
-        const start = performance.now();
-        workload[name]();
-        if (i >= warmup) times[name].push(performance.now() - start);
-      }
-    results[workload.name] = Object.fromEntries(
-      Object.entries(times).map(([name, list]) => [
-        name,
-        {
-          p50: round(percentile(list, 0.5)),
-          p95: round(percentile(list, 0.95)),
-        },
-      ]),
-    );
+    const times = [];
+    for (let i = 0; i < warmup + samples; i++) {
+      // Each sample pays for its own garbage only, as when the baseline was taken.
+      globalThis.gc?.();
+      const start = performance.now();
+      workload.ogma();
+      if (i >= warmup) times.push(performance.now() - start);
+    }
+    results[workload.name] = {
+      pi: PI_BASELINE.pi[workload.name],
+      ogma: { p50: round(percentile(times, 0.5)), p95: round(percentile(times, 0.95)) },
+    };
   }
   return results;
 }
@@ -548,7 +523,7 @@ if (isMain(import.meta.url)) {
   const results = runTuiBench();
   const failures = confirm(results);
   console.log(
-    "ms per batch          pi-tui p50/p95      ogma p50/p95       speed-up (p50)",
+    `ms per batch          pi-tui p50/p95      ogma p50/p95       speed-up (p50)   (pi-tui: ${PI_BASELINE.environment.cpu}, recorded)`,
   );
   for (const [workload, { pi, ogma }] of Object.entries(results))
     console.log(

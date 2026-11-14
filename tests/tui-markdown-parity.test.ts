@@ -2,9 +2,10 @@
 // documents, every streamed prefix of them, widths, styles and options must
 // give the same lines.
 import { afterAll, describe, expect, it } from "vitest";
-import { Markdown as PiMarkdown } from "@earendil-works/pi-tui/dist/components/markdown.js";
-import { renderLatex as piRenderLatex } from "@earendil-works/pi-tui/dist/latex.js";
-import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
+import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
+const { Markdown: PiMarkdown } = await piTui("dist/components/markdown.js");
+const { renderLatex: piRenderLatex } = await piTui("dist/latex.js");
+const piImage = await piTui("dist/terminal-image.js");
 import * as ownImage from "../packages/tui/src/terminal/image.ts";
 import type { TerminalCapabilities } from "../packages/tui/src/terminal/image.ts";
 

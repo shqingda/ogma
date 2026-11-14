@@ -1,7 +1,7 @@
 // Find in the transcript on the alternate screen: an index of the rendered
 // lines, matched across line breaks and runs of spaces, and the search box.
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE); compared in tests/tui-kernel-parity.test.ts.
+// ../LICENSE.pi-tui); compared in tests/tui-kernel-parity.test.ts.
 import { Input } from "../components/input.ts";
 import { getKeybindings } from "../input/keybindings.ts";
 import { stripTerminalSequences } from "../text/terminal-text.ts";

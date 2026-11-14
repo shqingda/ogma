@@ -25,8 +25,8 @@
     "bench:soak:check": "node scripts/bench-soak.mjs --check",
     "bench:provider": "node --import tsx scripts/bench-provider-stream.mjs",
     "bench:provider:check": "node --import tsx scripts/bench-provider-stream.mjs --check",
-    "bench:tui": "node --import tsx scripts/bench-tui.mjs",
-    "bench:tui:check": "node --import tsx scripts/bench-tui.mjs --check",
+    "bench:tui": "node --expose-gc --import tsx scripts/bench-tui.mjs",
+    "bench:tui:check": "node --expose-gc --import tsx scripts/bench-tui.mjs --check",
     "bench:harness": "node --import tsx scripts/bench-harness.mjs",
     "bench:harness:check": "node --import tsx scripts/bench-harness.mjs --check",
     "bench:changes": "node --import tsx scripts/bench-change-history.mjs",
@@ -45,7 +45,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "0.0.81",
-    "@earendil-works/pi-tui": "1.5.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/keyring": "2.1.2",
     "ajv": "8.20.0",

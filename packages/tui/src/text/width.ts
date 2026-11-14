@@ -1,6 +1,6 @@
 // Terminal width of text: grapheme widths, ANSI/OSC/APC sequences, tabs,
 // truncation and column slices. Behaviour matches pi-tui 1.5.2's utils
-// (MIT, Copyright (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE), from
+// (MIT, Copyright (c) 2025 Mario Zechner; see ../LICENSE.pi-tui), from
 // which the width rules are taken, so lines lay out exactly as before;
 // tests/tui-text-parity.test.ts compares the two on a shared corpus.
 import { eastAsianWidth } from "./east-asian-width.ts";

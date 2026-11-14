@@ -2,7 +2,7 @@
 // Kitty keyboard protocol negotiation (falling back to xterm
 // modifyOtherKeys), Shift+Enter in macOS Terminal.app, progress and program
 // status reports, and restoring the terminal on exit. Ported from pi-tui
-// 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE)
+// 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see ../LICENSE.pi-tui)
 // and writes the same sequences (tests/tui-terminal-parity.test.ts). Ogma runs
 // on macOS and Linux, so pi-tui's Windows console paths are left out.
 import * as fs from "node:fs";

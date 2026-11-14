@@ -1,5 +1,5 @@
 // Turns mouse wheel events into line counts. Ported from pi-tui 1.5.2 (MIT,
-// Copyright (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE).
+// Copyright (c) 2025 Mario Zechner; see ../LICENSE.pi-tui).
 
 // Events closer than this are one physical notch (Ghostty sends them ~4 ms
 // apart) or a high-resolution source: one line each, no acceleration.

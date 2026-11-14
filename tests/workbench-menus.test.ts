@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { visibleWidth } from "../packages/tui/src/text/width.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { ApprovalPanel } from "../packages/tui/src/approval-panel.ts";
 

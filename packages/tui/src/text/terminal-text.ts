@@ -2,7 +2,7 @@
 // text of a styled line, the cells of the grapheme under a column, the OSC 8
 // link under a column, the background active at a line's end, and output
 // normalization. Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario
-// Zechner; see ../vendor/pi-tui/LICENSE); compared in
+// Zechner; see ../LICENSE.pi-tui); compared in
 // tests/tui-kernel-parity.test.ts.
 import { AnsiCodeTracker } from "./ansi.ts";
 import { ansiCodeLength, extractAnsiCode, graphemeSegmenter, graphemeWidth, runEnd } from "./width.ts";

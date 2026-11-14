@@ -1,6 +1,6 @@
 // The rendering and input kernel the rest of the TUI imports. All of it is
 // Ogma's own now (D1-D7); much is ported from pi-tui 1.5.2 (MIT, see
-// ./vendor/pi-tui/LICENSE) and compared with it in tests/tui-*-parity.test.ts.
+// ./LICENSE.pi-tui) and compared with it in tests/tui-*-parity.test.ts.
 // Ogma's own render loop, alternate screen and component base (D7b).
 export { TuiAltScreen } from "./render/alt-screen.ts";
 export type { TuiAltScreenOptions } from "./render/alt-screen.ts";

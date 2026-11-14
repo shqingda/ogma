@@ -1,6 +1,6 @@
 // The editor, input, list and full-screen key bindings, with user overrides.
 // Same ids, default keys and resolution as pi-tui 1.5.2 (MIT, Copyright (c)
-// 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE), from which it is ported;
+// 2025 Mario Zechner; see ../LICENSE.pi-tui), from which it is ported;
 // tests/tui-input-parity.test.ts compares the two.
 import { matchesKey } from "./keys.ts";
 

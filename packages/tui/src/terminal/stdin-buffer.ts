@@ -2,7 +2,7 @@
 // several keys, and an escape sequence may arrive split across chunks.
 // Bracketed pastes arrive whole as one "paste" event; a lone ESC becomes the
 // Escape key after a short wait. Ported from pi-tui 1.5.2 (MIT, Copyright (c)
-// 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE) and splits the same
+// 2025 Mario Zechner; see ../LICENSE.pi-tui) and splits the same
 // (tests/tui-terminal-parity.test.ts); runs of plain characters are scanned
 // in place instead of re-slicing the rest of the buffer per character.
 import { EventEmitter } from "node:events";

@@ -3,27 +3,37 @@
 // spacing marks, Thai/Lao, fullwidth forms, tabs, SGR styling, OSC 8 links,
 // cursor markers and control characters, plus seeded random mixtures.
 import { describe, expect, it } from "vitest";
+import { createRequire } from "node:module";
+import { PI_TUI, piTui, recorded } from "./helpers/pi-tui-recording.ts";
 import { execFileSync } from "node:child_process";
-import * as pi from "@earendil-works/pi-tui/dist/utils.js";
-import { fuzzyFilter as piFuzzyFilter } from "@earendil-works/pi-tui/dist/fuzzy.js";
+const pi = await piTui("dist/utils.js");
+const { fuzzyFilter: piFuzzyFilter } = await piTui("dist/fuzzy.js");
 import * as own from "../packages/tui/src/text/width.ts";
 import { fuzzyFilter } from "../packages/tui/src/text/fuzzy.ts";
 import { eastAsianWidth } from "../packages/tui/src/text/east-asian-width.ts";
 import { FRAGMENTS, corpus } from "./helpers/text-corpus.ts";
 
 describe("text width and layout", () => {
-  it("matches the East Asian width table pi-tui uses", async () => {
-    const { createRequire } = await import("node:module");
-    const require = createRequire(
-      createRequire(import.meta.url).resolve(
-        "@earendil-works/pi-tui/package.json",
-      ),
-    );
-    const upstream = (await import(require.resolve("get-east-asian-width")))
-      .eastAsianWidth as (cp: number) => number;
-    for (let cp = 0; cp <= 0x10ffff; cp++)
-      if (eastAsianWidth(cp) !== upstream(cp))
-        expect([cp, eastAsianWidth(cp)]).toEqual([cp, upstream(cp)]);
+  it("matches the East Asian width table pi-tui uses", () => {
+    // get-east-asian-width 1.6.0 (pi-tui's dependency) as runs of equal width.
+    const runs = recorded(() => {
+      const piRequire = createRequire(
+        createRequire(import.meta.url).resolve(`${PI_TUI}/package.json`),
+      );
+      const upstream = piRequire("get-east-asian-width").eastAsianWidth as (
+        cp: number,
+      ) => number;
+      const found: [number, number][] = [];
+      for (let cp = 0; cp <= 0x10ffff; cp++)
+        if (found.at(-1)?.[1] !== upstream(cp)) found.push([cp, upstream(cp)]);
+      return found;
+    });
+    for (const [index, [start, width]] of runs.entries()) {
+      const end = runs[index + 1]?.[0] ?? 0x110000;
+      for (let cp = start; cp < end; cp++)
+        if (eastAsianWidth(cp) !== width)
+          expect([cp, eastAsianWidth(cp)]).toEqual([cp, width]);
+    }
   });
 
   it("measures every string the same", { timeout: 60_000 }, () => {
@@ -93,9 +103,12 @@ describe("text width and layout", () => {
 });
 
 describe("fuzzy filtering", () => {
-  const files = execFileSync("git", ["ls-files"], { encoding: "utf8" })
-    .split("\n")
-    .filter(Boolean);
+  // The repository's files when pi-tui was recorded.
+  const files = recorded(() =>
+    execFileSync("git", ["ls-files"], { encoding: "utf8" })
+      .split("\n")
+      .filter(Boolean),
+  );
   const models = [
     "openrouter openrouter/anthropic/claude-opus-4.1",
     "openai/gpt-5.5",

@@ -1,6 +1,6 @@
 // Slash-command, argument and path completion for the editor. Ported from
 // pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE) and completes the same
+// ../LICENSE.pi-tui) and completes the same
 // (tests/tui-input-parity.test.ts). pi-tui's fd-backed fuzzy search for
 // "@" references is left out: Ogma never configured fd, so it always found
 // nothing, and FileAutocompleteProvider searches "@" paths with ripgrep.

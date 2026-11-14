@@ -1,6 +1,6 @@
 // Vertical and horizontal stacks: children laid out in a column or a row,
 // sized by basis, grow, shrink, min and max like flexbox. Ported from pi-tui
-// 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE);
+// 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see ../LICENSE.pi-tui);
 // renders the same lines (tests/tui-components-parity.test.ts).
 import { type Component, Container } from "../render/component.ts";
 import { compositeTuiLine } from "../text/ansi.ts";

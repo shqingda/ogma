@@ -7,10 +7,11 @@ import { closeSync, ftruncateSync, mkdtempSync, openSync, readFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { StdinBuffer as PiStdinBuffer } from "@earendil-works/pi-tui/dist/stdin-buffer.js";
-import * as piTerminal from "@earendil-works/pi-tui/dist/terminal.js";
-import * as piStatus from "@earendil-works/pi-tui/dist/program-status.js";
-import * as piKeys from "@earendil-works/pi-tui/dist/keys.js";
+import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
+const { StdinBuffer: PiStdinBuffer } = await piTui("dist/stdin-buffer.js");
+const piTerminal = await piTui("dist/terminal.js");
+const piStatus = await piTui("dist/program-status.js");
+const piKeys = await piTui("dist/keys.js");
 import { StdinBuffer, extractCompleteSequences } from "../packages/tui/src/terminal/stdin-buffer.ts";
 import * as ownTerminal from "../packages/tui/src/terminal/process-terminal.ts";
 import * as ownStatus from "../packages/tui/src/terminal/program-status.ts";
@@ -94,14 +95,14 @@ describe("stdin buffer", () => {
     for (const input of [...INPUTS, INPUTS.join(""), INPUTS.slice(0, 12).join("")])
       for (const chunks of input.length > 200 ? [[input], [...input]] : chunkings(input)) {
         cases++;
-        expect([run(StdinBuffer, chunks), chunks]).toEqual([run(PiStdinBuffer as never, chunks), chunks]);
+        expect([run(StdinBuffer, chunks), chunks]).toEqual([recorded(() => run(PiStdinBuffer as never, chunks)), chunks]);
       }
     expect(cases).toBeGreaterThan(4500);
   });
 
   it("reads single high bytes as meta keys the same", () => {
     for (const chunks of [[Buffer.from([0xe1])], [Buffer.from([0x9b])], [Buffer.from("é")], [Buffer.from([0x61, 0xe1])], [Buffer.from("")], [""]])
-      expect(run(StdinBuffer, chunks)).toEqual(run(PiStdinBuffer as never, chunks));
+      expect(run(StdinBuffer, chunks)).toEqual(recorded(() => run(PiStdinBuffer as never, chunks)));
   });
 
   it("extracts complete sequences the same", () => {
@@ -227,7 +228,7 @@ describe("process terminal", () => {
     ])
       for (const steps of SCENARIOS)
         expect(drive(ownTerminal.ProcessTerminal as never, ownKeys, steps, env)).toEqual(
-          drive(piTerminal.ProcessTerminal as never, piKeys, steps, env),
+          recorded(() => drive(piTerminal.ProcessTerminal as never, piKeys, steps, env)),
         );
   });
 
@@ -236,7 +237,7 @@ describe("process terminal", () => {
       const all = [...steps, { call: "restoreOnExit", args: ["<", ">"] }] as Step[];
       const ours = drive(ownTerminal.ProcessTerminal as never, ownKeys, all, {});
       expect(ours.some((entry) => Array.isArray(entry) && entry[0] === "restore" && String(entry[1]).includes("\x1b[?2004l"))).toBe(true);
-      expect(ours).toEqual(drive(piTerminal.ProcessTerminal as never, piKeys, all, {}));
+      expect(ours).toEqual(recorded(() => drive(piTerminal.ProcessTerminal as never, piKeys, all, {})));
     }
   });
 

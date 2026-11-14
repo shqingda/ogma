@@ -1,7 +1,7 @@
 // LaTeX math rendered as terminal text: symbols, scripts, fractions, roots,
 // operators with limits, matrices, cases and aligned environments, laid out
 // on several lines in display mode. Ported from pi-tui 1.5.2 (MIT, Copyright
-// (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE) and renders the same
+// (c) 2025 Mario Zechner; see ../LICENSE.pi-tui) and renders the same
 // (tests/tui-markdown-parity.test.ts).
 import { visibleWidth } from "./width.ts";
 const SYMBOLS: Record<string, string> = {

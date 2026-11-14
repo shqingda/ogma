@@ -2,7 +2,7 @@
 // restore, input routing, render throttling, terminal color queries, the
 // cell-size reply and the exit restore. The alternate screen (alt-screen.ts)
 // draws the frames. Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario
-// Zechner; see ../vendor/pi-tui/LICENSE); compared in
+// Zechner; see ../LICENSE.pi-tui); compared in
 // tests/tui-kernel-parity.test.ts.
 import { performance } from "node:perf_hooks";
 import { isKeyRelease, matchesKey } from "../input/keys.ts";

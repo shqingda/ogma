@@ -2,7 +2,7 @@
 // selection and copy, transcript search, link clicks and Kitty image
 // placement, and writes only the rows that changed. On exit it prints the
 // last document to the main screen. Ported from pi-tui 1.5.2 (MIT, Copyright
-// (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE); compared in
+// (c) 2025 Mario Zechner; see ../LICENSE.pi-tui); compared in
 // tests/tui-kernel-parity.test.ts. Windows right-click paste is left out.
 import { performance } from "node:perf_hooks";
 import { ScrollView } from "../components/scroll-view.ts";

@@ -4,15 +4,16 @@
 // state. Both screens run side by side on fake timers, so every frame,
 // throttle and double-click window lines up.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TuiAltScreen as PiTuiAltScreen } from "@earendil-works/pi-tui/dist/tui-alt-screen.js";
-import { Text as PiText } from "@earendil-works/pi-tui/dist/components/text.js";
-import { VStack as PiVStack } from "@earendil-works/pi-tui/dist/components/v-stack.js";
-import { HStack as PiHStack } from "@earendil-works/pi-tui/dist/components/h-stack.js";
-import { ScrollView as PiScrollView } from "@earendil-works/pi-tui/dist/components/scroll-view.js";
-import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.js";
-import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
-import * as piColors from "@earendil-works/pi-tui/dist/terminal-colors.js";
-import * as piSearch from "@earendil-works/pi-tui/dist/alt-screen-search.js";
+import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
+const { TuiAltScreen: PiTuiAltScreen } = await piTui("dist/tui-alt-screen.js");
+const { Text: PiText } = await piTui("dist/components/text.js");
+const { VStack: PiVStack } = await piTui("dist/components/v-stack.js");
+const { HStack: PiHStack } = await piTui("dist/components/h-stack.js");
+const { ScrollView: PiScrollView } = await piTui("dist/components/scroll-view.js");
+const { Input: PiInput } = await piTui("dist/components/input.js");
+const piImage = await piTui("dist/terminal-image.js");
+const piColors = await piTui("dist/terminal-colors.js");
+const piSearch = await piTui("dist/alt-screen-search.js");
 import { TuiAltScreen } from "../packages/tui/src/render/alt-screen.ts";
 import { Text } from "../packages/tui/src/components/text.ts";
 import { HStack, VStack } from "../packages/tui/src/components/stack.ts";
@@ -425,27 +426,26 @@ describe("alternate screen", () => {
               }
             };
             await flush();
-            expect(snapshot(own), `${scriptName} start`).toEqual(snapshot(pi));
+            expect(snapshot(own), `${scriptName} start`).toEqual(recorded(() => snapshot(pi)));
             for (const [index, step] of script.entries()) {
               apply(pi, step);
               apply(own, step);
               await flush();
               const ownSnap = snapshot(own);
-              expect(ownSnap, `${scriptName} step ${index}: ${JSON.stringify(step)}`).toEqual(snapshot(pi));
+              expect(ownSnap, `${scriptName} step ${index}: ${JSON.stringify(step)}`).toEqual(recorded(() => snapshot(pi)));
             }
             // Leaving prints the document; the second keeps the screen.
             const preserve = scriptName.length % 2 === 0;
             pi.tui.stop({ preserveScreen: preserve });
             own.tui.stop({ preserveScreen: preserve });
-            expect(snapshot(own), `${scriptName} stop`).toEqual(snapshot(pi));
+            expect(snapshot(own), `${scriptName} stop`).toEqual(recorded(() => snapshot(pi)));
           }
         });
 
   it("restores the terminal on an exit that skips stop()", () => {
     piImage.setCapabilities({ ...CAPS[0] });
     ownImage.setCapabilities({ ...CAPS[0] });
-    const restores: string[][] = [];
-    for (const Screen of [PiTuiAltScreen as unknown as typeof TuiAltScreen, TuiAltScreen]) {
+    const restores = (Screen: typeof TuiAltScreen) => {
       const terminal = new FakeTerminal(40, 10);
       const calls: string[] = [];
       (terminal as Terminal).restoreOnExit = (before, after) => calls.push(before, after);
@@ -455,10 +455,11 @@ describe("alternate screen", () => {
       process.emit("exit", 0);
       tui.stop();
       process.emit("exit", 0);
-      restores.push(calls);
-    }
-    expect(restores[1]).toEqual(restores[0]);
-    expect(restores[0]!.length).toBe(2);
+      return calls;
+    };
+    const theirs = recorded(() => restores(PiTuiAltScreen as unknown as typeof TuiAltScreen));
+    expect(restores(TuiAltScreen)).toEqual(theirs);
+    expect(theirs.length).toBe(2);
   });
 });
 
@@ -498,8 +499,8 @@ describe("transcript search", () => {
   it("renders the search box the same", () => {
     for (const width of [1, 2, 10, 20, 32, 50])
       for (const [index, count] of [[-1, 0], [0, 3], [41, 120]] as const) {
-        const pi = new piSearch.AltScreenSearchComponent(() => {}, (t, h) => (h ? `[${t}]` : t));
-        const own = new ownSearch.AltScreenSearchComponent(() => {}, (t, h) => (h ? `[${t}]` : t));
+        const pi = new piSearch.AltScreenSearchComponent(() => {}, (t: string, h: boolean) => (h ? `[${t}]` : t));
+        const own = new ownSearch.AltScreenSearchComponent(() => {}, (t: string, h: boolean) => (h ? `[${t}]` : t));
         for (const box of [pi, own]) {
           box.focused = true;
           box.handleInput("q");

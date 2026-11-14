@@ -1,6 +1,6 @@
 // A single-line text field with horizontal scrolling, Emacs-style kill and
 // yank, undo and bracketed paste. Ported from pi-tui 1.5.2 (MIT, Copyright (c)
-// 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE); renders and edits the
+// 2025 Mario Zechner; see ../LICENSE.pi-tui); renders and edits the
 // same (tests/tui-components-parity.test.ts).
 import { getKeybindings } from "../input/keybindings.ts";
 import { decodeKittyPrintable } from "../input/keys.ts";
@@ -19,12 +19,12 @@ import {
   truncateToWidth,
   visibleWidth,
 } from "../text/width.ts";
-import { KillRing } from "../vendor/pi-tui/kill-ring.ts";
-import { UndoStack } from "../vendor/pi-tui/undo-stack.ts";
+import { KillRing } from "../editor/kill-ring.ts";
+import { UndoStack } from "../editor/undo-stack.ts";
 import {
   findWordBackward,
   findWordForward,
-} from "../vendor/pi-tui/word-navigation.ts";
+} from "../editor/word-navigation.ts";
 
 export interface InputOptions {
   prompt?: string;

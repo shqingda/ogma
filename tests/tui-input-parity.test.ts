@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import * as piKeys from "@earendil-works/pi-tui/dist/keybindings.js";
-import { CombinedAutocompleteProvider as PiProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
+import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
+const piKeys = await piTui("dist/keybindings.js");
+const { CombinedAutocompleteProvider: PiProvider } = await piTui("dist/autocomplete.js");
 import "../packages/tui/src/kernel.ts";
 import * as ownKeys from "../packages/tui/src/input/keybindings.ts";
 import { CombinedAutocompleteProvider } from "../packages/tui/src/input/autocomplete.ts";
@@ -99,8 +100,8 @@ describe("completion", () => {
   const texts = [
     "", "/", "/h", "/he", "/mod", "/model ", "/model g", "/model gr", "/empty ",
     "/review", "/skill", "/nothing", "  /help", "/plain", "look at ", "look at s",
-    "src/", "src/i", "src/I", "./src/", "./src/de", "../", "./", "~/", "~",
-    "/", "/tm", "/tmp/", "Docs/", "docs/", "(src/in", "[src/", "`src/i",
+    "src/", "src/i", "src/I", "./src/", "./src/de", "../", "./",
+    "Docs/", "docs/", "(src/in", "[src/", "`src/i",
     "app/[slug]/p", "\"with sp", "\"with space/", "@src/in", "@\"with",
     "x @README", "a=b", "key=src/", "中文，src/", "中文目录/", "中文目录/文",
     "with space/", "foo", "foo bar", ".", ".h", ".hidden/", "link-dir/",

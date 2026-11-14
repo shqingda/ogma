@@ -1,6 +1,6 @@
 // Fuzzy filtering for pickers: every query character appears in order, and
 // matches are ranked by the same scores as pi-tui 1.5.2's fuzzyFilter (MIT,
-// Copyright (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE), so lists
+// Copyright (c) 2025 Mario Zechner; see ../LICENSE.pi-tui), so lists
 // sort exactly as before. Lower scores are better.
 
 /** Characters after which a match starts a word. */

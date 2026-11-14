@@ -2,7 +2,8 @@
 // the same environments, images, sizes and lines must give the same results.
 import { homedir } from "node:os";
 import { afterAll, describe, expect, it } from "vitest";
-import * as pi from "@earendil-works/pi-tui/dist/terminal-image.js";
+import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
+const pi = await piTui("dist/terminal-image.js");
 import * as own from "../packages/tui/src/terminal/image.ts";
 
 const ENV_KEYS = [
@@ -161,7 +162,7 @@ describe("terminal image", () => {
 
   it("caches and overrides the same way", () => {
     setEnv({ TERM_PROGRAM: "ghostty" });
-    const steps: [string, Partial<pi.TerminalCapabilities>?][] = [
+    const steps: [string, Partial<own.TerminalCapabilities>?][] = [
       ["get"], ["override", { hyperlinks: false }], ["get"], ["override", { hyperlinks: false }],
       ["get"], ["override", { images: null, trueColor: false }], ["get"], ["reset"], ["get"],
       ["set", { images: "iterm2", trueColor: true, hyperlinks: true }], ["get"],
@@ -172,7 +173,7 @@ describe("terminal image", () => {
         pi.setCapabilityOverrides(value!);
         own.setCapabilityOverrides(value!);
       } else if (step === "set") {
-        pi.setCapabilities(value as pi.TerminalCapabilities);
+        pi.setCapabilities(value as own.TerminalCapabilities);
         own.setCapabilities(value as own.TerminalCapabilities);
       } else if (step === "reset") {
         pi.resetCapabilitiesCache();

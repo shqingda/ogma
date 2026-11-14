@@ -1,6 +1,6 @@
 // Short messages ("Copied!") shown at the top right of the alternate screen.
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE).
+// ../LICENSE.pi-tui).
 import { truncateToWidth } from "../text/width.ts";
 import type { Component } from "./component.ts";
 

@@ -2,7 +2,7 @@
 // it is idle, working, blocked on the user, done or failed. Root record only.
 // Spec: https://www.superlogical.com/rex/docs/build/program-status
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE).
+// ../LICENSE.pi-tui).
 
 export type ProgramStatusState = "clear" | "idle" | "working" | "blocked" | "done" | "error";
 export type ProgramStatus = {

@@ -1,7 +1,7 @@
 // Styled text across line breaks: SGR/OSC 8 state tracking, word wrapping
 // that keeps styles, background fill, and compositing one line over another.
 // Behaviour matches pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
-// ../vendor/pi-tui/LICENSE), from which it is ported, so text wraps exactly as
+// ../LICENSE.pi-tui), from which it is ported, so text wraps exactly as
 // before; tests/tui-text-parity.test.ts compares the two.
 import {
   ansiCodeLength,
