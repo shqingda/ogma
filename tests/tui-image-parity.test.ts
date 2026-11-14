@@ -1,7 +1,7 @@
 // Ogma's terminal capabilities and image encoding against pi-tui 1.5.2's:
 // the same environments, images, sizes and lines must give the same results.
 import { homedir } from "node:os";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import * as pi from "@earendil-works/pi-tui/dist/terminal-image.js";
 import * as own from "../packages/tui/src/terminal/image.ts";
 
@@ -10,11 +10,15 @@ const ENV_KEYS = [
   "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR", "WEZTERM_PANE", "WARP_SESSION_ID",
   "WARP_TERMINAL_SESSION_UUID", "ITERM_SESSION_ID", "WT_SESSION", "ALACRITTY_WINDOW_ID",
   "PI_HYPERLINKS", "PI_IMAGE_PROTOCOL", "PI_TRUE_COLOR",
+  "OGMA_HYPERLINKS", "OGMA_IMAGE_PROTOCOL", "OGMA_TRUE_COLOR",
 ];
 const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 const setEnv = (env: Record<string, string>) => {
   for (const key of ENV_KEYS) delete process.env[key];
   Object.assign(process.env, env);
+  // pi-tui reads PI_*, Ogma the same overrides as OGMA_*.
+  for (const [key, value] of Object.entries(env))
+    if (key.startsWith("PI_")) process.env[`OGMA_${key.slice(3)}`] = value;
 };
 
 const ENVIRONMENTS: Record<string, string>[] = [
@@ -136,7 +140,6 @@ const CELLS = [
   { widthPx: 12, heightPx: 27 },
 ];
 
-beforeAll(() => own.linkImageKernel(undefined));
 afterAll(() => {
   setEnv(saved as Record<string, string>);
   pi.resetCapabilitiesCache();
@@ -289,26 +292,6 @@ describe("terminal image", () => {
           expect(own.imageFallback("image/png", dims, file)).toBe(
             pi.imageFallback("image/png", dims ?? undefined, file),
           );
-    }
-  });
-
-  it("reads the render loop's state through the kernel link", () => {
-    const caps = { images: "kitty", trueColor: false, hyperlinks: true } as const;
-    const registered: own.KittyImageMetadata[] = [];
-    own.linkImageKernel({
-      getCapabilities: () => caps,
-      getCellDimensions: () => ({ widthPx: 10, heightPx: 20 }),
-      registerKittyImageMetadata: (metadata) => registered.push(metadata),
-    });
-    try {
-      own.setCapabilities({ images: null, trueColor: true, hyperlinks: false });
-      expect(own.getCapabilities()).toBe(caps);
-      const image = own.renderImage("AAAA", { widthPx: 100, heightPx: 100 }, { imageId: 5, maxWidthCells: 10 });
-      expect(image).toMatchObject({ columns: 10, rows: 5 });
-      expect(registered).toEqual([{ imageId: 5, columns: 10, rows: 5, widthPx: 100, heightPx: 100 }]);
-      expect(own.getKittyImageMetadata(image!.sequence)).toEqual(registered[0]);
-    } finally {
-      own.linkImageKernel(undefined);
     }
   });
 });

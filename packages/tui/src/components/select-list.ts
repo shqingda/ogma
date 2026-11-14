@@ -2,13 +2,8 @@
 // from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
 // ../vendor/pi-tui/LICENSE); renders and responds the same
 // (tests/tui-components-parity.test.ts).
-import {
-  type Component,
-  getKeybindings,
-  getSelectPageIndex,
-  type TuiMouseEvent,
-  type TuiMouseEventResult,
-} from "../kernel.ts";
+import { getKeybindings, getSelectPageIndex } from "../input/keybindings.ts";
+import type { Component, TuiMouseEvent, TuiMouseEventResult } from "../render/component.ts";
 import { truncateToWidth, visibleWidth } from "../text/width.ts";
 
 export interface SelectItem {

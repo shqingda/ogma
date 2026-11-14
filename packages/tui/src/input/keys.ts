@@ -8,24 +8,13 @@
 // parsed when the input is a CSI sequence.
 
 let kittyProtocolActive = false;
-let kernelKittyProtocolActive: (() => boolean) | undefined;
 
-/**
- * The terminal that negotiates the Kitty keyboard protocol. Until Ogma's
- * own terminal replaces pi-tui's (D7), kernel.ts links pi-tui's state here.
- */
-export function linkKeyKernel(isActive: (() => boolean) | undefined) {
-  kernelKittyProtocolActive = isActive;
-}
-
-/** Set whether the Kitty keyboard protocol is active, once the terminal confirms it. */
+/** Set by the terminal (../terminal/process-terminal.ts) once it confirms the Kitty protocol. */
 export function setKittyProtocolActive(active: boolean) {
   kittyProtocolActive = active;
 }
 
-export function isKittyProtocolActive() {
-  return kernelKittyProtocolActive ? kernelKittyProtocolActive() : kittyProtocolActive;
-}
+export const isKittyProtocolActive = () => kittyProtocolActive;
 
 type Letter =
   | "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m"

@@ -6,7 +6,6 @@ import { afterAll, describe, expect, it } from "vitest";
 import * as pi from "@earendil-works/pi-tui/dist/keys.js";
 import * as own from "../packages/tui/src/input/keys.ts";
 
-own.linkKeyKernel(undefined);
 const savedEnv = { WT_SESSION: process.env.WT_SESSION, SSH_TTY: process.env.SSH_TTY };
 afterAll(() => {
   pi.setKittyProtocolActive(false);
@@ -148,19 +147,5 @@ describe("keys", () => {
   it("names no key for input spelling an Object property", () => {
     // pi-tui looks these up in a plain object and returns the inherited function.
     for (const data of ["constructor", "toString", "__proto__"]) expect(own.parseKey(data)).toBeUndefined();
-  });
-
-  it("reads the terminal's Kitty protocol state through the kernel link", () => {
-    let active = true;
-    own.setKittyProtocolActive(false);
-    own.linkKeyKernel(() => active);
-    try {
-      expect(own.isKittyProtocolActive()).toBe(true);
-      expect(own.parseKey("\n")).toBe("shift+enter");
-      active = false;
-      expect(own.parseKey("\n")).toBe("enter");
-    } finally {
-      own.linkKeyKernel(undefined);
-    }
   });
 });

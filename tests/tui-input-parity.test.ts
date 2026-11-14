@@ -65,9 +65,6 @@ describe("key bindings", () => {
     }
   });
 
-  it("shares one manager with pi-tui", () => {
-    expect(piKeys.getKeybindings()).toBe(ownKeys.getKeybindings());
-  });
 });
 
 describe("completion", () => {

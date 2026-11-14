@@ -2,16 +2,16 @@
 // yank, undo and bracketed paste. Ported from pi-tui 1.5.2 (MIT, Copyright (c)
 // 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE); renders and edits the
 // same (tests/tui-components-parity.test.ts).
+import { getKeybindings } from "../input/keybindings.ts";
+import { decodeKittyPrintable } from "../input/keys.ts";
 import {
   type Component,
   CURSOR_MARKER,
-  decodeKittyPrintable,
   type Focusable,
-  getKeybindings,
   renderFakeCursor,
   type TuiMouseEvent,
   type TuiMouseEventResult,
-} from "../kernel.ts";
+} from "../render/component.ts";
 import {
   graphemeSegmenter as segmenter,
   isWhitespaceChar,

@@ -10,4 +10,6 @@ packages/tools/src/secure-file-helper
 packages/tools/src/secure-file-helper.*
 packages/tools/src/process-snapshot-helper
 packages/tools/src/process-snapshot-helper.*
+packages/tui/src/terminal/shift-state.node
+packages/tui/src/terminal/shift-state.node.*
 artifacts/

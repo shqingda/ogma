@@ -2,7 +2,7 @@
 // padded and optionally given a background. Ported from pi-tui 1.5.2 (MIT,
 // Copyright (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE); renders
 // the same lines (tests/tui-components-parity.test.ts).
-import type { Component } from "../kernel.ts";
+import type { Component } from "../render/component.ts";
 import {
   applyBackgroundToLine,
   flattenLines,

@@ -4,7 +4,7 @@ import {
   TuiAltScreen,
   visibleWidth,
   type Terminal,
-} from "@earendil-works/pi-tui";
+} from "../packages/tui/src/kernel.ts";
 import { OgmaView } from "../packages/tui/src/index.ts";
 import type { PermissionRequest } from "../packages/core/src/types.ts";
 

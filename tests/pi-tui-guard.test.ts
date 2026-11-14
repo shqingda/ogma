@@ -3,9 +3,8 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { TUI_KEYBINDINGS } from "@earendil-works/pi-tui/dist/keybindings.js";
 
-/** Guards against pi-tui upgrades silently breaking what Ogma relies on. */
+/** Guards Ogma's independence from pi-tui and the vendored editor's provenance. */
 
-const kernel = join("packages", "tui", "src", "kernel.ts");
 const vendor = join("packages", "tui", "src", "vendor", "pi-tui");
 
 function sources(dir: string): string[] {
@@ -17,14 +16,12 @@ function sources(dir: string): string[] {
   });
 }
 
-it("imports pi-tui only through kernel.ts", () => {
-  const offenders = sources("packages").filter(
-    (path) =>
-      path !== kernel &&
-      // Module specifiers only: the layout-node symbol shares pi-tui's name.
-      /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']@earendil-works\/pi-tui/.test(
-        readFileSync(path, "utf8"),
-      ),
+it("runs without pi-tui: no package source imports it", () => {
+  // Since D7 the kernel is Ogma's own; pi-tui stays only for the parity
+  // tests and benchmarks until D8 removes it.
+  const offenders = sources("packages").filter((path) =>
+    // Module specifiers only: the layout-node symbol shares pi-tui's name.
+    /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']@earendil-works\/pi-tui/.test(readFileSync(path, "utf8")),
   );
   expect(offenders).toEqual([]);
 });

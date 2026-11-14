@@ -4,9 +4,12 @@
 // inputs: width, truncation and column slices of ASCII, CJK, emoji and
 // ANSI-styled lines, fuzzy filtering of 20,000 paths, word wrapping and
 // compositing of styled text, rendering the simple components, matching key
-// bindings, parsing key sequences (legacy, modifyOtherKeys, Kitty), completing commands and paths, and rendering Markdown (long
+// bindings, parsing key sequences (legacy, modifyOtherKeys, Kitty), splitting
+// terminal input into keys, completing commands and paths, and rendering Markdown (long
 // documents, code, tables, math, and streaming appends), and encoding,
-// placing, cropping and measuring terminal images. Each sample runs a
+// placing, cropping and measuring terminal images, and the alternate
+// screen's frames: full redraws, one changed row, scrolling 10,000 lines of
+// history, a drag selection and transcript search. Each sample runs a
 // whole batch; the two implementations alternate so drift in the machine's
 // state hits both alike. With --check, Ogma's p50 and p95 must not be slower
 // than pi-tui's beyond measurement noise (D in TODO.md); a failing workload
@@ -22,6 +25,12 @@ import { Input as PiInput } from "@earendil-works/pi-tui/dist/components/input.j
 import * as piKeys from "@earendil-works/pi-tui/dist/keybindings.js";
 import { CombinedAutocompleteProvider as PiProvider } from "@earendil-works/pi-tui/dist/autocomplete.js";
 import { Markdown as PiMarkdown } from "@earendil-works/pi-tui/dist/components/markdown.js";
+import { StdinBuffer as PiStdinBuffer } from "@earendil-works/pi-tui/dist/stdin-buffer.js";
+import { TuiAltScreen as PiTuiAltScreen } from "@earendil-works/pi-tui/dist/tui-alt-screen.js";
+import { ScrollView as PiScrollView } from "@earendil-works/pi-tui/dist/components/scroll-view.js";
+import { TuiAltScreen } from "../packages/tui/src/render/alt-screen.ts";
+import { ScrollView } from "../packages/tui/src/components/scroll-view.ts";
+import { StdinBuffer } from "../packages/tui/src/terminal/stdin-buffer.ts";
 import * as piKeyParsing from "@earendil-works/pi-tui/dist/keys.js";
 import * as ownKeyParsing from "../packages/tui/src/input/keys.ts";
 import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
@@ -107,6 +116,7 @@ function workloads() {
       ogma: () => fuzzyFilter(files, query, (s) => s),
     });
   list.push(...componentWorkloads());
+  list.push(...renderWorkloads());
   return list;
 }
 
@@ -256,8 +266,8 @@ function imageWorkloads() {
   const png = bytes.toString("base64");
   const gif = Buffer.concat([Buffer.from("GIF89a"), bytes.subarray(6)]).toString("base64");
   const dims = { widthPx: 1600, heightPx: 1200 };
-  // The alternate screen's image state is pi-tui's until D7; Ogma reads it through the link.
-  piImage.setCapabilities({ images: "kitty", trueColor: true, hyperlinks: true });
+  // Each side keeps its own image capabilities.
+  for (const m of [piImage, ownImage]) m.setCapabilities({ images: "kitty", trueColor: true, hyperlinks: true });
   const encode = (m) => () => {
     for (let i = 0; i < 10; i++) {
       const { sequence } = m.renderImage(png, dims, { maxWidthCells: 80 + i, maxHeightCells: 30, imageId: 7000 + i, moveCursor: false });
@@ -288,6 +298,115 @@ function imageWorkloads() {
     { name: "image/encode", pi: encode(piImage), ogma: encode(ownImage) },
     { name: "image/frame", pi: frame(piImage), ogma: frame(ownImage) },
     { name: "image/measure", pi: measure(piImage), ogma: measure(ownImage) },
+  ];
+}
+
+/** A terminal that keeps nothing: the frames are measured, not stored. */
+function nullTerminal(columns, rows) {
+  return {
+    columns,
+    rows,
+    start() {},
+    stop() {},
+    async drainInput() {},
+    write() {},
+    kittyProtocolActive: true,
+    moveBy() {},
+    hideCursor() {},
+    showCursor() {},
+    clearLine() {},
+    clearFromCursor() {},
+    clearScreen() {},
+    setTitle() {},
+    setProgress() {},
+    setProgramStatus() {},
+  };
+}
+
+/**
+ * The alternate screen at 120 × 40 over 10,000 lines of styled history
+ * (with prompts and links) and a status line that changes every frame.
+ * Each side gets its own screen and components, built once.
+ */
+function renderWorkloads() {
+  const history = lines("ansi", 10000).map((line, i) =>
+    i % 50 === 0 ? `\x1b]133;A\x07> prompt ${i}` : i % 7 === 0 ? `see \x1b]8;;https://example.com/${i}\x07docs\x1b]8;;\x07 ${line}` : line,
+  );
+  const make = (Screen, T, V, S) => {
+    const terminal = nullTerminal(120, 40);
+    const tui = new Screen(terminal, true);
+    let status = 0;
+    const statusLine = { render: () => [`status ${status} ${"·".repeat(status % 40)}`], invalidate() {} };
+    const transcript = new S(new T(history.join("\n"), 0, 0), { follow: "end", primary: true, scrollbar: "auto" });
+    tui.setLayoutRoot(new V([{ component: transcript, grow: 1, basis: 0 }, statusLine]));
+    tui.start();
+    tui.renderNow();
+    return {
+      tui,
+      tick: () => {
+        status++;
+      },
+      input: (data) => terminal.onInput?.(data),
+      terminal,
+    };
+  };
+  // start() hands the screen its input callback: keep it for mouse input.
+  const withInput = (Screen) =>
+    class extends Screen {
+      constructor(terminal, cursor) {
+        const start = terminal.start;
+        terminal.start = (onInput, onResize) => {
+          terminal.onInput = onInput;
+          start(onInput, onResize);
+        };
+        super(terminal, cursor);
+      }
+    };
+  const sides = {
+    pi: make(withInput(PiTuiAltScreen), PiText, PiVStack, PiScrollView),
+    ogma: make(withInput(TuiAltScreen), Text, VStack, ScrollView),
+  };
+  const per = (body) => ({ pi: () => body(sides.pi), ogma: () => body(sides.ogma) });
+  const sgr = (button, x, y, release = false) => `\x1b[<${button};${x + 1};${y + 1}${release ? "m" : "M"}`;
+  return [
+    { name: "render/full", ...per(({ tui }) => { for (let i = 0; i < 5; i++) tui.renderNow(true); }) },
+    { name: "render/diff", ...per(({ tui, tick }) => { for (let i = 0; i < 40; i++) { tick(); tui.renderNow(); } }) },
+    {
+      name: "render/scroll",
+      ...per(({ tui }) => {
+        for (let i = 0; i < 20; i++) {
+          tui.scrollBy(-37);
+          tui.renderNow();
+        }
+        tui.scrollToBottom();
+        tui.renderNow();
+      }),
+    },
+    {
+      name: "render/select",
+      ...per(({ tui, input }) => {
+        input(sgr(0, 3, 5));
+        for (let y = 6; y < 30; y++) {
+          input(sgr(32, 40, y));
+          tui.renderNow();
+        }
+        input(sgr(0, 40, 30, true));
+        tui.resetTextSelection();
+        tui.renderNow();
+      }),
+    },
+    {
+      name: "render/search",
+      ...per(({ tui, input }) => {
+        input("\x1b[102;6u");
+        for (const key of ["d", "o", "c", "s", "\r", "\r", "\x7f", "\x7f"]) {
+          input(key);
+          tui.renderNow();
+        }
+        input("\x1b");
+        tui.renderNow();
+      }),
+    },
   ];
 }
 
@@ -347,7 +466,21 @@ function inputWorkloads() {
     keys.isKeyRelease(paste);
     keys.isKeyRepeat(paste);
   };
+  // Raw input split into keys: a burst of typing and keys, unbracketed text
+  // (a terminal without bracketed paste), mouse motion and a large paste.
+  const burst = `${"hello 世界 ".repeat(200)}${"\x1b[A\x1b[97;5u\x1b[<35;10;5M".repeat(200)}`;
+  const unbracketed = "plain pasted line of text\n".repeat(400);
+  const split = (Split) => () => {
+    const buffer = new Split();
+    buffer.on("data", () => {});
+    buffer.on("paste", () => {});
+    buffer.process(burst);
+    buffer.process(unbracketed);
+    buffer.process(paste);
+    buffer.destroy();
+  };
   return [
+    { name: "input/split", pi: split(PiStdinBuffer), ogma: split(StdinBuffer) },
     { name: "keys/parse", pi: parse(piKeyParsing), ogma: parse(ownKeyParsing) },
     { name: "keys/match", pi: match(piManager), ogma: match(ownManager) },
     { name: "complete/suggest", pi: complete(piProvider), ogma: complete(ownProvider) },

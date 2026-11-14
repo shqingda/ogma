@@ -17,7 +17,7 @@ import {
 } from "../packages/runtime/src/permissions.ts";
 import { OgmaView } from "../packages/tui/src/index.ts";
 import { working } from "../packages/tui/src/theme.ts";
-import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
+import { TuiAltScreen, type Terminal } from "../packages/tui/src/kernel.ts";
 import type {
   AgentEvent,
   PermissionRequest,

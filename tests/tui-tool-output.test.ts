@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
+import { TuiAltScreen, type Terminal } from "../packages/tui/src/kernel.ts";
 import { OgmaView, MessageComponent } from "../packages/tui/src/index.ts";
 import { defaultTuiPreferences } from "../packages/tui/src/preferences.ts";
 import { sanitize } from "../packages/tui/src/text.ts";

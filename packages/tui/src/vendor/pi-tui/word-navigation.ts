@@ -1,5 +1,6 @@
-// OGMA: kernel imports go through ../../kernel.ts.
-import { getWordSegmenter, isWhitespaceChar, PUNCTUATION_REGEX } from "../../kernel.ts";
+// OGMA: imports Ogma's text module directly; Input uses this file and loads
+// before kernel.ts finishes.
+import { getWordSegmenter, isWhitespaceChar, PUNCTUATION_REGEX } from "../../text/width.ts";
 
 const wordSegmenter = getWordSegmenter();
 

@@ -4,7 +4,20 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Markdown as PiMarkdown } from "@earendil-works/pi-tui/dist/components/markdown.js";
 import { renderLatex as piRenderLatex } from "@earendil-works/pi-tui/dist/latex.js";
-import { setCapabilities, resetCapabilitiesCache, getCapabilities } from "@earendil-works/pi-tui/dist/terminal-image.js";
+import * as piImage from "@earendil-works/pi-tui/dist/terminal-image.js";
+import * as ownImage from "../packages/tui/src/terminal/image.ts";
+import type { TerminalCapabilities } from "../packages/tui/src/terminal/image.ts";
+
+// Each renderer reads its own capabilities: set both.
+const getCapabilities = () => piImage.getCapabilities();
+const setCapabilities = (caps: TerminalCapabilities) => {
+  piImage.setCapabilities(caps);
+  ownImage.setCapabilities(caps);
+};
+const resetCapabilitiesCache = () => {
+  piImage.resetCapabilitiesCache();
+  ownImage.resetCapabilitiesCache();
+};
 import { Markdown } from "../packages/tui/src/text/markdown.ts";
 import { renderLatex } from "../packages/tui/src/text/latex.ts";
 import { markdownTheme } from "../packages/tui/src/theme.ts";

@@ -1,11 +1,11 @@
-import { renderLayoutFrame } from "@earendil-works/pi-tui/dist/layout.js";
+import { renderLayoutFrame } from "../packages/tui/src/render/layout.ts";
 import { expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import {
   TuiAltScreen,
   visibleWidth,
   type Terminal,
-} from "@earendil-works/pi-tui";
+} from "../packages/tui/src/kernel.ts";
 import { OgmaView } from "../packages/tui/src/index.ts";
 import { defaultTuiPreferences } from "../packages/tui/src/preferences.ts";
 import type { AgentBackend } from "../packages/core/src/types.ts";

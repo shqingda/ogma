@@ -13,7 +13,8 @@ import type {
   TokensList,
   TokenizerExtension,
 } from "marked";
-import { type Component, getCapabilities } from "../kernel.ts";
+import type { Component } from "../render/component.ts";
+import { getCapabilities } from "../terminal/image.ts";
 import {
   applyBackgroundToLine,
   flattenLines,

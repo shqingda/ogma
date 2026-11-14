@@ -2,7 +2,7 @@
 // sized by basis, grow, shrink, min and max like flexbox. Ported from pi-tui
 // 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see ../vendor/pi-tui/LICENSE);
 // renders the same lines (tests/tui-components-parity.test.ts).
-import { type Component, Container } from "../kernel.ts";
+import { type Component, Container } from "../render/component.ts";
 import { compositeTuiLine } from "../text/ansi.ts";
 import { visibleWidth } from "../text/width.ts";
 import { LAYOUT_NODE, type LayoutViewport } from "./layout-node.ts";

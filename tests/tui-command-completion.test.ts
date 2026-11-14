@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
-import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
+import { TuiAltScreen, type Terminal } from "../packages/tui/src/kernel.ts";
 import { FileAutocompleteProvider } from "../packages/tui/src/file-autocomplete.ts";
 import { OgmaView } from "../packages/tui/src/index.ts";
 

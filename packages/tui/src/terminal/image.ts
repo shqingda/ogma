@@ -46,31 +46,13 @@ export type KittyImagePlacement = {
   replacementLine: string;
 };
 
-/**
- * The render loop that owns the terminal's image state. Until Ogma's own
- * loop replaces pi-tui's (D7), kernel.ts links pi-tui's here: its TUI
- * measures the cell size, its alternate screen switches image support off
- * and on, and its layout crops and re-places the Kitty images registered
- * through renderImage. Reading and registering through the link keeps one
- * state for both.
- */
-export type ImageKernel = {
-  getCapabilities(): TerminalCapabilities;
-  getCellDimensions(): CellDimensions;
-  registerKittyImageMetadata(metadata: KittyImageMetadata): void;
-};
-let kernel: ImageKernel | undefined;
-export function linkImageKernel(link: ImageKernel | undefined) {
-  kernel = link;
-}
-
 let cachedCapabilities: TerminalCapabilities | null = null;
 let capabilityOverrides: Partial<TerminalCapabilities> = {};
 // Default cell dimensions, updated when the terminal answers the size query.
 let cellDimensions: CellDimensions = { widthPx: 9, heightPx: 18 };
 
 export function getCellDimensions(): CellDimensions {
-  return kernel ? kernel.getCellDimensions() : cellDimensions;
+  return cellDimensions;
 }
 export function setCellDimensions(dims: CellDimensions) {
   cellDimensions = dims;
@@ -147,22 +129,22 @@ function detectFromEnvironment(
 const booleanOverride = (value: string | undefined) =>
   value === "1" ? true : value === "0" ? false : undefined;
 
-/** Capabilities from the environment; PI_IMAGE_PROTOCOL, PI_TRUE_COLOR and PI_HYPERLINKS override. */
+/** Capabilities from the environment; OGMA_IMAGE_PROTOCOL, OGMA_TRUE_COLOR and OGMA_HYPERLINKS override. */
 export function detectCapabilities(
   tmuxForwardsHyperlink: () => boolean = probeTmuxHyperlinks,
 ): TerminalCapabilities {
-  const hyperlinks = booleanOverride(process.env.PI_HYPERLINKS);
+  const hyperlinks = booleanOverride(process.env.OGMA_HYPERLINKS);
   const detected = detectFromEnvironment(
     hyperlinks === undefined ? tmuxForwardsHyperlink : () => hyperlinks,
   );
-  const protocol = process.env.PI_IMAGE_PROTOCOL?.toLowerCase();
+  const protocol = process.env.OGMA_IMAGE_PROTOCOL?.toLowerCase();
   const images =
     protocol === "kitty" || protocol === "iterm2"
       ? protocol
       : protocol === "none" || protocol === "0"
         ? null
         : undefined;
-  const trueColor = booleanOverride(process.env.PI_TRUE_COLOR);
+  const trueColor = booleanOverride(process.env.OGMA_TRUE_COLOR);
   return {
     ...detected,
     ...(images !== undefined ? { images } : {}),
@@ -172,7 +154,6 @@ export function detectCapabilities(
 }
 
 export function getCapabilities(): TerminalCapabilities {
-  if (kernel) return kernel.getCapabilities();
   if (!cachedCapabilities) {
     const hyperlinks = capabilityOverrides.hyperlinks;
     cachedCapabilities = {
@@ -275,7 +256,6 @@ export function registerKittyImageMetadata(metadata: KittyImageMetadata) {
     const oldest = kittyImages.keys().next().value;
     if (oldest !== undefined) kittyImages.delete(oldest);
   }
-  kernel?.registerKittyImageMetadata(metadata);
 }
 
 /** The row height of the tallest Kitty image registered so far. */

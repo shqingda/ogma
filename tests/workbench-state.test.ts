@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
-import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
+import { TuiAltScreen, type Terminal } from "../packages/tui/src/kernel.ts";
 import {
   getLayoutBoxesAt,
   renderLayoutFrame,
-} from "@earendil-works/pi-tui/dist/layout.js";
+} from "../packages/tui/src/render/layout.ts";
 import { OgmaView } from "../packages/tui/src/index.ts";
 import {
   ObjectPage,

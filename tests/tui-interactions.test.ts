@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import { FileAutocompleteProvider } from "../packages/tui/src/file-autocomplete.ts";
 import { parseFileReferences } from "../packages/core/src/file-references.ts";
-import { TuiAltScreen, type Terminal } from "@earendil-works/pi-tui";
+import { TuiAltScreen, type Terminal } from "../packages/tui/src/kernel.ts";
 import { ModelPanel } from "../packages/tui/src/model-panel.ts";
 import { openGeneralSettings } from "../packages/tui/src/general-settings.ts";
 import {

@@ -4,7 +4,7 @@
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
 // ../vendor/pi-tui/LICENSE); behaves the same
 // (tests/tui-components-parity.test.ts).
-import { type Component, Container } from "../kernel.ts";
+import { type Component, Container } from "../render/component.ts";
 import { LAYOUT_NODE } from "./layout-node.ts";
 
 export type ScrollViewScrollbar = "hidden" | "auto" | "always";

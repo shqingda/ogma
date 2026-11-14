@@ -3,11 +3,13 @@ import { mkdir, copyFile, chmod, readdir, unlink } from "node:fs/promises";
 import {
   buildSecureFileHelper,
   buildProcessSnapshotHelper,
+  buildShiftStateAddon,
 } from "./build-native.mjs";
 import { cliBuildOptions } from "./build-options.mjs";
 import { copyStorageWorker } from "./build-storage.mjs";
 await buildSecureFileHelper();
 await buildProcessSnapshotHelper();
+await buildShiftStateAddon();
 await mkdir("dist", { recursive: true });
 const result = await build(cliBuildOptions());
 await copyStorageWorker("dist");
@@ -21,6 +23,11 @@ await copyFile(
   "dist/process-snapshot-helper",
 );
 await chmod("dist/process-snapshot-helper", 0o755);
+if (process.platform === "darwin")
+  await copyFile(
+    "packages/tui/src/terminal/shift-state.node",
+    "dist/shift-state.node",
+  );
 await copyFile(
   "packages/tools/src/sandbox-runner.mjs",
   "dist/sandbox-runner.mjs",

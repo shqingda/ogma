@@ -117,6 +117,13 @@ try {
     { cwd: workspace, timeout: 5000 },
   );
   assert.match(native.stdout, /native-helper-marker/);
+  if (process.platform === "darwin") {
+    // Terminal.app's Shift+Enter: the installed addon loads and answers.
+    const shift = createRequire(import.meta.url)(
+      join(prefix, "node_modules/ogma/dist/shift-state.node"),
+    );
+    assert.equal(typeof shift.shiftPressed(), "boolean");
+  }
   const terminal = spawn(bin, ["--demo", "--home", home, "--cwd", workspace], {
     cwd: workspace,
     cols: 100,
