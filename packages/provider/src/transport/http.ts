@@ -278,6 +278,23 @@ export async function withRetries<T>(
   }
 }
 
+/**
+ * Failed outputs another model might answer, kept apart from the pi-ai
+ * shaped message itself.
+ */
+export const unavailableOutputs = new WeakSet<object>();
+
+/**
+ * Whether another model might answer where this request failed: rate limits,
+ * overload, server errors and network failures, never bad requests or auth.
+ */
+export function unavailable(error: unknown): boolean {
+  if (error instanceof AbortedError) return false;
+  if (error instanceof ProviderError) return retryable(error);
+  // fetch reports network failures as TypeError.
+  return error instanceof TypeError;
+}
+
 function retryable(error: ProviderError): boolean {
   const should = error.headers?.get("x-should-retry");
   if (should === "true") return true;

@@ -32,6 +32,8 @@ import {
   postJson,
   withCauseDetail,
   withRetries,
+  unavailable,
+  unavailableOutputs,
 } from "./http.ts";
 import {
   calculateCost,
@@ -99,6 +101,12 @@ export type AnthropicRequest = {
   timeoutMs?: number;
   fetch?: typeof globalThis.fetch;
   userAgent?: string;
+  /**
+   * Run Ogma's codemode as Anthropic programmatic tool calling: code runs in
+   * Anthropic's code execution container and calls Ogma's tools. Ignored
+   * where the endpoint and model do not support it (see `supportsNativeCodemode`).
+   */
+  codeExecution?: boolean;
 };
 
 type Block = Record<string, any>;
@@ -119,6 +127,49 @@ const THINKING_BINDING_CONTROLS_BETA = "thinking-binding-controls-2026-08-01";
 const INLINE_TOOLS_BETA = "inline-tools-2026-09-15";
 const MESSAGE_THREADS_BETA = "message-threads-2026-08-12";
 const CACHE_CONTROL = { type: "ephemeral" } as const;
+/** Programmatic tool calling: the code execution version and its caller tag. */
+const CODE_EXECUTION = "code_execution_20260120";
+const CODE_EXECUTION_TOOL = { type: CODE_EXECUTION, name: "code_execution" };
+// The models Anthropic documents for programmatic tool calling.
+const PROGRAMMATIC_MODELS =
+  /^claude-(?:fable-5|mythos-5|mythos-preview|opus-5|sonnet-5|haiku-5-5|opus-4-[5-8]|sonnet-4-[56])/;
+
+/** True when this model runs codemode natively: Anthropic's own API and a model with programmatic tool calling. */
+export function supportsNativeCodemode(model: {
+  api?: string;
+  provider: string;
+  baseUrl: string;
+  id: string;
+}) {
+  return (
+    (model.api ?? ANTHROPIC_API) === ANTHROPIC_API &&
+    model.provider === "anthropic" &&
+    model.baseUrl.includes("api.anthropic.com") &&
+    PROGRAMMATIC_MODELS.test(model.id)
+  );
+}
+
+const programmatic = (call: ToolCall) =>
+  !!call.caller && call.caller.type !== "direct";
+
+/** A code execution result as plain text, for history replayed without native code execution. */
+function codeResultText(block: Record<string, any>): string | undefined {
+  if (typeof block.type !== "string" || !block.type.endsWith("_tool_result"))
+    return undefined;
+  const result = block.content ?? {};
+  const parts = [
+    typeof result.stdout === "string" && result.stdout
+      ? result.stdout
+      : undefined,
+    typeof result.stderr === "string" && result.stderr
+      ? `stderr: ${result.stderr}`
+      : undefined,
+    typeof result.error_code === "string"
+      ? `error: ${result.error_code}`
+      : undefined,
+  ].filter(Boolean);
+  return `[Code execution output]\n${parts.join("\n") || "(no output)"}`;
+}
 const ERROR_TOOL_IMAGE_PLACEHOLDER = "(image attached after the tool results)";
 
 /**
@@ -302,9 +353,53 @@ function convertMessages(
   cacheControl: typeof CACHE_CONTROL | undefined,
   allowEmptySignature: boolean,
   managedProvider?: string,
-): { messages: WireMessage[]; levels: Map<number, string> } {
+  native = false,
+): {
+  messages: WireMessage[];
+  levels: Map<number, string>;
+  /** The container of a code execution run waiting for these tool results. */
+  container?: string;
+} {
   const out: WireMessage[] = [];
   const levels = new Map<number, string>();
+  // A reply whose code called tools replays natively only when the code could
+  // go on: its results are the end of the conversation (being sent now) or the
+  // next reply continued it. A message between them (the user steering, a
+  // stopped turn) ended the run, and the API accepts nothing but results there,
+  // so those calls replay as direct calls instead.
+  const nativeReplies = new Set<number>();
+  const programmaticCalls = new Set<string>();
+  let container: string | undefined;
+  if (native)
+    for (let i = 0; i < messages.length; i++) {
+      const message = messages[i]!;
+      if (message.role !== "assistant") continue;
+      const calls = message.content.filter(
+        (block): block is ToolCall =>
+          block.type === "toolCall" && programmatic(block),
+      );
+      if (calls.length === 0) {
+        nativeReplies.add(i);
+        continue;
+      }
+      let j = i + 1;
+      while (j < messages.length && messages[j]!.role === "toolResult") j++;
+      if (j < messages.length && messages[j]!.role !== "assistant") continue;
+      nativeReplies.add(i);
+      for (const call of calls) programmaticCalls.add(call.id);
+      if (j === messages.length) container = message.container;
+    }
+  // Server tool runs replayed natively; another run's result becomes text.
+  const nativeRuns = new Set<unknown>();
+  for (const i of nativeReplies) {
+    const message = messages[i] as AssistantMessage;
+    for (const block of message.content)
+      if (
+        block.type === "providerBlock" &&
+        block.block.type === "server_tool_use"
+      )
+        nativeRuns.add(block.block.id);
+  }
   for (let i = 0; i < messages.length; i++) {
     const message = messages[i]!;
     if (message.role === "user") {
@@ -326,7 +421,21 @@ function convertMessages(
       if (blocks.length > 0) out.push({ role: "user", content: blocks });
     } else if (message.role === "assistant") {
       const blocks: Block[] = [];
+      const nativeReply = nativeReplies.has(i);
       for (const block of message.content) {
+        if (block.type === "providerBlock") {
+          const result = codeResultText(block.block);
+          if (
+            nativeReply &&
+            (result === undefined || nativeRuns.has(block.block.tool_use_id))
+          )
+            blocks.push(block.block);
+          else {
+            // Without the run, its output stays readable; its call does not.
+            if (result) blocks.push({ type: "text", text: result });
+          }
+          continue;
+        }
         if (block.type === "text") {
           if (block.text.trim().length === 0) continue;
           blocks.push({ type: "text", text: sanitizeSurrogates(block.text) });
@@ -364,6 +473,9 @@ function convertMessages(
             id: block.id,
             name: block.name,
             input: block.arguments ?? {},
+            ...(nativeReply && programmatic(block)
+              ? { caller: block.caller }
+              : {}),
           });
       }
       if (blocks.length === 0) continue;
@@ -383,6 +495,23 @@ function convertMessages(
       let j = i;
       for (; j < messages.length && messages[j]!.role === "toolResult"; j++) {
         const result = messages[j] as ToolResultMessage;
+        if (programmaticCalls.has(result.toolCallId)) {
+          // Code reads text only, and the message may hold nothing but results.
+          const text = result.content
+            .map((c) =>
+              c.type === "text"
+                ? c.text
+                : "(image omitted: code reads text only)",
+            )
+            .join("\n");
+          results.push({
+            type: "tool_result",
+            tool_use_id: result.toolCallId,
+            content: sanitizeSurrogates(text),
+            is_error: result.isError,
+          });
+          continue;
+        }
         const split = splitErrorImages(result);
         results.push({
           type: "tool_result",
@@ -425,7 +554,7 @@ function convertMessages(
         { type: "text", text: last.content, cache_control: cacheControl },
       ];
   }
-  return { messages: out, levels };
+  return { messages: out, levels, container };
 }
 
 const normalizeToolCallId = (id: string) =>
@@ -435,8 +564,9 @@ function convertTools(
   tools: ToolDefinition[],
   eagerInputStreaming: boolean,
   cacheControl: typeof CACHE_CONTROL | undefined,
+  codeExecution = false,
 ): Block[] {
-  return tools.map((tool, index) => {
+  const converted = tools.map((tool, index) => {
     const schema = tool.parameters as Record<string, unknown>;
     // Shared definitions stay so $refs resolve; Anthropic rejects other root keywords.
     return {
@@ -452,11 +582,15 @@ function convertTools(
           ? {}
           : { definitions: schema.definitions }),
       },
+      // Callable by the model and by its code.
+      ...(codeExecution ? { allowed_callers: ["direct", CODE_EXECUTION] } : {}),
       ...(cacheControl && index === tools.length - 1
         ? { cache_control: cacheControl }
         : {}),
     };
   });
+  // First, so the cache marker stays on the last tool.
+  return codeExecution ? [CODE_EXECUTION_TOOL, ...converted] : converted;
 }
 
 function betaFeatures(
@@ -522,6 +656,7 @@ export function buildAnthropicParams(
   // Effort cannot change between replies while thinking is disabled.
   const effortMessages =
     model.compat?.supportsMidConvoEffort === true && !thinkingDisabled;
+  const native = !!request.codeExecution && supportsNativeCodemode(model);
   const converted = convertMessages(
     transformMessages(request.messages, model, ANTHROPIC_API, (id) =>
       normalizeToolCallId(id),
@@ -529,6 +664,7 @@ export function buildAnthropicParams(
     CACHE_CONTROL,
     compat.allowEmptySignature,
     effortMessages ? model.provider : undefined,
+    native,
   );
   const activeEffort = request.effort ?? "high";
   const betas = betaFeatures(model, compat, request, {
@@ -575,7 +711,12 @@ export function buildAnthropicParams(
     : undefined;
   if (nativeToolChanges)
     params.tools = [
-      ...convertTools(tools, compat.supportsEagerToolInputStreaming, toolCache),
+      ...convertTools(
+        tools,
+        compat.supportsEagerToolInputStreaming,
+        toolCache,
+        native,
+      ),
       DEFERRED_TOOL_PLACEHOLDER,
     ];
   else if (tools.length > 0)
@@ -583,7 +724,10 @@ export function buildAnthropicParams(
       tools,
       compat.supportsEagerToolInputStreaming,
       toolCache,
+      native,
     );
+  // A paused run continues only in its own container.
+  if (native && converted.container) params.container = converted.container;
   if (thinkingDisabled) params.thinking = { type: "disabled" };
   else if (effortMessages) {
     // Adaptive thinking lets a prefix mismatch drop the block instead of failing.
@@ -925,9 +1069,10 @@ export async function* streamAnthropic(
     timestamp: Date.now(),
   };
   try {
-    const threadSession = compat.supportsMessageThreads
-      ? request.sessionId
-      : undefined;
+    const native = !!request.codeExecution && supportsNativeCodemode(model);
+    // Threads are not documented with code execution containers: resend instead.
+    const threadSession =
+      compat.supportsMessageThreads && !native ? request.sessionId : undefined;
     const built = buildAnthropicParams(request, threadSession !== undefined);
     if (built.providerThinkingLevel)
       output.providerThinkingLevel = built.providerThinkingLevel;
@@ -953,9 +1098,17 @@ export async function* streamAnthropic(
       threadSession !== undefined
         ? prepareThread(model, threadSession, params)
         : undefined;
-    const sent = prepared
+    let sent: { response: Response; thread?: ThreadRequest } = prepared
       ? await sendThread(prepared, params, send, output, signal)
       : { response: await send(params) };
+    // Counts of earlier rounds of a paused turn, added to each round's own.
+    const carry = {
+      input: 0,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      cacheWrite1h: 0,
+    };
 
     let usageModel: TransportModel = model;
     let transformations: unknown[] | undefined;
@@ -964,146 +1117,220 @@ export async function* streamAnthropic(
     const total = () =>
       (usage.totalTokens =
         usage.input + usage.output + usage.cacheRead + usage.cacheWrite);
-    for await (const event of readMessageEvents(sent.response)) {
-      switch (event.type) {
-        case "message_start": {
-          const message = event.message;
-          output.responseId = message.id;
-          if (Array.isArray(message.input_transformations))
-            transformations = message.input_transformations;
-          const responseModel = message.model;
-          if (responseModel !== model.id) output.responseModel = responseModel;
-          const fallbackCost =
-            responseModel === model.id
-              ? undefined
-              : model.compat?.allowedFallbackModels?.find(
-                  (fallback) =>
-                    fallback.provider === model.provider &&
-                    fallback.model === responseModel,
-                )?.cost;
-          usageModel = fallbackCost
-            ? { ...model, id: responseModel, cost: fallbackCost }
-            : model;
-          // Kept from the start so an early abort still reports the input.
-          usage.input = message.usage.input_tokens || 0;
-          usage.output = message.usage.output_tokens || 0;
-          usage.cacheRead = message.usage.cache_read_input_tokens || 0;
-          usage.cacheWrite = message.usage.cache_creation_input_tokens || 0;
-          usage.cacheWrite1h =
-            message.usage.cache_creation?.ephemeral_1h_input_tokens || 0;
-          total();
-          calculateCost(usageModel, usage);
-          break;
-        }
-        case "content_block_start": {
-          const start = event.content_block;
-          let block: OpenBlock | undefined;
-          if (start.type === "fallback") {
-            if (output.content.length > 0)
-              throw new Error(
-                "Anthropic performed an unsupported mid-output model fallback",
-              );
+    for (let round = 0; ; round++) {
+      for await (const event of readMessageEvents(sent.response)) {
+        switch (event.type) {
+          case "message_start": {
+            const message = event.message;
+            output.responseId = message.id;
+            if (typeof message.container?.id === "string")
+              output.container = message.container.id;
+            if (Array.isArray(message.input_transformations))
+              transformations = message.input_transformations;
+            const responseModel = message.model;
+            if (responseModel !== model.id)
+              output.responseModel = responseModel;
+            const fallbackCost =
+              responseModel === model.id
+                ? undefined
+                : model.compat?.allowedFallbackModels?.find(
+                    (fallback) =>
+                      fallback.provider === model.provider &&
+                      fallback.model === responseModel,
+                  )?.cost;
+            usageModel = fallbackCost
+              ? { ...model, id: responseModel, cost: fallbackCost }
+              : model;
+            // Kept from the start so an early abort still reports the input.
+            usage.input = carry.input + (message.usage.input_tokens || 0);
+            usage.output = carry.output + (message.usage.output_tokens || 0);
+            usage.cacheRead =
+              carry.cacheRead + (message.usage.cache_read_input_tokens || 0);
+            usage.cacheWrite =
+              carry.cacheWrite +
+              (message.usage.cache_creation_input_tokens || 0);
+            usage.cacheWrite1h =
+              carry.cacheWrite1h +
+              (message.usage.cache_creation?.ephemeral_1h_input_tokens || 0);
+            total();
+            calculateCost(usageModel, usage);
             break;
           }
-          if (start.type === "text")
-            block = { block: { type: "text", text: start.text ?? "" } };
-          else if (start.type === "thinking")
-            block = {
-              block: {
-                type: "thinking",
-                thinking: start.thinking ?? "",
-                thinkingSignature: start.signature ?? "",
-              },
-            };
-          else if (start.type === "redacted_thinking")
-            block = {
-              block: {
-                type: "thinking",
-                thinking: "[Reasoning redacted]",
-                thinkingSignature: start.data,
-                redacted: true,
-              },
-            };
-          else if (start.type === "tool_use")
-            block = {
-              block: {
-                type: "toolCall",
-                id: start.id,
-                name: start.name,
-                arguments: start.input ?? {},
-              },
-              json: "",
-            };
-          if (block) {
-            output.content.push(block.block);
-            open.set(event.index, block);
-          }
-          break;
-        }
-        case "content_block_delta": {
-          const current = open.get(event.index);
-          const delta = event.delta;
-          const block = current?.block;
-          if (delta.type === "text_delta") {
-            if (block?.type === "text") {
-              block.text += delta.text;
-              yield { type: "text_delta", delta: delta.text };
+          case "content_block_start": {
+            const start = event.content_block;
+            let block: OpenBlock | undefined;
+            if (start.type === "fallback") {
+              if (output.content.length > 0)
+                throw new Error(
+                  "Anthropic performed an unsupported mid-output model fallback",
+                );
+              break;
             }
-          } else if (delta.type === "thinking_delta") {
-            if (block?.type === "thinking") {
-              block.thinking += delta.thinking;
-              yield { type: "thinking_delta", delta: delta.thinking };
+            if (start.type === "text")
+              block = { block: { type: "text", text: start.text ?? "" } };
+            else if (start.type === "thinking")
+              block = {
+                block: {
+                  type: "thinking",
+                  thinking: start.thinking ?? "",
+                  thinkingSignature: start.signature ?? "",
+                },
+              };
+            else if (start.type === "redacted_thinking")
+              block = {
+                block: {
+                  type: "thinking",
+                  thinking: "[Reasoning redacted]",
+                  thinkingSignature: start.data,
+                  redacted: true,
+                },
+              };
+            else if (start.type === "tool_use")
+              block = {
+                block: {
+                  type: "toolCall",
+                  id: start.id,
+                  name: start.name,
+                  arguments: start.input ?? {},
+                  ...(start.caller && start.caller.type !== "direct"
+                    ? { caller: start.caller }
+                    : {}),
+                },
+                json: "",
+              };
+            else if (start.type === "server_tool_use")
+              // The code arrives as input deltas, like a tool call's arguments.
+              block = {
+                block: {
+                  type: "providerBlock",
+                  api: ANTHROPIC_API,
+                  block: { ...start, input: start.input ?? {} },
+                },
+                json: "",
+              };
+            else if (typeof start.type === "string")
+              // Server tool results and other blocks arrive whole; kept for replay.
+              block = {
+                block: {
+                  type: "providerBlock",
+                  api: ANTHROPIC_API,
+                  block: start,
+                },
+              };
+            if (block) {
+              output.content.push(block.block);
+              open.set(event.index, block);
             }
-          } else if (delta.type === "input_json_delta") {
-            if (block?.type === "toolCall" && current!.json !== undefined)
-              current!.json += delta.partial_json;
-          } else if (delta.type === "signature_delta") {
-            if (block?.type === "thinking")
-              block.thinkingSignature =
-                (block.thinkingSignature || "") + delta.signature;
+            break;
           }
-          break;
-        }
-        case "content_block_stop": {
-          const current = open.get(event.index);
-          open.delete(event.index);
-          if (current?.block.type === "toolCall" && current.json !== undefined)
-            Object.assign(current.block, parseToolArguments(current.json));
-          break;
-        }
-        case "message_delta": {
-          if (Array.isArray(event.input_transformations))
-            transformations = event.input_transformations;
-          if (event.delta?.stop_reason) {
-            output.rawStopReason = event.delta.stop_reason;
-            const mapped = mapStopReason(
-              event.delta.stop_reason,
-              event.delta.stop_details,
-            );
-            output.stopReason = mapped.stopReason;
-            if (mapped.errorMessage) output.errorMessage = mapped.errorMessage;
+          case "content_block_delta": {
+            const current = open.get(event.index);
+            const delta = event.delta;
+            const block = current?.block;
+            if (delta.type === "text_delta") {
+              if (block?.type === "text") {
+                block.text += delta.text;
+                yield { type: "text_delta", delta: delta.text };
+              }
+            } else if (delta.type === "thinking_delta") {
+              if (block?.type === "thinking") {
+                block.thinking += delta.thinking;
+                yield { type: "thinking_delta", delta: delta.thinking };
+              }
+            } else if (delta.type === "input_json_delta") {
+              if (
+                (block?.type === "toolCall" ||
+                  block?.type === "providerBlock") &&
+                current!.json !== undefined
+              )
+                current!.json += delta.partial_json;
+            } else if (delta.type === "signature_delta") {
+              if (block?.type === "thinking")
+                block.thinkingSignature =
+                  (block.thinkingSignature || "") + delta.signature;
+            }
+            break;
           }
-          // Only fields present replace the start's counts (proxies omit some).
-          const delta = event.usage;
-          if (delta) {
-            if (delta.input_tokens != null) usage.input = delta.input_tokens;
-            if (delta.output_tokens != null) usage.output = delta.output_tokens;
-            if (delta.cache_read_input_tokens != null)
-              usage.cacheRead = delta.cache_read_input_tokens;
-            if (delta.cache_creation_input_tokens != null)
-              usage.cacheWrite = delta.cache_creation_input_tokens;
-            if (delta.cache_creation?.ephemeral_1h_input_tokens != null)
-              usage.cacheWrite1h =
-                delta.cache_creation.ephemeral_1h_input_tokens;
-            // Thinking tokens are part of the output tokens.
-            if (delta.output_tokens_details?.thinking_tokens != null)
-              usage.reasoning = delta.output_tokens_details.thinking_tokens;
+          case "content_block_stop": {
+            const current = open.get(event.index);
+            open.delete(event.index);
+            if (
+              current?.block.type === "toolCall" &&
+              current.json !== undefined
+            )
+              Object.assign(current.block, parseToolArguments(current.json));
+            else if (
+              current?.block.type === "providerBlock" &&
+              current.json !== undefined &&
+              current.json.trim()
+            )
+              current.block.block.input = parseToolArguments(
+                current.json,
+              ).arguments;
+            break;
           }
-          total();
-          calculateCost(usageModel, usage);
-          break;
+          case "message_delta": {
+            if (typeof event.delta?.container?.id === "string")
+              output.container = event.delta.container.id;
+            if (Array.isArray(event.input_transformations))
+              transformations = event.input_transformations;
+            if (event.delta?.stop_reason) {
+              output.rawStopReason = event.delta.stop_reason;
+              const mapped = mapStopReason(
+                event.delta.stop_reason,
+                event.delta.stop_details,
+              );
+              output.stopReason = mapped.stopReason;
+              if (mapped.errorMessage)
+                output.errorMessage = mapped.errorMessage;
+            }
+            // Only fields present replace the start's counts (proxies omit some).
+            const delta = event.usage;
+            if (delta) {
+              if (delta.input_tokens != null)
+                usage.input = carry.input + delta.input_tokens;
+              if (delta.output_tokens != null)
+                usage.output = carry.output + delta.output_tokens;
+              if (delta.cache_read_input_tokens != null)
+                usage.cacheRead =
+                  carry.cacheRead + delta.cache_read_input_tokens;
+              if (delta.cache_creation_input_tokens != null)
+                usage.cacheWrite =
+                  carry.cacheWrite + delta.cache_creation_input_tokens;
+              if (delta.cache_creation?.ephemeral_1h_input_tokens != null)
+                usage.cacheWrite1h =
+                  carry.cacheWrite1h +
+                  delta.cache_creation.ephemeral_1h_input_tokens;
+              // Thinking tokens are part of the output tokens.
+              if (delta.output_tokens_details?.thinking_tokens != null)
+                usage.reasoning = delta.output_tokens_details.thinking_tokens;
+            }
+            total();
+            calculateCost(usageModel, usage);
+            break;
+          }
         }
       }
+      // A long code execution run pauses the turn; it goes on from what it wrote.
+      if (!native || output.rawStopReason !== "pause_turn" || round >= 8) break;
+      signal?.throwIfAborted();
+      Object.assign(carry, {
+        input: usage.input,
+        output: usage.output,
+        cacheRead: usage.cacheRead,
+        cacheWrite: usage.cacheWrite,
+        cacheWrite1h: usage.cacheWrite1h ?? 0,
+      });
+      const reply = convertMessages(
+        [output],
+        undefined,
+        compat.allowEmptySignature,
+        undefined,
+        true,
+      ).messages;
+      params.messages = [...params.messages, ...reply];
+      if (output.container) params.container = output.container;
+      sent = { response: await send(params) };
     }
     if (signal?.aborted) throw new AbortedError("Request was aborted");
     if (output.stopReason === "pending")
@@ -1139,6 +1366,7 @@ export async function* streamAnthropic(
   } catch (error) {
     const aborted = !!signal?.aborted;
     output.stopReason = aborted ? "aborted" : "error";
+    if (!aborted && unavailable(error)) unavailableOutputs.add(output);
     output.errorMessage =
       aborted && !(error instanceof AbortedError)
         ? "Request was aborted."

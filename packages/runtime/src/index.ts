@@ -60,6 +60,8 @@ import {
   readModelDefault,
 } from "../../provider/src/catalog.ts";
 import { CodemodeConfig, codemodePlugin } from "../../tools/src/codemode.ts";
+import { withFallback } from "../../core/src/fallback.ts";
+import { PersistentSpendLedger, type SpendCaps } from "../../core/src/spend.ts";
 import * as z from "zod";
 import { JobScheduler } from "../../core/src/jobs.ts";
 import { randomUUID } from "node:crypto";
@@ -101,6 +103,20 @@ function sameModel(
       (b.baseUrl ? normalizeEndpointUrl(b.baseUrl) : undefined)
   );
 }
+/** `fallback` in config.json: up to four `provider/model` names. */
+export const FallbackConfig = z
+  .array(z.string().regex(/^[^/\s]+\/\S+$/, "Use provider/model"))
+  .max(4);
+
+/** `budget` in config.json. */
+export const BudgetConfig = z
+  .object({
+    dailyUsd: z.number().positive(),
+    monthlyUsd: z.number().positive(),
+  })
+  .partial()
+  .strict();
+
 export class Runtime {
   readonly tools = new ToolRegistry();
   readonly plugins = new PluginHost(this.tools);
@@ -180,6 +196,15 @@ export class Runtime {
   private scheduler?: JobScheduler;
   private catalog?: ProviderCatalog;
   private credentials?: KeychainCredentials;
+  /** `codemode.engine` in config.json: whose code execution runs codemode. */
+  codemodeEngine: "auto" | "native" | "local" = "auto";
+  /** `budget` in config.json: daily and monthly spend caps across sessions. */
+  spendCaps: SpendCaps = {};
+  /** `fallback` in config.json: `provider/model` names tried when the model is unavailable. */
+  fallbackModels: string[] = [];
+  get spend() {
+    return new PersistentSpendLedger(this.store, this.spendCaps);
+  }
   reloadProviderCatalog() {
     this.catalog = undefined;
     this.credentials?.invalidate();
@@ -594,9 +619,13 @@ export class Runtime {
           await readResourceConfigText(home, runtime.lifecycle.signal),
         );
         installedSkills = installedSkillDirectories(home, config);
-        await runtime.plugins.load(
-          codemodePlugin(CodemodeConfig.parse(config.codemode ?? {})),
+        const { engine, ...limits } = CodemodeConfig.parse(
+          config.codemode ?? {},
         );
+        runtime.codemodeEngine = engine ?? "auto";
+        runtime.spendCaps = BudgetConfig.parse(config.budget ?? {});
+        runtime.fallbackModels = FallbackConfig.parse(config.fallback ?? []);
+        await runtime.plugins.load(codemodePlugin(limits));
         for (const entry of config.plugins ?? []) {
           if (entry.trusted !== true || typeof entry.path !== "string")
             throw Error("Plugin entries require a path and trusted:true");
@@ -879,6 +908,7 @@ export class Runtime {
     const { createProvider } = await import("../../provider/src/index.ts");
     return await createProvider({
       ...selection,
+      codemode: this.codemodeEngine,
       credentials: (this.credentials ??= new KeychainCredentials(
         this.options.home!,
       )),
@@ -975,7 +1005,20 @@ export class Runtime {
     const outputDirectory = join(this.options.home!, "outputs", session.id);
     await mkdir(outputDirectory, { recursive: true, mode: 0o700 });
     this.lifecycle.signal.throwIfAborted();
-    const provider = await this.provider(session.modelSelection);
+    const primary = await this.provider(session.modelSelection);
+    const provider = withFallback(
+      primary,
+      this.fallbackModels
+        .filter((name) => name !== `${primary.id}/${primary.model}`)
+        .map((name) => () => {
+          const slash = name.indexOf("/");
+          return this.provider({
+            provider: name.slice(0, slash),
+            model: name.slice(slash + 1),
+            settings: {},
+          });
+        }),
+    );
     this.lifecycle.signal.throwIfAborted();
     const [cursor, lastRunEvent] = await Promise.all([
       this.store.latestSeq(session.id),
@@ -1032,7 +1075,12 @@ export class Runtime {
       tools: this.tools,
       approve: (request, signal) => this.approve(request, signal),
       depth,
-      budget,
+      budget: budget ?? {
+        usage: { input: 0, output: 0, cost: 0 },
+        maxCost: 10,
+        modelCallsLeft: 128,
+        ledger: this.spend,
+      },
       saveArtifact: async (callId, result) => {
         const folder = join(this.options.home!, "artifacts", session.id);
         await mkdir(folder, { recursive: true, mode: 0o700 });

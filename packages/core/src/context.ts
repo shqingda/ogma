@@ -67,6 +67,42 @@ function omissionNotice(omitted: number): Message | undefined {
 }
 
 /** Fit the entire request in one linear pass, cutting only at user-turn boundaries. */
+// Per model, actual prompt tokens over the heuristic's count, learned from the
+// usage each reply reports. The heuristic stays the default and never counts
+// images; requests with images do not teach it.
+const scales = new Map<string, number>();
+const SCALE_RANGE = [0.2, 1.5] as const;
+
+/** The scale fitContext applies to a model's text: what it learned, plus 10% headroom. */
+export function tokenScale(model: string) {
+  const learned = scales.get(model);
+  return learned === undefined ? 1 : Math.min(SCALE_RANGE[1], learned * 1.1);
+}
+
+/** Teaches a model's scale from one request: the unscaled estimate and the reported prompt tokens. */
+export function calibrateTokens(
+  model: string,
+  estimate: { rawTextTokens: number; imageTokens: number },
+  promptTokens: number | undefined,
+) {
+  if (
+    !promptTokens ||
+    promptTokens <= 0 ||
+    estimate.imageTokens > 0 ||
+    estimate.rawTextTokens < 256
+  )
+    return;
+  const ratio = Math.min(
+    SCALE_RANGE[1],
+    Math.max(SCALE_RANGE[0], promptTokens / estimate.rawTextTokens),
+  );
+  const previous = scales.get(model);
+  scales.set(model, previous === undefined ? ratio : (previous + ratio) / 2);
+}
+export function resetTokenScales() {
+  scales.clear();
+}
+
 export function fitContext(
   messages: Message[],
   contextWindow: number,
@@ -75,8 +111,12 @@ export function fitContext(
     tools?: ToolDefinition[];
     outputTokens?: number;
     omitted?: number;
+    /** Multiplies text estimates; see tokenScale. */
+    scale?: number;
   } = {},
 ) {
+  const scale = options.scale ?? 1;
+  const scaled = (tokens: number) => Math.ceil(tokens * scale);
   // General files are archival attachments until a provider has an explicit
   // binary-file transport. Their bytes never enter fitting or model requests.
   messages = messages.map((message) => {
@@ -93,11 +133,14 @@ export function fitContext(
     throw Error("Invalid output token reserve");
   const safetyTokens = Math.ceil(contextWindow * 0.05);
   const budget = contextWindow - outputTokens - safetyTokens;
-  const systemTokens = textTokens(options.system ?? "") + 32;
-  const toolTokens = options.tools?.length
+  const rawSystem = textTokens(options.system ?? "") + 32;
+  const rawTools = options.tools?.length
     ? textTokens(JSON.stringify(options.tools)) + 16
     : 0;
-  const sizes = messages.map(messageTokens);
+  const systemTokens = scaled(rawSystem);
+  const toolTokens = scaled(rawTools);
+  const rawSizes = messages.map(messageTokens);
+  const sizes = rawSizes.map((size) => ({ ...size, text: scaled(size.text) }));
   let messageTokenCount = 0,
     imageTokens = 0;
   for (const size of sizes) {
@@ -107,7 +150,7 @@ export function fitContext(
   let start = 0;
   let omitted = options.omitted ?? 0;
   let notice = omissionNotice(omitted);
-  let noticeTokens = notice ? messageTokens(notice).text : 0;
+  let noticeTokens = notice ? scaled(messageTokens(notice).text) : 0;
   const inputTokens = () =>
     systemTokens + toolTokens + messageTokenCount + imageTokens + noticeTokens;
   const originalInputTokens = inputTokens();
@@ -120,8 +163,12 @@ export function fitContext(
     }
     omitted = (options.omitted ?? 0) + start;
     notice = omissionNotice(omitted);
-    noticeTokens = notice ? messageTokens(notice).text : 0;
+    noticeTokens = notice ? scaled(messageTokens(notice).text) : 0;
   }
+  let rawTextTokens =
+    rawSystem + rawTools + (notice ? messageTokens(notice).text : 0);
+  for (let i = start; i < rawSizes.length; i++)
+    rawTextTokens += rawSizes[i]!.text;
   return {
     messages: notice
       ? [notice, ...messages.slice(start)]
@@ -131,7 +178,13 @@ export function fitContext(
     budget,
     overflow: inputTokens() > budget,
     estimate: {
-      method: "conservative-heuristic" as const,
+      method:
+        scale === 1
+          ? ("conservative-heuristic" as const)
+          : ("calibrated-heuristic" as const),
+      scale,
+      /** The sent text's heuristic count before scaling, for calibration. */
+      rawTextTokens,
       contextWindow,
       inputTokens: inputTokens(),
       originalInputTokens,
@@ -172,6 +225,7 @@ export async function summarizeHistory(
     fitContext([input()], provider.contextWindow, {
       system,
       outputTokens: provider.maxOutputTokens,
+      scale: tokenScale(`${provider.id}/${provider.model}`),
     });
   const available = () => {
     const context = requestBudget();

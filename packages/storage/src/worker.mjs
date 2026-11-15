@@ -65,7 +65,9 @@ CREATE TABLE IF NOT EXISTS commands(id TEXT PRIMARY KEY,sessionId TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS child_tasks(id TEXT PRIMARY KEY,parentId TEXT NOT NULL,task TEXT NOT NULL,state TEXT NOT NULL,output TEXT NOT NULL,createdAt INTEGER NOT NULL,updatedAt INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS child_task_parent ON child_tasks(parentId,createdAt);
 CREATE TABLE IF NOT EXISTS terminal_records(id TEXT PRIMARY KEY,owner TEXT NOT NULL,command TEXT NOT NULL,state TEXT NOT NULL,exitCode INTEGER,output TEXT NOT NULL,processNote TEXT,createdAt INTEGER NOT NULL,updatedAt INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS terminal_record_owner ON terminal_records(owner,createdAt);`);
+CREATE INDEX IF NOT EXISTS terminal_record_owner ON terminal_records(owner,createdAt);
+CREATE TABLE IF NOT EXISTS spend(at INTEGER NOT NULL,sessionId TEXT NOT NULL,provider TEXT NOT NULL,model TEXT NOT NULL,cost REAL NOT NULL,input INTEGER NOT NULL,output INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS spend_at ON spend(at);`);
     db.exec(`CREATE TABLE IF NOT EXISTS shared_hosts(workspace TEXT PRIMARY KEY,instanceId TEXT NOT NULL,pid INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS session_access(workspace TEXT NOT NULL,sessionId TEXT NOT NULL,scope TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(workspace,sessionId,scope)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS client_views(workspace TEXT NOT NULL,scope TEXT NOT NULL,sessionId TEXT NOT NULL,PRIMARY KEY(workspace,scope)) WITHOUT ROWID;`);
@@ -205,6 +207,17 @@ const handlers = {
   ...childTaskHandlers(prepare),
   ...terminalRecordHandlers(prepare),
   ...questionDraftHandlers(db, prepare, pendingQuestion),
+  recordSpend({ at, sessionId, provider, model, cost, input, output }) {
+    prepare(
+      "INSERT INTO spend(at,sessionId,provider,model,cost,input,output) VALUES(?,?,?,?,?,?,?)",
+    ).run(at, sessionId, provider, model, cost, input, output);
+  },
+  spendSince({ since }) {
+    const row = prepare(
+      "SELECT COALESCE(SUM(cost),0) AS cost,COALESCE(SUM(input),0) AS input,COALESCE(SUM(output),0) AS output FROM spend WHERE at>=?",
+    ).get(since);
+    return { cost: row.cost, input: row.input, output: row.output };
+  },
   claimHost({ workspace, instanceId }) {
     db.exec("BEGIN IMMEDIATE");
     try {

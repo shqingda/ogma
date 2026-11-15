@@ -13,6 +13,13 @@
     "enabled": false
   },
   "browser": { "enabled": false },
-  "codemode": { "timeoutMs": 120000, "concurrency": 8, "outputChars": 32000 },
+  "codemode": {
+    "engine": "auto",
+    "timeoutMs": 120000,
+    "concurrency": 8,
+    "outputChars": 32000
+  },
+  "budget": { "dailyUsd": 20, "monthlyUsd": 200 },
+  "fallback": [],
   "plugins": []
 }

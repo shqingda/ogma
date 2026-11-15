@@ -37,6 +37,7 @@ export async function openGeneralSettings(
       on: "Enter queues a follow-up",
       off: "Enter steers the run",
     },
+    { key: "reducedMotion", label: "Motion", on: "Reduced", off: "Animated" },
   ];
   try {
     for (;;) {

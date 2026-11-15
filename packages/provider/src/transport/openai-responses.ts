@@ -23,6 +23,8 @@ import {
   formatProviderError,
   postJson,
   withRetries,
+  unavailable,
+  unavailableOutputs,
 } from "./http.ts";
 import {
   calculateCost,
@@ -334,7 +336,7 @@ export function convertMessages(
             id,
             phase: signature?.phase,
           });
-        } else {
+        } else if (block.type === "toolCall") {
           const [callId, rawItemId] = block.id.split("|");
           // A different model's item ids were paired with its own reasoning
           // items; omitting them avoids that validation, as for other providers.
@@ -804,6 +806,7 @@ export async function* streamResponses(
   } catch (error) {
     const aborted = !!request.signal?.aborted;
     output.stopReason = aborted ? "aborted" : "error";
+    if (!aborted && unavailable(error)) unavailableOutputs.add(output);
     const message =
       aborted && !(error instanceof AbortedError)
         ? "Request was aborted."

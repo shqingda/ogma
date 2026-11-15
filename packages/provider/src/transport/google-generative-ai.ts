@@ -25,6 +25,8 @@ import {
   formatProviderError,
   postJson,
   ProviderError,
+  unavailable,
+  unavailableOutputs,
 } from "./http.ts";
 import {
   calculateCost,
@@ -657,6 +659,8 @@ export async function* streamGoogle(
     };
   } catch (error) {
     output.stopReason = signal?.aborted ? "aborted" : "error";
+    if (!(signal?.aborted ?? false) && unavailable(error))
+      unavailableOutputs.add(output);
     output.errorMessage = formatProviderError(error);
     output.durationMs = elapsed(startedAt);
     yield { type: "error", reason: output.stopReason, error: output };

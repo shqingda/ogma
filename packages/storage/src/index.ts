@@ -95,6 +95,25 @@ export class SQLiteStore implements EventStore {
       this.worker.postMessage({ id, method, args });
     });
   }
+  /** Appends one model call to the spend ledger kept across restarts. */
+  recordSpend(entry: {
+    at: number;
+    sessionId: string;
+    provider: string;
+    model: string;
+    cost: number;
+    input: number;
+    output: number;
+  }) {
+    return this.request<void>("recordSpend", entry);
+  }
+  /** Spend of every session since `since` (ms). */
+  spendSince(since: number) {
+    return this.request<{ cost: number; input: number; output: number }>(
+      "spendSince",
+      { since },
+    );
+  }
   saveQuestion(question: PendingQuestion) {
     return this.request<void>("saveQuestion", { question });
   }

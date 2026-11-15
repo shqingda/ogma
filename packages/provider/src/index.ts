@@ -1,3 +1,4 @@
+import { unavailableOutputs } from "./transport/http.ts";
 import {
   modelCapabilities,
   validateModelSettings,
@@ -6,6 +7,7 @@ import {
 import { endpointApiKey, endpointModel } from "./endpoint.ts";
 import { builtinProviders, streamBuiltin } from "./providers.ts";
 import { builtinModel, builtinModels } from "./models.ts";
+import { supportsNativeCodemode } from "./transport/anthropic-messages.ts";
 import type { ResponsesModel } from "./transport/openai-responses.ts";
 import {
   simpleOptions,
@@ -95,6 +97,12 @@ export async function createProvider(options: {
   contextWindow?: number;
   credentials?: CredentialStore;
   settings?: ModelSettings;
+  /**
+   * Codemode engine: "auto" (default) runs the provider's own programmatic
+   * tool calling where the model has it and Ogma's codemode elsewhere;
+   * "native" uses only the provider's; "local" only Ogma's.
+   */
+  codemode?: "auto" | "native" | "local";
 }): Promise<ProviderAdapter> {
   if (options.endpointCapabilities && !options.baseUrl)
     throw Error("Endpoint capabilities require a base URL");
@@ -129,9 +137,17 @@ export async function createProvider(options: {
       Math.floor((preferences.contextWindow ?? selected.contextWindow) * 0.35),
     ),
   );
+  const engine = options.codemode ?? "auto";
+  const nativeCodemode =
+    engine !== "local" && !options.baseUrl && supportsNativeCodemode(selected);
   return {
     id: options.provider,
     model: options.model,
+    codemode: nativeCodemode
+      ? "native"
+      : engine === "native"
+        ? "none"
+        : "local",
     contextWindow: preferences.contextWindow ?? selected.contextWindow,
     maxOutputTokens,
     supportsImages: capabilities.images,
@@ -184,6 +200,7 @@ export async function createProvider(options: {
               preferences.reasoning === "off"
                 ? undefined
                 : preferences.reasoning,
+            ...(nativeCodemode ? { codeExecution: true } : {}),
             ...(speed
               ? {
                   serviceTier: preferences.speed,
@@ -200,7 +217,10 @@ export async function createProvider(options: {
         else if (event.type === "thinking_delta")
           yield { type: "thinking", text: event.delta };
         else if (event.type === "error")
-          throw Error(event.error.errorMessage ?? `Provider ${event.reason}`);
+          throw Object.assign(
+            Error(event.error.errorMessage ?? `Provider ${event.reason}`),
+            { unavailable: unavailableOutputs.has(event.error) },
+          );
         else if (event.type === "done") {
           const m = event.message;
           yield {
@@ -231,6 +251,7 @@ export async function createProvider(options: {
               input: m.usage.input,
               output: m.usage.output,
               cost: m.usage.cost.total,
+              prompt: m.usage.input + m.usage.cacheRead + m.usage.cacheWrite,
             },
           };
         }

@@ -726,7 +726,7 @@ export async function nativeTui(
             );
           }
           case "status":
-            return `Model (active): ${agent.options.provider.id}/${agent.options.provider.model}\nContext budget: ${agent.options.provider.contextWindow}\nReasoning: ${agent.options.session.modelSelection?.settings.reasoning ?? "auto"}\nSpeed: ${agent.options.session.modelSelection?.settings.speed ?? "default"}\nPermissions: ${runtime.permissionMode}\nSession: ${session.id}\nWorkspace: ${session.cwd}\nSkills: ${runtime.resources.skills.length}\nInput/output: ${agent.usage.input}/${agent.usage.output}\nEstimated API cost: $${agent.usage.cost.toFixed(4)}\nBudget: $${agent.budget.maxCost}; ${agent.budget.modelCallsLeft} model calls remain. Current Agent lifetime only; recreating the Agent or restarting resets usage and limits.`;
+            return `Model (active): ${agent.options.provider.id}/${agent.options.provider.model}\nContext budget: ${agent.options.provider.contextWindow}\nReasoning: ${agent.options.session.modelSelection?.settings.reasoning ?? "auto"}\nSpeed: ${agent.options.session.modelSelection?.settings.speed ?? "default"}\nPermissions: ${runtime.permissionMode}\nSession: ${session.id}\nWorkspace: ${session.cwd}\nSkills: ${runtime.resources.skills.length}\nInput/output: ${agent.usage.input}/${agent.usage.output}\nEstimated API cost: $${agent.usage.cost.toFixed(4)}\nAgent budget: $${agent.budget.maxCost}; ${agent.budget.modelCallsLeft} model calls remain (this Agent only).\nFallback models: ${runtime.fallbackModels.join(", ") || "none"}\n${await runtime.spend.describe().catch(() => "Spend ledger unavailable")}`;
           case "quit":
           case "exit":
             exit();
@@ -757,6 +757,11 @@ export async function nativeTui(
             workspace.assertCapacity();
             await bind(await runtime.session());
             return;
+          case "worktree": {
+            const { worktreeCommand } =
+              await import("../../../packages/runtime/src/worktree.ts");
+            return await worktreeCommand(session.cwd, arg);
+          }
           case "rename":
             if (!arg.trim()) throw Error("Use /rename TITLE");
             session = await runtime.renameSession(session.id, arg);

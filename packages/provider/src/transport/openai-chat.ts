@@ -46,6 +46,8 @@ import {
   formatProviderError,
   postJson,
   withRetries,
+  unavailable,
+  unavailableOutputs,
 } from "./http.ts";
 
 export const CHAT_COMPLETIONS_API = "openai-completions";
@@ -1101,6 +1103,7 @@ export async function* streamChatCompletions(
       if (block.type === "thinking") applyReasoningDetails(block);
     const aborted = !!request.signal?.aborted;
     output.stopReason = aborted ? "aborted" : "error";
+    if (!aborted && unavailable(error)) unavailableOutputs.add(output);
     output.errorMessage =
       aborted && !(error instanceof AbortedError)
         ? "Request was aborted."

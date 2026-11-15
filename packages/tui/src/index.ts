@@ -1848,7 +1848,7 @@ export class OgmaView {
           ? "Loading attachments"
           : this.activity
         : "",
-      showActivity,
+      showActivity && !reducedMotion(this.preferences),
     );
   }
 
@@ -1958,4 +1958,12 @@ export class OgmaView {
 }
 export function createTerminal() {
   return new TuiAltScreen(new ProcessTerminal(), true);
+}
+
+/** The reduced-motion preference, or OGMA_REDUCED_MOTION=1 in the environment. */
+export function reducedMotion(preferences: { reducedMotion?: boolean }) {
+  return (
+    preferences.reducedMotion === true ||
+    (process.env.OGMA_REDUCED_MOTION ?? "") === "1"
+  );
 }

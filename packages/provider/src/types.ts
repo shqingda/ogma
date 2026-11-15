@@ -242,6 +242,21 @@ export type ToolCall = {
   namespace?: string;
   /** Set when the model sent arguments that are not a JSON object. */
   argumentsError?: string;
+  /**
+   * Who made the call when it was not the model itself: Anthropic code
+   * execution (programmatic tool calling) and the run that called it.
+   */
+  caller?: { type: string; tool_id?: string };
+};
+/**
+ * A provider's own block kept verbatim for replay to the same API, such as
+ * Anthropic's `server_tool_use` and `code_execution_tool_result`. Other
+ * providers never see it.
+ */
+export type ProviderBlock = {
+  type: "providerBlock";
+  api: string;
+  block: Record<string, unknown>;
 };
 
 export type Usage = {
@@ -275,7 +290,7 @@ export interface UserMessage {
 
 export interface AssistantMessage {
   role: "assistant";
-  content: (TextContent | ThinkingContent | ToolCall)[];
+  content: (TextContent | ThinkingContent | ToolCall | ProviderBlock)[];
   api: string;
   provider: string;
   model: string;
@@ -296,6 +311,8 @@ export interface AssistantMessage {
   providerThinkingLevel?: string;
   /** Recoverable events of the request, such as a resend after a rejection. */
   diagnostics?: Diagnostic[];
+  /** The Anthropic code execution container this turn ran in. */
+  container?: string;
 }
 
 export interface Diagnostic {

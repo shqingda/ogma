@@ -116,6 +116,11 @@ export const CODEMODE_DEFAULTS: CodemodeLimits = {
 /** `codemode` in config.json: any subset of the limits, within sane bounds. */
 export const CodemodeConfig = z
   .object({
+    /**
+     * "auto": the provider's own programmatic tool calling where the model
+     * has it (Anthropic), Ogma's sandbox elsewhere; "native" or "local": only one.
+     */
+    engine: z.enum(["auto", "native", "local"]),
     timeoutMs: z.number().int().min(1000).max(1800000),
     concurrency: z.number().int().min(1).max(64),
     outputChars: z.number().int().min(1000).max(48000),

@@ -38,6 +38,13 @@ export const commandSpecs = [
     modes: local,
   },
   {
+    name: "worktree",
+    usage: "[NAME]",
+    description: "List git worktrees, or add one on branch NAME",
+    group: "Session",
+    modes: local,
+  },
+  {
     name: "sessions",
     usage: "[QUERY]",
     description: "List, search, rename or delete sessions",

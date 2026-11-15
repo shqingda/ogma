@@ -125,7 +125,9 @@ export function estimateInputTokens(
           ? block.text.length
           : block.type === "thinking"
             ? block.thinking.length
-            : block.name.length + json(block.arguments).length;
+            : block.type === "providerBlock"
+              ? json(block.block).length
+              : block.name.length + json(block.arguments).length;
     return Math.ceil(chars / CHARS_PER_TOKEN);
   };
   // The system message has timestamp 0 and counts as the first prefix message.
@@ -303,7 +305,19 @@ export function transformMessages(
         }
         if (block.type === "text")
           return [same ? block : { type: "text", text: block.text }];
+        // A provider's own blocks replay only to the API that made them.
+        if (block.type === "providerBlock")
+          return block.api === api && source.provider === model.provider
+            ? [block]
+            : [];
         let call: ToolCall = block;
+        if (
+          call.caller &&
+          (source.api !== api || source.provider !== model.provider)
+        ) {
+          call = { ...call };
+          delete call.caller;
+        }
         if (!same && call.thoughtSignature) {
           call = { ...call };
           delete call.thoughtSignature;

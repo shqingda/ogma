@@ -8,6 +8,8 @@ const schema = z.object({
   showThinking: z._default(z.boolean(), false),
   showUsage: z._default(z.boolean(), true),
   completionBell: z._default(z.boolean(), false),
+  /** No spinner frames: activity shows as still text (also OGMA_REDUCED_MOTION=1). */
+  reducedMotion: z._default(z.boolean(), false),
   resumeOnStart: z._default(z.boolean(), true),
   /** While a run is active, Enter queues a later task instead of steering it. */
   followUp: z._default(z.boolean(), false),

@@ -5,7 +5,20 @@ export type RunBudget = {
   usage: Usage;
   maxCost: number;
   modelCallsLeft: number;
+  /** Spend kept across restarts, with daily and monthly caps. */
+  ledger?: SpendLedger;
 };
+/** A persistent record of model spend. */
+export interface SpendLedger {
+  /** Throws when a configured cap is already reached. */
+  check(): Promise<void>;
+  record(entry: {
+    sessionId: string;
+    provider: string;
+    model: string;
+    usage: Usage;
+  }): Promise<void>;
+}
 type ToolCall = {
   id: string;
   name: string;
@@ -36,7 +49,15 @@ export type Message = {
 export type ProviderEvent =
   | { type: "text"; text: string }
   | { type: "thinking"; text: string }
-  | { type: "done"; message: Message; usage: Usage; truncated?: boolean };
+  | {
+      type: "done";
+      message: Message;
+      /** `prompt`: every input token the provider reports, cached ones included. */
+      usage: Usage & { prompt?: number };
+      truncated?: boolean;
+      /** `provider/model` that answered, when a fallback did. */
+      answeredBy?: string;
+    };
 export interface ProviderAdapter {
   id: string;
   model: string;
@@ -45,6 +66,12 @@ export interface ProviderAdapter {
   maxOutputTokens?: number;
   /** Images require true; undefined is unknown and must not imply support. */
   supportsImages?: boolean;
+  /**
+   * How this adapter runs codemode: "native" through the provider's own code
+   * execution (Ogma's `codemode` tool is then left out), "none" when the user
+   * asked for native only and this model has none, else Ogma's own.
+   */
+  codemode?: "native" | "local" | "none";
   stream(input: {
     system: string;
     messages: Message[];

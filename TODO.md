@@ -125,4 +125,6 @@ codemode
 
 ## 暂缓增强
 
-持久预算、精确 tokenizer（Pi 1.5.2 同样没有，均为估算）、语义索引扩张、原生 PTC、自动跨 provider 回退、复杂 worktree、云配置同步、资源市场、公开商店及完整辅助技术专项。2026-10-26 按个人自用范围砍除：预算生命周期展示（原 C6）、大历史分页与多会话回收（原 P7，有性能证据再开）、footprint/PSS 全矩阵与多端竞争（原 P8 部分）、限流/断网/host 重启等全异常矩阵（原 R1 部分）。已有实现保留，不升级为本轮新增范围。
+2026-11-15 完成：原生 PTC（Anthropic programmatic tool calling，`codemode.engine` auto/native/local，对方不支持时回退 Ogma 自己的 codemode）、按 provider 回报校准的 token 估算（不引入 tokenizer 库）、持久花费账本与日/月上限（`budget`，/status 显示）、自动跨 provider 回退（`fallback`）、`/worktree`（创建/列出，不在进程内切换工作区）、减少动画模式。
+
+仍不做：云配置同步、资源市场、公开商店（都需要服务端）；语义索引扩张（需要嵌入模型与索引基础设施）；大历史分页与多会话回收、footprint/PSS 全矩阵、全异常矩阵（有性能或故障证据再开）；完整辅助技术专项（屏幕阅读器实测需要真实设备与用户）。

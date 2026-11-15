@@ -322,6 +322,8 @@ export type BuiltinRequest = {
   serviceTier?: string;
   speedEffort?: string;
   env?: Record<string, string | undefined>;
+  /** Anthropic programmatic tool calling, where supported. */
+  codeExecution?: boolean;
 };
 
 /** One turn against a built-in provider through Ogma's own transport. Never throws. */

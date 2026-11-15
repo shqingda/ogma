@@ -212,3 +212,21 @@ it("validates codemode settings from config.json", () => {
   expect(() => CodemodeConfig.parse({ outputChars: 100000 })).toThrow();
   expect(() => CodemodeConfig.parse({ timeout: 5 })).toThrow();
 });
+
+it("leaves Ogma's codemode out when the provider runs its own", async () => {
+  for (const [codemode, offered] of [
+    ["native", false],
+    ["none", false],
+    ["local", true],
+    [undefined, true],
+  ] as const) {
+    const seen: ToolDefinition[][] = [];
+    const { agent } = await fixture({ ...reply(seen), codemode });
+    await agent.prompt("go");
+    expect(
+      seen[0]!.some((tool) => tool.name === "codemode"),
+      String(codemode),
+    ).toBe(offered);
+    expect(seen[0]!.some((tool) => tool.name === "echo")).toBe(true);
+  }
+});
