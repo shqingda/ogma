@@ -59,7 +59,7 @@ import {
   ProviderCatalog,
   readModelDefault,
 } from "../../provider/src/catalog.ts";
-import { codemodePlugin } from "../../tools/src/codemode.ts";
+import { CodemodeConfig, codemodePlugin } from "../../tools/src/codemode.ts";
 import * as z from "zod";
 import { JobScheduler } from "../../core/src/jobs.ts";
 import { randomUUID } from "node:crypto";
@@ -579,7 +579,6 @@ export class Runtime {
       });
       for (const name of ["ask_user", "submit_plan"])
         runtime.planTools.add(runtime.tools.get(name)!);
-      await runtime.plugins.load(codemodePlugin());
       runtime.terminals.onChange = (id) => runtime.persistTerminal(id);
       const { terminalPlugin } = await import("../../tools/src/terminal.ts");
       await runtime.plugins.load(
@@ -595,6 +594,9 @@ export class Runtime {
           await readResourceConfigText(home, runtime.lifecycle.signal),
         );
         installedSkills = installedSkillDirectories(home, config);
+        await runtime.plugins.load(
+          codemodePlugin(CodemodeConfig.parse(config.codemode ?? {})),
+        );
         for (const entry of config.plugins ?? []) {
           if (entry.trusted !== true || typeof entry.path !== "string")
             throw Error("Plugin entries require a path and trusted:true");

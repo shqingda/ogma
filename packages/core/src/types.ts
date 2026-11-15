@@ -108,6 +108,8 @@ export interface Tool {
   description: string;
   schema: z.ZodType;
   parameters?: Record<string, unknown>;
+  /** Description for one model request, given the other tools it carries. */
+  describe?(tools: readonly ToolDefinition[]): string;
   execute(args: any, context: ToolContext): Promise<ToolResult>;
 }
 export type ModelSettings = {

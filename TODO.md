@@ -74,10 +74,10 @@
 
 codemode
 
-- [ ] B1 从工具 schema 生成带类型的签名说明；报错带工具名、参数和行号。
-- [ ] B2 中间结果只留沙箱；`print` 超限转存 artifact 并返回引用。
-- [ ] B3 超时、并发、输出、参数上限可配置，调整默认值。
-- [ ] B4 测单次固定开销，有收益再做预热。
+- [x] B1 从工具 schema 生成带类型的签名说明；报错带工具名、参数和行号。每次请求按当时可用的工具生成 TypeScript 签名（带默认值的参数标为可选，嵌套最多三层；实际工具集约 920 字符），返回类型 `{ text, data?, isError? }` 写明。脚本错误改为 `TypeError: … (line 2:5)`，行号与脚本一致（原先是 JSON 原文，语法错误列号含包装前缀）；失败的工具调用文本前缀 `tool(args) failed:`，脚本结束时未处理的失败追加在输出末尾。
+- [x] B2 中间结果只留沙箱；`print` 超限转存 artifact 并返回引用。超过内联上限（默认 32000 字符）时完整输出写入会话输出目录 `codemode-*.txt`（0600），返回开头部分和路径（`data.artifact`）；超过硬上限（默认 4 MB）后续 print 丢弃并注明，不再中断脚本。字符串原样打印，其他值打印 JSON。
+- [x] B3 超时、并发、输出、参数上限可配置，调整默认值。`config.json` 的 `codemode`：`timeoutMs`、`concurrency`、`outputChars`、`outputCapBytes`、`argumentBytes`、`resultBytes`，带范围校验、未知字段报错。默认超时 30 s → 120 s（shell 默认 60 s，原来跑一次测试就可能超时），超时提示如何调大；并发、参数超限提示改为可操作的措辞。
+- [x] B4 测单次固定开销，有收益再做预热。本机单次 p50 18.8 ms / p95 19.2 ms：起 worker 约 6 ms、加载 QuickJS 约 6 ms、建上下文和执行约 7 ms。预热最多省约 12 ms，不到一次模型往返的 1%，且常驻 worker 要处理脚本间状态隔离，不做。
 
 去除 pi-ai（Claude、Gemini 只做离线对比）
 

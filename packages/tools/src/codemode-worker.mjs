@@ -9,15 +9,42 @@ vm.runtime.setMaxStackSize(512 * 1024);
 vm.runtime.setInterruptHandler(
   () => Date.now() >= deadline || Atomics.load(aborted, 0) !== 0,
 );
+/** A script error as one line, at the script's own line and column. */
+function describe(error) {
+  if (!error || typeof error !== "object") return String(error);
+  // The interrupt handler stopped the script: say why.
+  if (error.name === "InternalError" && error.message === "interrupted")
+    return Atomics.load(aborted, 0) !== 0
+      ? "Codemode cancelled"
+      : workerData.timeoutMessage;
+  const head = `${error.name ?? "Error"}: ${error.message ?? ""}`;
+  const frame = /codemode\.js:(\d+)(?::(\d+))?/.exec(error.stack ?? "");
+  // The script starts on the second line of the evaluated source.
+  const line = (frame ? Number(frame[1]) : (error.lineNumber ?? 0)) - 1;
+  return line >= 1
+    ? `${head} (line ${line}${frame?.[2] ? `:${frame[2]}` : ""})`
+    : head;
+}
 const pending = new Map();
 let id = 0;
 let output = [];
 let outputBytes = 0;
 let root;
+let capped = false;
+// Strings print as they are, other values as JSON, as console.log would.
 const print = vm.newFunction("print", (...args) => {
-  const line = args.map((a) => JSON.stringify(vm.dump(a))).join(" ");
-  outputBytes += Buffer.byteLength(line);
-  if (outputBytes > 32000) throw Error("Codemode output limit exceeded");
+  if (capped) return;
+  const line = args
+    .map((a) => {
+      const value = vm.dump(a);
+      return typeof value === "string" ? value : JSON.stringify(value);
+    })
+    .join(" ");
+  outputBytes += Buffer.byteLength(line) + 1;
+  if (outputBytes > workerData.outputCap) {
+    capped = true;
+    return;
+  }
   output.push(line);
 });
 vm.setProp(vm.global, "print", print);
@@ -25,9 +52,15 @@ print.dispose();
 const call = vm.newFunction("__call", (name, args) => {
   const tool = vm.getString(name);
   if (tool === "codemode") throw Error("Recursive codemode is disabled");
-  if (pending.size >= 8) throw Error("Maximum 8 concurrent tools");
+  if (pending.size >= workerData.concurrency)
+    throw Error(
+      `At most ${workerData.concurrency} tool calls can run at once; await some first`,
+    );
   const raw = vm.getString(args);
-  if (Buffer.byteLength(raw) > 100000) throw Error("Tool arguments too large");
+  if (Buffer.byteLength(raw) > workerData.argumentBytes)
+    throw Error(
+      `${tool} arguments exceed ${workerData.argumentBytes} bytes; pass a path or a smaller value`,
+    );
   const parsed = JSON.parse(raw);
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
     throw Error("Tool arguments must be an object");
@@ -61,13 +94,13 @@ parentPort.on("message", (message) => {
 });
 try {
   const evaluated = vm.evalCode(
-    `globalThis.tools = new Proxy({}, {get: (_, name) => async args => JSON.parse(await __call(String(name), JSON.stringify(args ?? {})))}); (async () => {${workerData.code}\n})()`,
+    `globalThis.tools = new Proxy({}, {get: (_, name) => async args => JSON.parse(await __call(String(name), JSON.stringify(args ?? {})))}); (async () => {\n${workerData.code}\n})()`,
     "codemode.js",
   );
   if (evaluated.error) {
     const error = vm.dump(evaluated.error);
     evaluated.error.dispose();
-    throw Error(JSON.stringify(error));
+    throw Error(describe(error));
   }
   root = evaluated.value;
   let settled = false;
@@ -80,18 +113,18 @@ try {
     } else result.value.dispose();
   });
   while (!settled) {
-    if (Date.now() >= deadline || Atomics.load(aborted, 0) !== 0)
-      throw Error("Codemode cancelled or timed out");
+    if (Atomics.load(aborted, 0) !== 0) throw Error("Codemode cancelled");
+    if (Date.now() >= deadline) throw Error(workerData.timeoutMessage);
     const jobs = vm.runtime.executePendingJobs();
     if (jobs.error) {
       const error = vm.dump(jobs.error);
       jobs.error.dispose();
-      throw Error(JSON.stringify(error));
+      throw Error(describe(error));
     }
     if (!settled)
       await new Promise((resolve) => setTimeout(resolve, pending.size ? 4 : 1));
   }
-  if (failure) throw Error(JSON.stringify(failure));
+  if (failure) throw Error(describe(failure));
   if (pending.size)
     throw Error(
       "Unawaited tool calls: await all tool calls before the script completes",
@@ -99,6 +132,7 @@ try {
   parentPort.postMessage({
     type: "done",
     result: { text: output.join("\n") || "(No printed output)" },
+    capped,
   });
 } catch (error) {
   parentPort.postMessage({

@@ -13,5 +13,6 @@
     "enabled": false
   },
   "browser": { "enabled": false },
+  "codemode": { "timeoutMs": 120000, "concurrency": 8, "outputChars": 32000 },
   "plugins": []
 }
