@@ -13,7 +13,8 @@ import type { ImageChip } from "./image-chips.ts";
 import { accent, imageChip, muted, working, editorTheme } from "./theme.ts";
 
 /** Rows the composer adds around its body: label line, bottom rule and hint. */
-export const editorChromeRows = 3;
+/** Rows the composer adds around its text: the horizon above it. */
+export const editorChromeRows = 1;
 
 const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
@@ -59,6 +60,8 @@ const bottomBoundary = "\0ogma-editor-bottom\0";
 export class ActivityEditor extends Editor {
   private label = "Message";
   private hint = "Enter send · / commands · @ files";
+  /** Lines of the message below the visible rows, from the last render. */
+  private hiddenBelow = 0;
   private above = 0;
   private below = 0;
   private viewportTop = 0;
@@ -79,7 +82,8 @@ export class ActivityEditor extends Editor {
     theme: ConstructorParameters<typeof Editor>[1] = editorTheme,
     options: ConstructorParameters<typeof Editor>[2] = {},
   ) {
-    super(tui, theme, { ...options, paddingX: 1, autocompleteMaxVisible: 5 });
+    // Text starts in the same column as the transcript, past the prompt mark.
+    super(tui, theme, { ...options, paddingX: 3, autocompleteMaxVisible: 5 });
   }
 
   /** Image tokens move and delete whole, like paste markers. */
@@ -89,6 +93,11 @@ export class ActivityEditor extends Editor {
       text,
       this.chips.map((chip) => `[${chip.label}]`),
     );
+  }
+
+  /** Key hints for the status line, with how many lines are hidden below. */
+  getHint() {
+    return `${this.hiddenBelow ? `↓ ${this.hiddenBelow} · ` : ""}${this.hint}`;
   }
 
   setHint(text: string) {
@@ -213,6 +222,7 @@ export class ActivityEditor extends Editor {
       this.sourceRows.push(row);
     const result = this.sourceRows.map((row) => source[row]!);
     const overflowAbove = this.above + start;
+    // One rule above the composer, the horizon; it carries the run's activity.
     if (this.activity) {
       const text = `${this.animated ? frames[this.frame] + " " : ""}${this.activity}${overflowAbove ? ` · ↑ ${overflowAbove}` : ""}`;
       const label = truncateToWidth(text, Math.max(1, width - 4), "");
@@ -224,31 +234,35 @@ export class ActivityEditor extends Editor {
         "",
       );
     } else {
-      const label = truncateToWidth(
-        `${this.label}${overflowAbove ? ` · ↑ ${overflowAbove}` : ""}`,
-        Math.max(0, width - 4),
-        "",
-      );
+      const note = [
+        this.label.replace(/^Message(?: · )?/, ""),
+        overflowAbove ? `↑ ${overflowAbove}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const label = truncateToWidth(note, Math.max(0, width - 4), "");
       result[0] = truncateToWidth(
-        muted("─ ") +
-          accent(label) +
-          muted(` ${"─".repeat(Math.max(0, width - visibleWidth(label) - 3))}`),
+        label
+          ? muted("── ") +
+              accent(label) +
+              muted(
+                ` ${"─".repeat(Math.max(0, width - visibleWidth(label) - 4))}`,
+              )
+          : muted("─".repeat(Math.max(0, width))),
         width,
         "",
       );
     }
-    const overflowBelow = this.below + body.length - end;
-    const hint = `${overflowBelow ? `↓ ${overflowBelow} · ` : ""}${this.hint}`;
-    const rule = this.activity ? working : muted;
-    result[end - start + 1] = rule("─".repeat(Math.max(0, width)));
-    result.splice(
-      end - start + 2,
-      0,
-      muted(truncateToWidth(` ${hint}`, width, "")),
-    );
-    this.sourceRows.splice(end - start + 2, 0, -2);
+    const rows = end - start;
+    // The prompt mark beside the first line of the message.
+    if (start === 0 && rows > 0 && result[1]!.startsWith("   "))
+      result[1] = ` ${accent("›")} ${result[1]!.slice(3)}`;
+    // No bottom rule and no hint row: the hint lives in the status line.
+    result.splice(rows + 1, 1);
+    this.sourceRows.splice(rows + 1, 1);
+    this.hiddenBelow = this.below + body.length - end;
     // Keep the composer anchored below its suggestions; remap mouse rows with it.
-    const completionStart = end - start + 3;
+    const completionStart = rows + 1;
     const completion = result.splice(completionStart);
     const completionRows = this.sourceRows.splice(completionStart);
     result.unshift(...completion);

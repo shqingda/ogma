@@ -154,6 +154,7 @@ export class OgmaView {
             : ""),
         this.preferences.showUsage,
         width,
+        this.editor.getHint(),
       ),
     invalidate() {},
   };
@@ -363,19 +364,18 @@ export class OgmaView {
       ),
     );
     // Image preview, model panels and approvals replace the work area in turn.
+    const panel = () => !!this.modelPanel || !!this.approval;
     const conversation = () =>
-      this.frame.tab === "Conversation" &&
-      !this.imagePreview &&
-      !this.modelPanel &&
-      !this.approval;
+      this.frame.tab === "Conversation" && !this.imagePreview && !panel();
     const workspace = new VStack([
       { component: this.historyHint, shrink: 0, visible: conversation },
+      // The transcript stays in view above menus and approvals, for context.
       {
         component: this.scroll,
         basis: 0,
         grow: 1,
         minSize: 1,
-        visible: conversation,
+        visible: () => this.frame.tab === "Conversation" && !this.imagePreview,
       },
       {
         component: this.scrollToEnd,
@@ -401,17 +401,22 @@ export class OgmaView {
         visible: () =>
           !!this.imagePreview && !this.modelPanel && !this.approval,
       },
+      // Menus and approvals rest on the status line, where the composer was,
+      // so the eye stays at the bottom of the screen.
       {
-        component: this.modelSlot,
+        component: new Container(),
         basis: 0,
         grow: 1,
+        visible: () =>
+          panel() && (this.frame.tab !== "Conversation" || !!this.imagePreview),
+      },
+      {
+        component: this.modelSlot,
         minSize: 1,
         visible: () => !!this.modelPanel && !this.approval,
       },
       {
         component: this.approvalSlot,
-        basis: 0,
-        grow: 1,
         minSize: 1,
         visible: () => !!this.approval,
       },

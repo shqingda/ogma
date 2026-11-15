@@ -204,7 +204,7 @@ export class ModelPanel implements Component {
     this.onInputChange = undefined;
     if (options?.search ?? items.length > 5) {
       this.input = new Input({
-        prompt: "> ",
+        prompt: " › ",
         placeholder: "Search…",
         placeholderStyle: dim,
       });
@@ -329,7 +329,7 @@ export class ModelPanel implements Component {
     this.actions = [];
     this.onInputChange = secret ? undefined : options?.onChange;
     this.list = undefined;
-    this.input = new Input({ prompt: "> " });
+    this.input = new Input({ prompt: " › " });
     this.input.setValue(initial);
     this.cancelValue = options?.cancelValue;
     this.input.focused = true;

@@ -80,7 +80,8 @@ it.each(["history", "live", "manual"] as const)(
       expect(screen()).toContain("**literal tool output**");
       expect(screen()).toContain("Message 1 · part 1/2 · /read 1 PART");
       expect(screen()).not.toContain("complete result:");
-      expect(screen().length).toBeLessThan(18000);
+      // The page is bounded by its text; the margin gutter is layout.
+      expect(screen().replace(/^ +/gm, "").length).toBeLessThan(18000);
       expect(read(2)).toContain(
         "[Output truncated; complete result: /tmp/tool-result.json]",
       );
@@ -106,7 +107,7 @@ it("keeps failed tool output readable and hides ordinary tool details by default
       },
     });
     expect(screen()).toContain("permission denied");
-    expect(screen()).toContain("Failed  shell");
+    expect(screen()).toContain("✗ shell");
     view.setPreferences({ ...defaultTuiPreferences, showToolDetails: true });
     view.showMessages([
       {
@@ -117,7 +118,7 @@ it("keeps failed tool output readable and hides ordinary tool details by default
         timestamp: 1,
       },
     ]);
-    expect(screen()).toContain("Failed  shell");
+    expect(screen()).toContain("✗ shell");
     expect(screen()).toContain("permission denied");
   } finally {
     view.dispose();

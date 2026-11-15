@@ -2,25 +2,28 @@ import { afterEach, expect, it } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import { MessageComponent } from "../packages/tui/src/index.ts";
 import { highlightCode } from "../packages/tui/src/highlight.ts";
-import { setColorScheme, userMessageStyle } from "../packages/tui/src/theme.ts";
+import { accent, setColorScheme } from "../packages/tui/src/theme.ts";
 
 afterEach(() => setColorScheme(false));
 
 const plain = (lines: string[]) =>
   lines.map((line) => stripVTControlCharacters(line).trimEnd()).join("\n");
 
-it("washes user turns, highlights fenced code, and invalidates text and width", () => {
+it("marks user turns in the margin, highlights fenced code, and invalidates text and width", () => {
   const previous = process.env.NO_COLOR;
   delete process.env.NO_COLOR;
   setColorScheme(true);
-  const lightWash = userMessageStyle()!.background;
+  const lightMark = accent("›");
   const lightKeyword = highlightCode("const", "ts");
   const message = new MessageComponent(1, "user", "**Hello** `there`");
   const first = message.render(60);
   expect(message.render(60)).toBe(first);
   expect(plain(first)).not.toContain("YOU");
   expect(plain(first)).toContain("Hello");
-  expect(first.join("\n")).toContain(lightWash);
+  // No full-width wash: a mark in the margin, then the text in its column.
+  expect(first.join("\n")).not.toContain("\x1b[48;");
+  expect(first.join("\n")).toContain(lightMark);
+  expect(plain(first).split("\n")[1]).toMatch(/^ › Hello there/);
   expect(message.render(40)).not.toBe(first);
   message.setText("Changed");
   expect(plain(message.render(40))).toContain("Changed");
@@ -36,14 +39,15 @@ it("washes user turns, highlights fenced code, and invalidates text and width", 
   const code = assistant.render(40).join("\n");
   expect(plain(assistant.render(40))).toContain("const n = 1;");
   expect(code).toContain(lightKeyword);
-  expect(code).not.toContain(lightWash);
+  expect(plain(assistant.render(40))).not.toContain("›");
+  expect(plain(assistant.render(40)).split("\n")[2]).toMatch(
+    /^ {5}const n = 1;/,
+  );
   expect(plain(assistant.render(40))).not.toContain("OGMA");
   setColorScheme(false);
-  expect(userMessageStyle()!.background).not.toBe(lightWash);
+  expect(accent("›")).not.toBe(lightMark);
   message.invalidate();
-  expect(message.render(40).join("\n")).toContain(
-    userMessageStyle()!.background,
-  );
+  expect(message.render(40).join("\n")).toContain(accent("›"));
   assistant.invalidate();
   const darkKeyword = highlightCode("const", "ts");
   expect(darkKeyword).not.toBe(lightKeyword);

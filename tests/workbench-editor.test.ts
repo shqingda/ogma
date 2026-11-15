@@ -39,10 +39,13 @@ it("keeps one horizon, an independent hint and the native hardware cursor", () =
   editor.setHint("Enter send · / commands · @ files");
   editor.setText("中文🙂");
   const lines = editor.render(60);
-  expect(stripVTControlCharacters(lines[0]!)).toContain("Message");
+  // A bare rule above, the prompt mark beside the text, nothing below.
+  expect(stripVTControlCharacters(lines[0]!)).toMatch(/^─{60}$/);
   expect(lines[1]).toContain(CURSOR_MARKER);
-  expect(stripVTControlCharacters(lines.at(-1)!)).toContain("Enter send");
-  expect(stripVTControlCharacters(lines.at(-1)!)).not.toContain("─");
+  expect(stripVTControlCharacters(lines[1]!)).toMatch(/^ › 中文🙂/);
+  expect(lines).toHaveLength(2);
+  // The hint is handed to the status line instead.
+  expect(editor.getHint()).toBe("Enter send · / commands · @ files");
 });
 
 it.each([
@@ -159,11 +162,12 @@ it("preserves editing coordinates, Unicode cursor placement, paste undo and comp
   editor.handleMouse({
     type: "click",
     button: "left",
-    x: 3,
+    // Past the margin and 中 (two columns): between 中 and 文.
+    x: 5,
     y: 1,
     width: 60,
     height: 3,
-    screenX: 3,
+    screenX: 5,
     screenY: 1,
     shift: false,
     alt: false,
@@ -195,7 +199,7 @@ it("does not repaint an unchanged hint and animates only while work is active", 
   expect(stripVTControlCharacters(editor.render(40)[0]!)).not.toBe(resting);
   editor.setActivity();
   expect(vi.getTimerCount()).toBe(0);
-  expect(stripVTControlCharacters(editor.render(40)[0]!)).toContain("Message");
+  expect(stripVTControlCharacters(editor.render(40)[0]!)).toMatch(/^─+$/);
   editor.dispose();
 });
 

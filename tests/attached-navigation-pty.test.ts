@@ -246,7 +246,10 @@ it("navigates sessions, model/defaults, settings, resources and login from the a
     // Only connected providers and the credential-free demo are listed.
     await wait("Offline demo", send("/model\r"));
     send("demo/offline");
-    await wait("Active model: demo/offline", send("\r"));
+    // The transcript stays visible above panels: wait for the panel to close.
+    const chosen = send("\r");
+    await wait("Active model: demo/offline", chosen);
+    await wait("Model saved for new sessions", chosen);
     await wait("/context-window · active", send("/context-window active\r"));
     await wait("applied to this session", send("\x1b[B\r"));
     expect(

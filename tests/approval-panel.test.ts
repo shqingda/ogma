@@ -153,7 +153,8 @@ describe("TUI approval panel", () => {
       for (const width of [36, 60, 100]) {
         terminal.columns = width;
         const lines = view.approvalSlot.render(width);
-        expect(lines.length).toBeLessThanOrEqual(12);
+        // 18 rows less header, composer (horizon + one line), status and a gap.
+        expect(lines.length).toBeLessThanOrEqual(13);
         expect(lines.every((line) => visibleWidth(line) <= width)).toBe(true);
         expect(screen()).toContain("Allow once");
         expect(screen()).toContain("Deny");

@@ -77,11 +77,12 @@ it("keeps completed tool summaries and expands their already received result", (
       name: "read_file",
       result: { text: "PRIVATE DETAIL" },
     });
-    expect(screen()).toContain("Execution · 1 read_file · 1 shell");
-    expect(screen()).toMatch(/Running[^\n]*shell[^\n]*pnpm test/);
+    // A short run shows one row per call: status mark, tool and target.
+    expect(screen()).toMatch(/✓ read_file  src\/a\.ts/);
+    expect(screen()).toMatch(/● shell  pnpm test/);
     expect(screen()).not.toContain("PRIVATE DETAIL");
     view.setPreferences({ ...defaultTuiPreferences, showToolDetails: true });
-    expect(screen()).toMatch(/Done[^\n]*read_file[^\n]*src\/a.ts/);
+    expect(screen()).toMatch(/✓ read_file  src\/a\.ts/);
     expect(screen()).toContain("PRIVATE DETAIL");
     view.setPreferences(defaultTuiPreferences);
     expect(screen()).not.toContain("PRIVATE DETAIL");
@@ -90,7 +91,7 @@ it("keeps completed tool summaries and expands their already received result", (
       name: "shell",
       result: { text: "test failed", isError: true },
     });
-    expect(screen()).toMatch(/Failed[^\n]*shell/);
+    expect(screen()).toMatch(/✗ shell/);
     expect(screen()).toContain("test failed");
   } finally {
     view.dispose();
@@ -152,10 +153,10 @@ it("reconstructs history summaries without inventing missing targets", () => {
     ]);
     expect(screen()).toContain("Read it");
     expect(screen()).not.toContain("YOU");
-    expect(screen()).toContain("Execution · 1 read_file · 1 shell");
-    expect(screen()).toMatch(/Failed[^\n]*shell/);
+    expect(screen()).toMatch(/✓ read_file  src\/a\.ts/);
+    expect(screen()).toMatch(/✗ shell/);
     view.setPreferences({ ...defaultTuiPreferences, showToolDetails: true });
-    expect(screen()).toMatch(/Done[^\n]*read_file[^\n]*src\/a.ts/);
+    expect(screen()).toMatch(/✓ read_file  src\/a\.ts/);
     expect(screen()).not.toContain("undefined");
   } finally {
     view.dispose();
@@ -232,7 +233,7 @@ it("shows one manual tool result and keeps its output when detail preferences ch
         timestamp: 1,
       },
     });
-    expect(screen().match(/Done  shell/g)).toHaveLength(1);
+    expect(screen().match(/✓ shell/g)).toHaveLength(1);
     view.setPreferences(defaultTuiPreferences);
     expect(screen()).toContain("manual-output");
   } finally {
@@ -265,8 +266,8 @@ it("preserves a cancelled tool's status when its saved manual result arrives", (
         timestamp: 1,
       },
     });
-    expect(screen()).toContain("Stopped  shell");
-    expect(screen()).not.toContain("Failed  shell");
+    expect(screen()).toContain("■ shell");
+    expect(screen()).not.toContain("✗ shell");
     expect(screen()).toContain("aborted");
   } finally {
     view.dispose();

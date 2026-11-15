@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import {
   Container,
   Text,
@@ -9,9 +10,8 @@ import {
 } from "./primitives.ts";
 import { Markdown } from "./text/markdown.ts";
 
-const createMarkdown = (
-  ...args: ConstructorParameters<typeof Markdown>
-) => new Markdown(...args);
+const createMarkdown = (...args: ConstructorParameters<typeof Markdown>) =>
+  new Markdown(...args);
 import { presentUserText } from "./image-chips.ts";
 import {
   accent,
@@ -19,7 +19,7 @@ import {
   muted,
   error as errorText,
   markdownTheme as theme,
-  userMessageStyle,
+  working,
 } from "./theme.ts";
 import { sanitize } from "./text.ts";
 const MESSAGE_PAGE_CHARS = 16_000;
@@ -68,8 +68,8 @@ export function stableMarkdownBoundary(text: string) {
 /** Streaming preview: only the tail after the stable boundary is parsed again per delta. */
 class StreamingMarkdown implements Component {
   private prefixText = "";
-  private prefix = createMarkdown("", 1, 0, theme);
-  private tail = createMarkdown("", 1, 0, theme);
+  private prefix = createMarkdown("", 0, 0, theme);
+  private tail = createMarkdown("", 0, 0, theme);
   private blank = true;
   private full = "";
   private last?: { width: number; a: string[]; b: string[]; lines: string[] };
@@ -84,7 +84,7 @@ class StreamingMarkdown implements Component {
     }
     this.tail.setText(text.slice(split));
   }
-  /** Same lines as one Markdown(text, 1, 1): the parts omit vertical padding and this adds it once. */
+  /** Same lines as one Markdown(text, 0, 1): the parts omit vertical padding and this adds it once. */
   render(width: number) {
     const a = this.prefix.render(width),
       b = this.tail.render(width);
@@ -98,7 +98,7 @@ class StreamingMarkdown implements Component {
       ? []
       : content.length
         ? [pad, ...content, pad]
-        : createMarkdown(this.full, 1, 1, theme).render(width);
+        : createMarkdown(this.full, 0, 1, theme).render(width);
     this.last = { width, a, b, lines };
     return lines;
   }
@@ -140,6 +140,9 @@ export class MessageComponent implements Component {
   private body = new Container();
   private live?: StreamingMarkdown;
   private rendered?: { width: number; lines: string[] };
+  /** When a live tool call started and finished, for its elapsed time. */
+  private startedAt?: number;
+  private endedAt?: number;
 
   readonly streaming: boolean;
   constructor(
@@ -159,6 +162,7 @@ export class MessageComponent implements Component {
   ) {
     this.text = role === "tool" ? sanitize(text) : text;
     this.streaming = streaming;
+    if (options.tool?.state === "Running") this.startedAt = Date.now();
   }
   setText(text: string) {
     const next = this.role === "tool" ? sanitize(text) : text;
@@ -178,6 +182,7 @@ export class MessageComponent implements Component {
       this.options.details = true;
     }
     if (this.options.tool) this.options.tool.state = state;
+    if (this.startedAt !== undefined) this.endedAt ??= Date.now();
     this.setText(text);
     this.dirty = true;
   }
@@ -243,6 +248,7 @@ export class MessageComponent implements Component {
     if (!this.dirty && this.rendered?.width === width)
       return this.rendered.lines;
     if (this.rendered && this.rendered.width !== width) this.dirty = true;
+    const inner = Math.max(1, width - MARGIN - 1);
     if (this.dirty) {
       this.body.clear();
 
@@ -260,39 +266,28 @@ export class MessageComponent implements Component {
               (this.page + 1) * MESSAGE_PAGE_CHARS,
             );
       if (this.options.tool) {
-        const { name, target, state } = this.options.tool;
-        this.body.addChild(
-          new Text(
-            muted(
-              truncateToWidth(
-                sanitize(`${state}  ${name}${target ? `  ${target}` : ""}`),
-                Math.max(1, width - 2),
-              ),
-            ),
-            1,
-            0,
-          ),
-        );
+        const lines = [this.toolRow(width)];
         if (!this.options.details) {
-          if (state === "Failed")
-            this.body.addChild(
-              new Text(
+          if (this.options.tool.state === "Failed" && this.text.trim())
+            lines.push(
+              ...new Text(
                 errorText(
                   sanitize(this.text.slice(0, 200)).replace(/[\r\n]+/g, " "),
                 ),
-                3,
                 0,
-              ),
+                0,
+              )
+                .render(Math.max(1, inner - 2))
+                .map((line) => " ".repeat(MARGIN + 2) + line),
             );
           this.dirty = false;
-          const lines = this.body.render(width);
           this.rendered = { width, lines };
           return lines;
         }
       }
       if (this.options.label && !this.options.tool)
-        this.body.addChild(new Text(muted(sanitize(this.options.label)), 1, 0));
-      if (this.role === "tool") this.body.addChild(new Text(muted(text), 1, 1));
+        this.body.addChild(new Text(muted(sanitize(this.options.label)), 0, 0));
+      if (this.role === "tool") this.body.addChild(new Text(muted(text), 0, 1));
       else if (this.streaming) {
         this.live ??= new StreamingMarkdown();
         this.live.setText(sanitize(text));
@@ -302,15 +297,7 @@ export class MessageComponent implements Component {
           this.role === "user"
             ? presentUserText(sanitize(text)).text
             : sanitize(text);
-        this.body.addChild(
-          createMarkdown(
-            body,
-            1,
-            1,
-            theme,
-            this.role === "user" ? userMarkdownStyle() : undefined,
-          ),
-        );
+        this.body.addChild(createMarkdown(body, 0, 1, theme));
       }
       if (this.streaming && this.text.length > MESSAGE_PAGE_CHARS) {
         this.body.addChild(
@@ -318,7 +305,7 @@ export class MessageComponent implements Component {
             muted(
               "Streaming preview · full response is available when the turn finishes",
             ),
-            1,
+            0,
             0,
           ),
         );
@@ -328,16 +315,50 @@ export class MessageComponent implements Component {
             muted(
               `Message ${this.number} · part ${this.page + 1}/${this.pages} · /read ${this.number} PART`,
             ),
-            1,
+            0,
             1,
           ),
         );
       }
       this.dirty = false;
     }
-    const lines = this.body.render(width);
+    // One blank line above each message, none below, so turns sit one line apart.
+    const rendered = this.body.render(inner);
+    let first = 0,
+      last = rendered.length;
+    while (first < last && isBlank(rendered[first]!)) first++;
+    while (last > first && isBlank(rendered[last - 1]!)) last--;
+    const body = ["", ...rendered.slice(first, last)];
+    const gutter = " ".repeat(MARGIN);
+    // The speaker's mark sits in the margin beside the first line of text.
+    let marked = this.role !== "user";
+    const lines = body.map((line) => {
+      if (!marked && !isBlank(line)) {
+        marked = true;
+        return ` ${accent("›")} ${line}`;
+      }
+      return gutter + line;
+    });
+    // An expanded tool call: its row, then the output below it.
+    if (this.options.tool) lines.splice(0, 1, this.toolRow(width));
     this.rendered = { width, lines };
     return lines;
+  }
+  /** One muted line: status in the margin, then the tool, its target and how long it took. */
+  private toolRow(width: number) {
+    const { name, target, state } = this.options.tool!;
+    const ms =
+      this.startedAt !== undefined && state !== "Running"
+        ? (this.endedAt ?? Date.now()) - this.startedAt
+        : 0;
+    // Instant calls show no time: a column of 0.0s says nothing.
+    const elapsed = ms >= 100 ? formatElapsed(ms) : "";
+    const tail = [target, elapsed].filter(Boolean).join("  ");
+    const row = truncateToWidth(
+      sanitize(`${name}${tail ? `  ${tail}` : ""}`),
+      Math.max(1, width - MARGIN - 1),
+    );
+    return ` ${toolMark(state)} ${muted(row)}`;
   }
   invalidate() {
     this.dirty = true;
@@ -345,13 +366,25 @@ export class MessageComponent implements Component {
   }
 }
 
-function userMarkdownStyle() {
-  const style = userMessageStyle();
-  if (!style) return;
-  return {
-    color: (content: string) => style.foreground + content + "\x1b[39m",
-    bgColor: (content: string) => style.background + content + "\x1b[49m",
-  };
+const MARGIN = 3;
+const isBlank = (line: string) => !stripVTControlCharacters(line).trim();
+/** Tool calls in a group shown one per line before the finished ones fold. */
+const GROUP_ROWS = 6;
+
+function toolMark(state: string) {
+  if (state === "Running") return working("●");
+  if (state === "Failed") return errorText("✗");
+  if (state === "Done") return muted("✓");
+  if (state === "Stopped") return muted("■");
+  return muted("?");
+}
+
+/** 0.4s, 12s, 3m 05s. */
+export function formatElapsed(ms: number) {
+  if (ms < 10_000) return `${(Math.max(0, ms) / 1000).toFixed(1)}s`;
+  if (ms < 60_000) return `${Math.round(ms / 1000)}s`;
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
 export class ExecutionGroup implements Component {
@@ -376,26 +409,36 @@ export class ExecutionGroup implements Component {
   render(width: number) {
     if (this.messages.length === 1)
       return ["", ...this.messages[0]!.render(width)];
-    const counts = new Map<string, number>();
-    for (const message of this.messages) {
-      const name = message.toolName ?? "tool";
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    const summary = [...counts]
-      .map(([name, count]) => `${count} ${name}`)
-      .join(" · ");
-    const lines = [
-      "",
-      muted(
-        truncateToWidth(
-          ` ${this.expanded ? "▾" : "▸"} Execution · ${summary}`,
-          width,
-        ),
-      ),
-    ];
     this.rows = [];
+    const lines = [""];
+    // A short run shows every call; a long one folds the finished calls into a count.
+    const folded = this.messages.length > GROUP_ROWS;
+    if (folded || this.expanded) {
+      const counts = new Map<string, number>();
+      for (const message of this.messages) {
+        const name = message.toolName ?? "tool";
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+      }
+      const states = this.messages.map((message) => message.toolState);
+      const state = states.includes("Running")
+        ? "Running"
+        : states.includes("Failed")
+          ? "Failed"
+          : "Done";
+      const summary = [...counts]
+        .map(([name, count]) => `${count} ${name}`)
+        .join(" · ");
+      lines.push(
+        ` ${toolMark(state)} ${muted(
+          truncateToWidth(
+            `${this.messages.length} tool calls ${this.expanded ? "▾" : "▸"} ${summary}`,
+            Math.max(1, width - MARGIN - 1),
+          ),
+        )}`,
+      );
+    }
     for (const message of this.messages) {
-      if (!this.expanded && message.toolState === "Done") continue;
+      if (folded && !this.expanded && message.toolState === "Done") continue;
       const start = lines.length;
       lines.push(...message.render(width));
       this.rows.push({ start, end: lines.length, message });
@@ -415,7 +458,7 @@ export class ExecutionGroup implements Component {
     if (event.y === 0) return { handled: true };
     if (this.messages.length === 1)
       return this.messages[0]!.handleMouse({ ...event, y: event.y - 1 });
-    if (event.y === 1) {
+    if (event.y === 1 && (this.expanded || this.messages.length > GROUP_ROWS)) {
       this.setDetails(!this.expanded);
       this.refresh();
       return { handled: true, focus: true };

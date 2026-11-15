@@ -5,7 +5,7 @@ import {
 } from "../packages/provider/src/settings.ts";
 import { authenticationUrl } from "../packages/tui/src/auth-browser.ts";
 import { MessageComponent } from "../packages/tui/src/index.ts";
-import { userMessageStyle } from "../packages/tui/src/theme.ts";
+import { accent } from "../packages/tui/src/theme.ts";
 import type { ProviderModel } from "../packages/provider/src/types.ts";
 import {
   openModelControl,
@@ -209,7 +209,7 @@ it("recognizes the device-code URL used by xAI authorization", () => {
     }),
   ).toBe("https://auth.example.com/login");
 });
-it("draws user turns on a neutral bar without role headings", () => {
+it("marks user turns in the margin without role headings", () => {
   const previous = process.env.NO_COLOR;
   delete process.env.NO_COLOR;
   try {
@@ -228,9 +228,10 @@ it("draws user turns on a neutral bar without role headings", () => {
     expect(a).toContain("[Image #1]");
     expect(a).not.toContain("/tmp/shot.png");
     expect(a).not.toContain("YOU");
-    expect(a).toContain(userMessageStyle()!.background);
+    expect(a).toContain(accent("›"));
+    expect(a).not.toContain("\x1b[48;");
     expect(b).not.toContain("OGMA");
-    expect(b).not.toContain(userMessageStyle()!.background);
+    expect(b).not.toContain("›");
   } finally {
     if (previous === undefined) delete process.env.NO_COLOR;
     else process.env.NO_COLOR = previous;
