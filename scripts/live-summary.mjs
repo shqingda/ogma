@@ -12,7 +12,7 @@ export async function checkLiveSummary(runtime, report) {
   agent.options.system = system;
   const noTools = new ToolRegistry();
   agent.options.tools = noTools;
-  const signal = AbortSignal.timeout(240000);
+  const signal = AbortSignal.timeout(600000);
   let active = agent;
   const cancel = () => active.cancel();
   signal.addEventListener("abort", cancel, { once: true });

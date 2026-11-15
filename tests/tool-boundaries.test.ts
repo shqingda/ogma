@@ -164,13 +164,34 @@ it("reports truncated file reads and still allows reading later lines", async ()
   expect(first.isError).not.toBe(true);
   expect(first.data).toMatchObject({ totalLines: 2, truncated: true });
   expect(first.text).toContain("File output truncated");
+  expect(first.text).toContain(
+    "truncated.]\n[Lines 1-1 of 2; 1 more. Use offset=2 to continue.]\n1: x",
+  );
   const last = await invoke("read_file", {
     path: "long.txt",
     offset: 2,
     limit: 1,
   });
-  expect(last.text).toBe("2: Last line");
+  expect(last.text).toBe("2: Last line\n[End of file: 2 lines.]");
   expect(last.data).toMatchObject({ totalLines: 2, truncated: false });
+});
+
+it("says whether a read reached the end of the file", async () => {
+  const { cwd, invoke } = await fixture("auto");
+  await writeFile(join(cwd, "three.txt"), "a\nb\nc\n");
+  const read = (args: object) =>
+    invoke("read_file", { path: "three.txt", ...args });
+  // Short of the limit: the end is plain, and the final newline is no line.
+  expect((await read({})).text).toBe("1: a\n2: b\n3: c\n4: ");
+  expect((await read({ limit: 3 })).text).toBe(
+    "1: a\n2: b\n3: c\n[End of file: 3 lines.]",
+  );
+  expect((await read({ limit: 2 })).text).toBe(
+    "1: a\n2: b\n[Lines 1-2 of 3; 1 more. Use offset=3 to continue.]",
+  );
+  expect((await read({ offset: 3, limit: 1 })).text).toBe(
+    "3: c\n[End of file: 3 lines.]",
+  );
 });
 
 it("indexing and cached search exclude sensitive resources and path aliases", async () => {

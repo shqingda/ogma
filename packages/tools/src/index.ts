@@ -68,16 +68,30 @@ export function codingPlugin(options: {
             options.reviewReads?.(),
           );
           const lines = (await readTextFile(p, ctx.signal)).split("\n");
-          const text = lines
-            .slice(offset - 1, offset - 1 + limit)
-            .map((s, i) => `${offset + i}: ${s}`)
-            .join("\n");
+          const shown = lines.slice(offset - 1, offset - 1 + limit);
+          const text = shown.map((s, i) => `${offset + i}: ${s}`).join("\n");
           const truncated = text.length > 60_000;
+          // Say where the file ends: a read that stops at `limit` cannot tell
+          // the model on its own whether lines remain. A final newline does
+          // not count as a line.
+          const total =
+            lines.length > 1 && lines.at(-1) === ""
+              ? lines.length - 1
+              : lines.length;
+          const end = offset - 1 + shown.length;
+          const where =
+            end < total
+              ? `[Lines ${offset}-${end} of ${total}; ${total - end} more. Use offset=${end + 1} to continue.]`
+              : shown.length === limit && offset <= total
+                ? `[End of file: ${total} lines.]`
+                : "";
           return {
+            // Truncated output loses its tail, so the note goes first there.
             text: truncated
               ? "[File output truncated; read smaller line ranges. Very long lines may still be truncated.]\n" +
+                (where && where + "\n") +
                 text.slice(0, 60_000)
-              : text,
+              : text + (where && "\n" + where),
             data: { path: p, totalLines: lines.length, truncated },
           };
         },

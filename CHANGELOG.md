@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `read_file` says where the file ends: `[Lines 1-200 of 950; 750 more. Use offset=201 to continue.]` when lines remain, and `[End of file: N lines.]` when a read stops exactly at its limit. A final newline no longer counts as a line in these notes.
 - Native programmatic tool calling: on Anthropic's API with a supported model (the Claude 5 family, Opus 4.5+ and Sonnet 4.5+; not Haiku 4.5), codemode runs in Anthropic's own code execution, which calls Ogma's tools directly; Ogma's QuickJS codemode is left out of those requests. Other providers, other models and custom base URLs keep Ogma's codemode. `codemode.engine` in `~/.ogma/config.json` chooses: `auto` (default: the provider's when it has one, otherwise Ogma's), `native` (the provider's or none) or `local` (always Ogma's). Code execution container time is billed by Anthropic separately and is not in Ogma's cost estimate. Runs the user interrupts, and history shown to another provider or engine, are replayed as ordinary tool calls and text.
 - Context estimates calibrate per model from the prompt tokens each provider reports, so Chinese and code no longer overestimate by the conservative factor once a reply has arrived. `/context` names the method (`conservative-heuristic` or `calibrated-heuristic`).
 - Spend is recorded across sessions and restarts. `budget.dailyUsd` and `budget.monthlyUsd` in `~/.ogma/config.json` stop new model calls at the cap; `/status` shows today's and this month's spend.
