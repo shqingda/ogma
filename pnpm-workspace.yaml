@@ -13,5 +13,3 @@ overrides:
 allowBuilds:
   esbuild: true
   node-pty: true
-  "@google/genai": false
-  protobufjs: false
