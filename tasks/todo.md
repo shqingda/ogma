@@ -1,5 +1,32 @@
 # 当前切片
 
+## 2026-11-16 · 交接
+
+main 最新提交 `ba1cb7c`，已推送。工作区除本文件、TODO.md、tasks/plan.md 的记录更新外无改动。
+
+本轮已完成（均已提交推送）：
+
+- `51a0d75` 原生 PTC、持久花费账本与日/月上限、跨 provider 回退、`/worktree`、减少动画模式。
+- `6db8a44` `read_file` 末尾说明文件是否结束；`pnpm check:live-summary` 用 xAI grok-4.7 通过（F6）。
+- `ba1cb7c` Kimi Code 与 GitHub Copilot 订阅登录、模型刷新（C6b、C7c），离线测试 10 项。
+
+下一批（用户已决定全部要做，未开始，详见 TODO「暂缓增强」M1–M4）：
+
+1. M1 插件市场，只做 skills/MCP。开工前须与用户确认索引来源、版本固定、信任与卸载流程。
+2. M2 会话懒加载。
+3. M3 Codebase 语义索引，默认关闭。开工前须确认嵌入来源；新增第三方库须先经用户同意。
+4. M4 多会话回收：只释放不活跃会话的内存，不删除会话。用户已确认要做。
+
+已放弃并从活动文档删除：云配置同步、公开商店、`--plain`、footprint/PSS 全矩阵、全异常矩阵、完整辅助技术专项。`docs/history`、`docs/validation` 中的历史提及未改（是否清理未确认）；`docs/specs/shared-memory-soak.md` 的 footprint/PSS 是现有 soak 基准的测量方法，保留。
+
+未验证 / 未确认：
+
+- Kimi Code、GitHub Copilot 真实账号登录，模型在线刷新，原生 PTC、回退、预算的真实调用：未验证（归入 R1）。
+- `tests/attached-workflows-pty.test.ts` 全量运行偶发失败一次，单独运行通过；原因未确认。
+- 旧候选 `b675fc1` 已过时，R1 须重新出候选。
+
+约束（继续有效）：不得实测 Claude、Gemini 账号（易封号），测试用假 fetch 且拒绝意外 URL；只在用户要求时提交；`pnpm-workspace.yaml` 改动必须提交；新增第三方库须先经用户同意；性能不得慢于 pi-tui 的 p50/p95。
+
 ## 2026-11-08 · 候选之后的工作区改动
 
 本批开发已收口，改动保留在工作区，尚未进入 `3674c4b9` 安装包。未发布或替换现有安装；真实订阅及人工终端验收仍待完成。本批不再追加功能。

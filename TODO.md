@@ -46,7 +46,7 @@
 
 ## 最终候选
 
-- [ ] R1 改名后的本地候选 `b675fc1`（`ogma-0.4.0`）已通过安装、发布和升级检查，待用该包完成真实账号闭环。见[候选记录](docs/validation/candidate-20261112.md)；改名前的候选记录在[发布准备](docs/release-readiness.md)。
+- [ ] R1 真实账号闭环。旧候选 `b675fc1`（`ogma-0.4.0`）已落后于 main（之后有 51a0d75、6db8a44、ba1cb7c），须重新生成候选并跑 `pnpm check:release`，再由用户用真实账号验收；含 Kimi Code、GitHub Copilot 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。见[候选记录](docs/validation/candidate-20261112.md)；改名前的候选记录在[发布准备](docs/release-readiness.md)。
 - [x] B1 本地 `pnpm ci:check` 预检入口；Actions 仅在明确确定发版时使用。
 
 所有 GitHub Actions（含自动测试）仅在明确确定发版时执行。
@@ -127,4 +127,9 @@ codemode
 
 2026-11-15 完成：原生 PTC（Anthropic programmatic tool calling，`codemode.engine` auto/native/local，对方不支持时回退 Ogma 自己的 codemode）、按 provider 回报校准的 token 估算（不引入 tokenizer 库）、持久花费账本与日/月上限（`budget`，/status 显示）、自动跨 provider 回退（`fallback`）、`/worktree`（创建/列出，不在进程内切换工作区）、减少动画模式。
 
-仍不做：云配置同步、资源市场、公开商店（都需要服务端）；语义索引扩张（需要嵌入模型与索引基础设施）；大历史分页与多会话回收、footprint/PSS 全矩阵、全异常矩阵（有性能或故障证据再开）；完整辅助技术专项（屏幕阅读器实测需要真实设备与用户）。
+下一批（2026-11-16 用户决定，未开始）：
+
+- [ ] M1 插件市场：只做 skills 与 MCP。待定：索引来源（git 仓库 / URL / 自建索引文件）、版本固定方式、信任与卸载流程。不需要服务端。
+- [ ] M2 会话懒加载（原称“大历史分页”）：打开长会话只加载最近一段消息，向上滚动时按需从 SQLite 读取更早部分。性能不得慢于 pi-tui 的 p50/p95。
+- [ ] M3 Codebase 语义索引：默认关闭。待定：嵌入来源（云 API 或本地模型）；新增第三方库必须先经用户同意。
+- [ ] M4 多会话回收（2026-11-16 用户确认要做）：释放已打开但不活跃会话的内存状态（Agent 对象、上下文缓存、渲染行），会话数据留在 SQLite，切回时重新加载。不删除会话。
