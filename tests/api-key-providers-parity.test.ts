@@ -67,7 +67,13 @@ const compatOf = (model: { compat?: object }) =>
   model.compat as ChatCompat | undefined;
 
 /** Providers with parity tests of their own (sign-ins, threads, Gemini). */
-const TESTED_ELSEWHERE = new Set(["anthropic", "google", "openai", "xai"]);
+const TESTED_ELSEWHERE = new Set([
+  "anthropic",
+  "google",
+  "openai",
+  "xai",
+  "github-copilot",
+]);
 const services = Object.keys(builtinProviders).filter(
   (id) => !TESTED_ELSEWHERE.has(id),
 );
@@ -453,6 +459,7 @@ describe("API-key services", () => {
         ambientSource: "ZHIPU_API_KEY",
       });
       expect(providers.find((p) => p.id === "kimi-coding")?.methods).toEqual([
+        { id: "oauth", label: "Sign in with Kimi Code" },
         { id: "api_key", label: "Sign in with an API key" },
       ]);
     } finally {
@@ -715,34 +722,6 @@ describe("Chat Completions dialects", () => {
       },
     });
     expect(ogma.end).toMatchObject({ type: "error" });
-  });
-
-  it("explains that a saved Kimi account sign-in is not supported", async () => {
-    const credentials = new InMemoryCredentialStore();
-    await credentials.modify("kimi-coding", async () => ({
-      type: "oauth",
-      access: "a",
-      refresh: "r",
-      expires: Date.now() + 60_000,
-    }));
-    const events: TransportEvent[] = [];
-    for await (const event of streamBuiltin({
-      model: builtinModels("kimi-coding")[0] as unknown as ChatModel,
-      messages: [user("hi")],
-      credentials,
-      maxTokens: 1024,
-      env: {},
-    }))
-      events.push(event);
-    expect(events).toEqual([
-      expect.objectContaining({
-        type: "error",
-        error: expect.objectContaining({
-          errorMessage:
-            "Ogma does not support Kimi For Coding account sign-in. Use a Kimi API key: run /login, or set KIMI_API_KEY.",
-        }),
-      }),
-    ]);
   });
 });
 

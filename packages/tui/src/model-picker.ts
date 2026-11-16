@@ -223,7 +223,7 @@ export async function openModelPicker(
           Promise.resolve(options.onCredentialsChanged?.(provider.id, "login")),
         );
         panel.progress("Credential saved. Refreshing model catalog…");
-        const error = await wait(catalog.refresh(provider.id, signal));
+        const error = await wait(catalog.refresh(provider.id, signal, false));
         warning = error
           ? `Credential saved; model refresh failed: ${error}. Showing cached models.`
           : `Credential saved in ${owner}. Model access is checked when used.`;

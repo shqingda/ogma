@@ -16,7 +16,8 @@ import {
 } from "./settings.ts";
 import { endpointModel } from "./endpoint.ts";
 import { login as ownLogin } from "./auth.ts";
-import { builtinModel, builtinModels } from "./models.ts";
+import { builtinModel, builtinModels, setDiscoveredModels } from "./models.ts";
+import { discoverModels, readDiscovered, saveDiscovered } from "./discovery.ts";
 import {
   anthropicEnvSource,
   builtinProviders,
@@ -170,25 +171,77 @@ export class ProviderCatalog {
         a.name.localeCompare(b.name),
     );
   }
+  private discoveredLoaded?: Promise<void>;
+  /** Loads the models earlier refreshes found; once per catalog. */
+  loadDiscovered() {
+    return (this.discoveredLoaded ??= readDiscovered(this.home).then((saved) =>
+      setDiscoveredModels(Object.values(saved).flatMap((s) => s.models)),
+    ));
+  }
   async available(provider?: string): Promise<ModelChoice[]> {
     if (provider !== undefined && !isOwn(provider)) return [];
-    return builtinModels(provider).map((m: ProviderModel) => ({
-      provider: m.provider,
-      id: m.id,
-      name: m.name,
-      capabilities: modelCapabilities(m),
-    }));
+    await this.loadDiscovered();
+    // A Copilot sign-in lists the models the account may use.
+    let copilot: Set<string> | undefined;
+    // Saved at sign-in and refresh, so browsing never reads the Keychain.
+    if (provider === undefined || provider === "github-copilot") {
+      const ids = (await readDiscovered(this.home))["github-copilot"]
+        ?.available;
+      if (Array.isArray(ids)) copilot = new Set(ids);
+    }
+    return builtinModels(provider)
+      .filter(
+        (m) => !copilot || m.provider !== "github-copilot" || copilot.has(m.id),
+      )
+      .map((m: ProviderModel) => ({
+        provider: m.provider,
+        id: m.id,
+        name: m.name,
+        capabilities: modelCapabilities(m),
+      }));
   }
-  /** Model lists are Ogma's own table; there is nothing to fetch. */
-  async refresh(_provider: string, signal: AbortSignal) {
+  /**
+   * Asks the provider for its models with the saved credential, keeping
+   * those the table lacks. `online` false (after a login) only reloads.
+   * Returns a warning, or undefined.
+   */
+  async refresh(provider: string, signal: AbortSignal, online = true) {
     signal.throwIfAborted();
-    return undefined as string | undefined;
+    if (!online || !isOwn(provider)) return undefined as string | undefined;
+    try {
+      if (provider === "github-copilot") {
+        // Copilot's list comes with its token; renew both.
+        const oauth = builtinProviders[provider]!.oauth!;
+        const renewed = await this.credentials.modify(
+          provider,
+          async (current) =>
+            current?.type === "oauth"
+              ? await oauth.refresh(current, signal)
+              : undefined,
+          { signal },
+        );
+        await this.saveCopilotModels(
+          renewed?.type === "oauth" ? renewed.availableModelIds : undefined,
+        );
+        return undefined;
+      }
+      const models = await discoverModels(provider, this.credentials, signal);
+      const saved = await readDiscovered(this.home);
+      saved[provider] = { fetchedAt: Date.now(), models };
+      await saveDiscovered(this.home, saved);
+      setDiscoveredModels(Object.values(saved).flatMap((s) => s.models));
+      this.discoveredLoaded = Promise.resolve();
+      return undefined;
+    } catch (error) {
+      signal.throwIfAborted();
+      return error instanceof Error ? error.message : String(error);
+    }
   }
   async login(provider: string, type: AuthType, interaction: AuthInteraction) {
     if (!isOwn(provider)) throw new Error(`Unknown provider ${provider}`);
     if (provider === "anthropic" && type === "oauth")
       throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
-    await ownLogin(
+    const credential = await ownLogin(
       builtinProviders[provider]!,
       type,
       interaction,
@@ -197,11 +250,28 @@ export class ProviderCatalog {
         deviceId: await installationId(this.home),
       },
     );
+    if (provider === "github-copilot")
+      await this.saveCopilotModels(
+        credential.type === "oauth" ? credential.availableModelIds : undefined,
+      );
+  }
+  /** Remembers which Copilot models the account may use; undefined forgets. */
+  private async saveCopilotModels(ids: unknown) {
+    const saved = await readDiscovered(this.home);
+    if (Array.isArray(ids) && ids.every((id) => typeof id === "string"))
+      saved["github-copilot"] = {
+        fetchedAt: Date.now(),
+        models: [],
+        available: ids,
+      };
+    else delete saved["github-copilot"];
+    await saveDiscovered(this.home, saved);
   }
   /** Forgets the saved credential; environment keys are left alone. */
   async logout(provider: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     await this.credentials.delete(provider, { signal });
+    if (provider === "github-copilot") await this.saveCopilotModels(undefined);
   }
   readPreferences() {
     return this.preferences.read();
@@ -236,6 +306,7 @@ export class ProviderCatalog {
         source: "catalog" as const,
         unknown: [],
       };
+    await this.loadDiscovered();
     const selected = isOwn(provider)
       ? builtinModel(provider, model)
       : undefined;

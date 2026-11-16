@@ -906,6 +906,8 @@ export class Runtime {
       !selection.baseUrl && this.plugins.providers.get(selection.provider);
     if (custom) return custom();
     const { createProvider } = await import("../../provider/src/index.ts");
+    // Models found by an earlier /model refresh resolve like table ones.
+    await this.providerCatalog().loadDiscovered();
     return await createProvider({
       ...selection,
       codemode: this.codemodeEngine,

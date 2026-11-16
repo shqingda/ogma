@@ -426,8 +426,8 @@ export class AttachedNavigation {
             this.view.notice("Sign-in saved in the local credential store.");
             this.selected(id);
           },
-          refresh: async (provider, signal) => {
-            const warning = await local.refresh(provider, signal);
+          refresh: async (provider, signal, online) => {
+            const warning = await local.refresh(provider, signal, online);
             signal.throwIfAborted();
             await this.request("providers.reload");
             return warning;
