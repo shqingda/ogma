@@ -3,19 +3,13 @@
 // with a different API still goes through pi-ai. Anthropic takes API keys
 // only: Claude subscription sign-in is refused (see resolveAnthropicAuth).
 // The OpenAI-compatible services and MiniMax (Anthropic Messages) take API
-// keys only, as in pi-ai. Kimi For Coding and GitHub Copilot also take their
-// subscription sign-ins, as pi-ai does; both use the vendor's own client IDs
-// (see oauth/kimi.ts and oauth/github-copilot.ts).
+// keys only, as in pi-ai. Kimi For Coding also takes its subscription sign-in,
+// using the vendor's own client ID (see oauth/kimi.ts).
 import { authError, resolveApiKey, type ProviderAuth } from "./auth.ts";
 import { openaiChatGPTOAuth } from "./oauth/openai-chatgpt.ts";
 import { xaiOAuth } from "./oauth/xai.ts";
 import { openRouterOAuth } from "./oauth/openrouter.ts";
 import { kimiOAuth } from "./oauth/kimi.ts";
-import {
-  copilotBaseUrl,
-  copilotDynamicHeaders,
-  githubCopilotOAuth,
-} from "./oauth/github-copilot.ts";
 import { builtinModels } from "./models.ts";
 import {
   RESPONSES_API,
@@ -225,18 +219,6 @@ export const builtinProviders: Readonly<Record<string, BuiltinProvider>> = {
     apis: OPENCODE_APIS,
     apiKey: { name: "OpenCode API key", envVars: ["OPENCODE_API_KEY"] },
   },
-  "github-copilot": {
-    id: "github-copilot",
-    name: "GitHub Copilot",
-    apis: [ANTHROPIC_API, CHAT_COMPLETIONS_API, RESPONSES_API],
-    apiKey: {
-      name: "GitHub Copilot token",
-      envVars: ["COPILOT_GITHUB_TOKEN"],
-    },
-    oauth: githubCopilotOAuth(
-      () => new Set(builtinModels("github-copilot").map((model) => model.id)),
-    ),
-  },
   "minimax-cn": {
     id: "minimax-cn",
     name: "MiniMax CN",
@@ -418,23 +400,6 @@ export async function* streamBuiltin(
         headers: { ...model.headers, "x-opencode-session": request.sessionId },
       }),
     };
-  // Copilot serves each account at the endpoint its token names, and wants
-  // the editor's headers plus who started the request.
-  if (model.provider === "github-copilot") {
-    const token = "apiKey" in auth ? auth.apiKey : auth.bearer;
-    auth = { bearer: token };
-    request = {
-      ...request,
-      model: (model = {
-        ...model,
-        baseUrl: copilotBaseUrl(token),
-        headers: {
-          ...model.headers,
-          ...copilotDynamicHeaders(request.messages),
-        },
-      }),
-    };
-  }
   if (model.api === ANTHROPIC_API) {
     yield* streamAnthropic({
       ...request,

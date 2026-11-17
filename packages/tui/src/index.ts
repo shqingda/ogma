@@ -1115,6 +1115,7 @@ export class OgmaView {
     this.errorMessage = clean;
     this.inputError.setText(raw ? errorText(raw) : "");
     if (raw) this.phase = "Failed";
+    else if (this.phase === "Failed" && !this.busy) this.phase = "Ready";
     this.tui.requestRender();
   }
   closeModelPanel() {
@@ -1802,11 +1803,11 @@ export class OgmaView {
       }
       if (event.data.status === "completed" && this.preferences.completionBell)
         this.tui.terminal.write("\x07");
-    } else if (event.type === "notice")
-      this.notice(String(event.data.text ?? ""));
-    this.updateFooter();
-    if (!["text.delta", "thinking.delta"].includes(event.type))
-      this.options.onStateChange?.();
+    } else if (event.type === "notice") this.notice(String(event.data.text ?? ""));
+    const isDelta =
+      event.type === "text.delta" || event.type === "thinking.delta";
+    if (!isDelta || this.activity !== this.phase) this.updateFooter();
+    if (!isDelta) this.options.onStateChange?.();
     if (
       ["tool.end", "run.end", "steering.applied"].includes(event.type) &&
       this.visible &&

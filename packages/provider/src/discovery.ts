@@ -210,8 +210,6 @@ type Saved = Record<
   {
     fetchedAt: number;
     models: ProviderModel[];
-    /** GitHub Copilot: the models the signed-in account may use. */
-    available?: string[];
   }
 >;
 

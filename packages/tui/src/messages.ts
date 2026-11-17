@@ -72,20 +72,26 @@ class StreamingMarkdown implements Component {
   private tail = createMarkdown("", 0, 0, theme);
   private blank = true;
   private full = "";
+  private dirty = false;
   private last?: { width: number; a: string[]; b: string[]; lines: string[] };
   setText(text: string) {
+    if (this.full === text) return;
     this.full = text;
     this.blank = !text.trim();
-    const split = stableMarkdownBoundary(text);
-    const prefix = text.slice(0, split);
-    if (prefix !== this.prefixText) {
-      this.prefixText = prefix;
-      this.prefix.setText(prefix);
-    }
-    this.tail.setText(text.slice(split));
+    this.dirty = true;
   }
   /** Same lines as one Markdown(text, 0, 1): the parts omit vertical padding and this adds it once. */
   render(width: number) {
+    if (this.dirty) {
+      this.dirty = false;
+      const split = stableMarkdownBoundary(this.full);
+      const prefix = this.full.slice(0, split);
+      if (prefix !== this.prefixText) {
+        this.prefixText = prefix;
+        this.prefix.setText(prefix);
+      }
+      this.tail.setText(this.full.slice(split));
+    }
     const a = this.prefix.render(width),
       b = this.tail.render(width);
     if (this.last?.width === width && this.last.a === a && this.last.b === b)
@@ -103,6 +109,7 @@ class StreamingMarkdown implements Component {
     return lines;
   }
   invalidate() {
+    this.dirty = true;
     this.last = undefined;
     this.prefix.invalidate();
     this.tail.invalidate();

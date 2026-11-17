@@ -442,10 +442,7 @@ export function buildResponsesRequest(request: ResponsesRequest): {
         summary: "auto",
       };
       body.include = ["reasoning.encrypted_content"];
-    } else if (
-      model.provider !== "github-copilot" &&
-      model.thinkingLevelMap?.off !== null
-    )
+    } else if (model.thinkingLevelMap?.off !== null)
       body.reasoning = { effort: model.thinkingLevelMap?.off ?? "none" };
     if (model.provider === "xai")
       body.include = ["reasoning.encrypted_content"];

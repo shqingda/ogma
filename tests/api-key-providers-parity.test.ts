@@ -72,7 +72,6 @@ const TESTED_ELSEWHERE = new Set([
   "google",
   "openai",
   "xai",
-  "github-copilot",
 ]);
 const services = Object.keys(builtinProviders).filter(
   (id) => !TESTED_ELSEWHERE.has(id),
