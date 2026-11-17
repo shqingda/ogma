@@ -42,11 +42,11 @@ M4 多会话回收（只在普通模式启用）
 - `packages/cli/src/session-workspace.ts`：`reclaimDelayMs()`（默认 5 分钟，`OGMA_SESSION_RECLAIM_MS` 覆盖，0 关闭）；定时器（间隔 min(60s, 时长)，unref）调用 `reclaim()`：跳过当前会话、无 `reload` 的 handle、未隐藏满时长的、`canReclaim()`（缺省用 `canClose()`）为假的；对其余调用 `view.releaseTranscript()`。`hiddenSince` 在切走、后台打开、后台有变化（refresh(changed)）时记时间。`activate()` 在 `select` 之后，若已释放则 `await handle.reload()`。
 - `OgmaView.releaseTranscript()`：可见、busy、待审批、加载中时拒绝；清空 content/tools/toolTargets/草稿流状态，置 `released`；`showMessages()` 清除该标记。编辑器草稿不受影响。`transcriptReleased` getter。
 - `native-tui.ts` handle：`canReclaim: !agent.busy && !view.attentionCount`，`reload`：`history("latest")` 后 `showMessages`。
-- 附着模式未接入（M4b）：PTY 中切回已释放会话显示为空。观察：附着模式 `/resume` 只是让同一个客户端换会话，打开第二个 handle 要用 `/new`，切回用 F6 两次聚焦会话列表、上键、回车；`reload` 用的是 handle 的 `refresh()`，切回时 `client.state.session` 似乎为空，把 `reload` 挪到 `select` 之后仍为空。附着 handle 的 `canClose` 依赖 `prepareClose` 才算出的 `backgroundSettled`，所以不能拿来判断回收。
+- M4b 附着模式回收（2026-11-17 已接上）：`attached-tui.ts` 的 handle 增加 `canReclaim`（空闲即可，不用 `canClose` 的 `backgroundSettled`）和 `reload`。`reload` 在快照没有 session 时先 `synchronize`，会话 id 不符时 `session.resume` 回该 handle 的 `fixedId`，再 `messages.read` 该 id。`refresh()` 在已显示过对话时不再因为快照没有 session 而画成空白。`/resume` 经 `AttachedNavigation` 打开另一个受监控会话。
 - 测试：`session-workspace.test.ts` 新增 1 项（时长、busy 不回收、切回 reload、后台变化重新计时）；`tui-interactions.test.ts` 新增 1 项（隐藏才释放、草稿保留、showMessages 恢复）。
 
-PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（新，2 项，单独运行通过）
-- 用源码入口（`--import tsx` + 探针模块记录 `releaseTranscript` 成功次数到文件），预置 60 条消息的 Long 会话和 1 条的 Other 会话。两种模式都验证：首屏只有最新一页，PageUp 到顶后出现 LAZY-30。普通模式再验证：`/resume Other` 后 300 ms 内释放，`/resume Long` 后重新显示 LAZY-60。
+PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（2 项，2026-11-17 单独运行通过，约 5 秒；未重跑全量）
+- 用源码入口（`--import tsx` + 探针模块记录 `releaseTranscript` 成功次数到文件），预置 60 条消息的 Long 会话和 1 条的 Other 会话。两种模式都验证：首屏只有最新一页，PageUp 到顶后出现 LAZY-30，`/resume Other` 后等一次新的释放（附着模式启动时还会先监控一个临时会话，不能把更早的释放算进去），再 `/resume Long` 后重新显示 LAZY-60。
 
 其他
 - CHANGELOG Unreleased 新增 4 条；TODO「暂缓增强」改写为 M1–M4 完成记录、M4b 未完成、验证结果、pnpm 原因；R1 说明需先提交再出候选。
@@ -62,8 +62,8 @@ PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（新，2 项，单独运行
 
 1. （已完成）全量：`npx tsc --noEmit && node scripts/build.mjs && npx vitest run && node --test scripts/*.test.mjs`（`pnpm check` 在网络差时卡住，可设 `npm_config_manage_package_manager_versions=false`）。
 2. （已完成，`ce4869b`）提交推送（含 `pnpm-workspace.yaml` 若有改动），提交信息结尾加 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`。
-3. （已完成，2026-11-17）干净打包 `d0269ab`：`artifacts/release/ogma-0.4.0-darwin-arm64.tgz`，SHA-256 `8b0d66f7b420da767c237f8dc4a3bf162ad337a10e9492473b34cddbb2b7011a`，`dirty: false`。`pnpm release:pack` 含类型检查、构建、164 个文件 1055 项测试、26 项脚本检查和 `check:release`；`pnpm check:install`、`pnpm check:upgrade HEAD` 通过。记录见 [candidate-20261117](../docs/validation/candidate-20261117.md)。同日 `ce4869b` 的脏包已替换。`d0269ab` 尚未推送。
-4. 用户用新候选做 R1 真实账号验收。
+3. （已完成，2026-11-17）干净打包 `d0269ab`：`artifacts/release/ogma-0.4.0-darwin-arm64.tgz`，SHA-256 `8b0d66f7b420da767c237f8dc4a3bf162ad337a10e9492473b34cddbb2b7011a`，`dirty: false`。`pnpm release:pack` 含类型检查、构建、164 个文件 1055 项测试、26 项脚本检查和 `check:release`；`pnpm check:install`、`pnpm check:upgrade HEAD` 通过。记录见 [candidate-20261117](../docs/validation/candidate-20261117.md)。同日 `ce4869b` 的脏包已替换。该包不含 M4b。
+4. 用户用候选包做 R1 真实账号验收。M4b 只在源码上用 PTY 测过，没有重跑全量，也没有重新打包。
 
 已放弃并从活动文档删除：云配置同步、公开商店、`--plain`、footprint/PSS 全矩阵、全异常矩阵、完整辅助技术专项。`docs/history`、`docs/validation` 中的历史提及未改（是否清理未确认）；`docs/specs/shared-memory-soak.md` 的 footprint/PSS 是现有 soak 基准的测量方法，保留。
 

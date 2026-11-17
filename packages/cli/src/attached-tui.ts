@@ -534,7 +534,9 @@ async function createAttachedSession(
     const next = client.state.session?.id;
     if (!next) {
       loading = false;
-      sessionId = undefined;
+      // Keep a transcript we already showed. A hidden client can report no
+      // session while synchronizing; wiping here left the view empty on return.
+      if (sessionId) return;
       view.showMessages([]);
       view.restoreExecution(client.state);
       return;
@@ -1095,6 +1097,37 @@ async function createAttachedSession(
       flush: async () => {
         if (sessionId) drafts.update(sessionId, view.canonicalDraft());
         await drafts.flush();
+      },
+      // canClose waits for prepareClose to learn whether background work
+      // finished. Reclaim does not close the session, so idle is enough.
+      canReclaim: () =>
+        !exiting &&
+        client.status.canAct &&
+        !client.status.busy &&
+        !client.status.approvals.length &&
+        !view.attentionCount &&
+        !workflows?.attentionCount,
+      reload: async () => {
+        if (exiting) return;
+        // refresh() paints an empty transcript when the snapshot has no
+        // session. A hidden client can be in that state while its scope is
+        // still bound to fixedId, so read that session explicitly.
+        if (!client.status.canAct) await client.synchronize();
+        if (client.status.canAct && client.status.session?.id !== fixedId)
+          await client.request("session.resume", { sessionId: fixedId });
+        const page = (await client.request("messages.read", {
+          sessionId: fixedId,
+          limit: 20,
+        })) as MessagePage;
+        if (exiting) return;
+        historyRows = page.items;
+        const shown = rememberMessages(page, fixedId);
+        view.showMessages(shown, page);
+        lastEvent = page.items.at(-1)?.seq ?? lastEvent;
+        sessionId = fixedId;
+        loading = false;
+        buffer = [];
+        bufferBytes = 0;
       },
       close,
     };

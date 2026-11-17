@@ -18,7 +18,7 @@ import { SQLiteStore } from "../packages/storage/src/index.ts";
 // A real terminal: scrolling to the top reads earlier messages (lazy loading),
 // and a hidden idle session releases its transcript, then shows it again.
 it.each([false, true])(
-  "loads earlier messages at the top and reclaims a hidden native session (attached=%s)",
+  "loads earlier messages at the top and reclaims a hidden session (attached=%s)",
   async (attached) => {
     const home = await realpath(
       await mkdtemp(join(tmpdir(), "ogma-lazy-reclaim-pty-")),
@@ -120,6 +120,8 @@ OgmaView.prototype.releaseTranscript = function (...args) {
         terminal!.write(text);
         return offset;
       };
+      const releaseCount = async () =>
+        (await readFile(releases, "utf8")).split("released").length - 1;
       await wait("Enter send");
       await wait("LAZY-60");
       // Only the latest page is loaded at first.
@@ -134,19 +136,23 @@ OgmaView.prototype.releaseTranscript = function (...args) {
         { timeout: 15000, interval: 200 },
       );
 
-      // Native only: hide the long session; after 300 ms idle it releases
-      // its transcript, and returning reads the latest messages again.
-      // Attached views do not release yet (switching back showed an empty
-      // view; cause not found).
-      if (!attached) {
-        await wait("OTHER-SESSION", send(`/resume ${other.id}\r`));
-        await vi.waitFor(
-          async () =>
-            expect(await readFile(releases, "utf8")).toContain("released"),
-          { timeout: 10000 },
-        );
-        await wait("LAZY-60", send(`/resume ${long.id}\r`));
-      }
+      // Hide the long session. Attached startup also monitors the session it
+      // created before --session, so wait for a release after this hide, not
+      // for any earlier one. Returning reads the latest messages again.
+      await wait("OTHER-SESSION", send(`/resume ${other.id}\r`));
+      const shownAt = Date.now();
+      const hidden = await releaseCount();
+      // Reclaim waits out the idle delay, and attached mode may already have
+      // released the startup session. The next release after that delay is
+      // the one just hidden.
+      await vi.waitFor(
+        async () => {
+          expect(Date.now() - shownAt).toBeGreaterThan(700);
+          expect(await releaseCount()).toBeGreaterThan(hidden);
+        },
+        { timeout: 10000 },
+      );
+      await wait("LAZY-60", send(`/resume ${long.id}\r`));
       send("\x04");
       expect(await terminalExit).toBe(0);
     } finally {
