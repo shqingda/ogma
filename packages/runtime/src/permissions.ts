@@ -23,9 +23,9 @@ export const permissionOptions: Array<{
 }> = [
   {
     value: "ask",
-    label: "Ask for approval",
+    label: "Confirm actions",
     description:
-      "Workspace edits and sandboxed commands; ask for outside access or unrestricted commands.",
+      "Workspace edits and sandboxed commands; confirm outside access or unrestricted commands.",
   },
   {
     value: "auto",

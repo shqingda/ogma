@@ -30,6 +30,14 @@ export const imageChip = (text: string) =>
 export const selected = (text: string) =>
   color(text, "\x1b[48;2;43;95;166m\x1b[38;2;255;255;255m", "\x1b[49m\x1b[39m");
 
+/** Subtle full-width surface tint for the composer body; untouched under NO_COLOR. */
+export const composerSurface = (text: string) =>
+  color(
+    text,
+    light ? "\x1b[48;2;242;244;248m" : "\x1b[48;2;31;34;42m",
+    "\x1b[49m",
+  );
+
 export const editorTheme = {
   borderColor: muted,
   selectList: {

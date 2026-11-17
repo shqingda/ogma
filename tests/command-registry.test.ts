@@ -25,4 +25,5 @@ it("parses names and arguments without the slash", () => {
     arg: "demo/fast",
   });
   expect(parseCommand("/help")).toEqual({ name: "help", arg: "" });
+  expect(parseCommand("/clear")).toEqual({ name: "new", arg: "" });
 });

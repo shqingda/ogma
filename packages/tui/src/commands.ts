@@ -309,10 +309,33 @@ const specsFor = (mode: CommandMode) =>
     (spec.modes as readonly CommandMode[]).includes(mode),
   );
 
-/** Slash completion entries for a mode; login and logout stay out of the way. */
+const hiddenFromCompletion = new Set<string>([
+  "login",
+  "logout",
+  "exit",
+  "resume",
+  "delete",
+  "rename",
+  "close",
+  "older",
+  "newer",
+  "latest",
+  "read",
+  "questions",
+  "attach",
+  "paste-image",
+  "steer",
+  "follow",
+  "context-window",
+  "thinking",
+  "speed",
+  "plugin-stop",
+]);
+
+/** Slash completion entries for a mode; low-frequency/alias commands stay runnable via /help. */
 export function commandCompletions(mode: CommandMode) {
   return specsFor(mode)
-    .filter((spec) => spec.name !== "login" && spec.name !== "logout")
+    .filter((spec) => !hiddenFromCompletion.has(spec.name))
     .map((spec) => ({
       name: spec.name,
       description:
@@ -325,7 +348,8 @@ export function commandCompletions(mode: CommandMode) {
 /** Split "/name rest" into a built-in name, when known, and its argument. */
 export function parseCommand(text: string) {
   const match = /^\/(\S+)\s*([\s\S]*)$/.exec(text.trim());
-  const name = match?.[1] ?? "";
+  const raw = match?.[1] ?? "";
+  const name = raw === "clear" ? "new" : raw;
   return { name, arg: match?.[2] ?? "" };
 }
 

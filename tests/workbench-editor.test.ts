@@ -12,6 +12,7 @@ import {
 import {
   accent,
   bold,
+  composerSurface,
   error,
   muted,
   selected,
@@ -34,16 +35,24 @@ function fixture(rows = 24) {
   return { editor, render };
 }
 
-it("keeps one horizon, an independent hint and the native hardware cursor", () => {
+it("keeps spacious surface padding, an independent hint and the native hardware cursor", () => {
   const { editor } = fixture();
   editor.setHint("Enter send · / commands · @ files");
+  const empty = editor.render(60);
+  expect(empty).toHaveLength(1 + editorChromeRows);
+  expect(empty[0]).toBe("");
+  expect(stripVTControlCharacters(empty[2]!)).toContain("Ask anything...");
+  expect(empty[4]).toBe("");
   editor.setText("中文🙂");
   const lines = editor.render(60);
-  // A bare rule above, the prompt mark beside the text, nothing below.
-  expect(stripVTControlCharacters(lines[0]!)).toMatch(/^─{60}$/);
-  expect(lines[1]).toContain(CURSOR_MARKER);
-  expect(stripVTControlCharacters(lines[1]!)).toMatch(/^ › 中文🙂/);
-  expect(lines).toHaveLength(2);
+  // Blank activity row when idle, padded surface around the input, and a blank gap before the status line.
+  expect(lines[0]).toBe("");
+  expect(stripVTControlCharacters(lines[1]!)).toMatch(/^ {60}$/);
+  expect(lines[2]).toContain(CURSOR_MARKER);
+  expect(stripVTControlCharacters(lines[2]!)).toMatch(/^ › 中文🙂/);
+  expect(stripVTControlCharacters(lines[3]!)).toMatch(/^ {60}$/);
+  expect(lines[4]).toBe("");
+  expect(lines).toHaveLength(1 + editorChromeRows);
   // The hint is handed to the status line instead.
   expect(editor.getHint()).toBe("Enter send · / commands · @ files");
 });
@@ -62,24 +71,26 @@ it.each([
     );
     const rendered = editor.render(40);
     expect(rendered).toHaveLength(bodyRows! + editorChromeRows);
-    expect(rendered[bodyRows!]).toContain(CURSOR_MARKER);
-    expect(stripVTControlCharacters(rendered[bodyRows!]!)).toContain("line 19");
+    expect(rendered[bodyRows! + 1]).toContain(CURSOR_MARKER);
+    expect(stripVTControlCharacters(rendered[bodyRows! + 1]!)).toContain(
+      "line 19",
+    );
     expect(rendered.join("\n")).not.toContain("\0");
     editor.handleMouse({
       type: "click",
       button: "left",
       x: 1,
-      y: 1,
+      y: 2,
       width: 40,
       height: rendered.length,
       screenX: 1,
-      screenY: 1,
+      screenY: 2,
       shift: false,
       alt: false,
       ctrl: false,
     });
     expect(editor.getCursor()).toEqual({ line: 20 - bodyRows!, col: 0 });
-    expect(editor.render(40)[1]).toContain(CURSOR_MARKER);
+    expect(editor.render(40)[2]).toContain(CURSOR_MARKER);
     editor.focused = false;
     expect(editor.render(40).join("\n")).not.toContain(CURSOR_MARKER);
   },
@@ -92,7 +103,7 @@ it("preserves the cursor after an explicit one-row budget and a resize", () => {
   for (const width of [120, 80, 60, 40]) {
     const rendered = editor.render(width);
     expect(rendered).toHaveLength(1 + editorChromeRows);
-    expect(rendered[1]).toContain(CURSOR_MARKER);
+    expect(rendered[2]).toContain(CURSOR_MARKER);
     expect(editor.getExpandedText()).toBe("中文🙂".repeat(40));
   }
 });
@@ -164,11 +175,11 @@ it("preserves editing coordinates, Unicode cursor placement, paste undo and comp
     button: "left",
     // Past the margin and 中 (two columns): between 中 and 文.
     x: 5,
-    y: 1,
+    y: 2,
     width: 60,
-    height: 3,
+    height: 5,
     screenX: 5,
-    screenY: 1,
+    screenY: 2,
     shift: false,
     alt: false,
     ctrl: false,
@@ -199,7 +210,7 @@ it("does not repaint an unchanged hint and animates only while work is active", 
   expect(stripVTControlCharacters(editor.render(40)[0]!)).not.toBe(resting);
   editor.setActivity();
   expect(vi.getTimerCount()).toBe(0);
-  expect(stripVTControlCharacters(editor.render(40)[0]!)).toMatch(/^─+$/);
+  expect(editor.render(40)[0]).toBe("");
   editor.dispose();
 });
 
@@ -212,6 +223,6 @@ it("uses readable light emphasis and honors NO_COLOR for every presentation help
   expect(muted("Ogma")).not.toBe(dark);
   expect(stripVTControlCharacters(selected("Choice"))).toBe("Choice");
   process.env.NO_COLOR = "1";
-  for (const format of [accent, bold, error, muted, selected])
+  for (const format of [accent, bold, composerSurface, error, muted, selected])
     expect(format("Readable")).toBe("Readable");
 });

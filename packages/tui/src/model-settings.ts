@@ -200,3 +200,89 @@ export async function openModelControl(
     close();
   }
 }
+
+/** Hub menu for a model's supported controls (thinking, speed, context-window). */
+export async function openModelSettings(
+  view: OgmaView,
+  catalog: {
+    capabilities(
+      selection: ModelSelection,
+      scope: "active" | "default",
+    ): ReturnType<ProviderCatalog["capabilities"]>;
+  },
+  readState: () => Promise<{ active: ModelSelection; defaults: ModelSelection }>,
+  apply: (settings: ModelSettings) => Promise<void>,
+  saveDefault: (
+    selection: ModelSelection,
+    scope?: "active" | "default",
+  ) => Promise<void>,
+) {
+  for (;;) {
+    const { active, defaults } = await readState();
+    const cap = await catalog.capabilities(active, "active");
+    const items: Array<{
+      value: ModelControl | "__done";
+      label: string;
+      hint?: string;
+    }> = [];
+    if (cap.reasoning.length > 0)
+      items.push({
+        value: "thinking",
+        label: "Thinking",
+        hint: active.settings.reasoning ?? "auto",
+      });
+    if (cap.speed.length > 1)
+      items.push({
+        value: "speed",
+        label: "Speed",
+        hint: active.settings.speed ?? "default",
+      });
+    if (cap.contextWindow > 16000)
+      items.push({
+        value: "context-window",
+        label: "Context window",
+        hint: active.settings.contextWindow
+          ? `${Math.round(active.settings.contextWindow / 1000)}k`
+          : `auto (${Math.round(cap.contextWindow / 1000)}k)`,
+      });
+    if (!items.length) {
+      view.notice(
+        `${active.provider}/${active.model} has no adjustable model settings.`,
+      );
+      return;
+    }
+    items.push({ value: "__done", label: "Done" });
+    const { panel, signal, close } = view.openModelPanel();
+    let pickedValue: string;
+    try {
+      const picked = await panel.choose(
+        `Model settings · ${active.provider}/${active.model}`,
+        items,
+        "",
+        undefined,
+        {
+          search: false,
+          cancelValue: "__done",
+          enterAction: (item) =>
+            item.value === "__done" ? "done" : "configure",
+        },
+      );
+      pickedValue = picked.value;
+    } catch (e) {
+      if (!signal.aborted) view.setError(String(e));
+      return;
+    } finally {
+      close();
+    }
+    if (pickedValue === "__done") return;
+    await openModelControl(
+      view,
+      catalog,
+      pickedValue as ModelControl,
+      active,
+      defaults,
+      apply,
+      saveDefault,
+    );
+  }
+}

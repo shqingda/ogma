@@ -478,10 +478,7 @@ describe("critical TUI workflows", () => {
 describe("TUI approval panel", () => {
   it("selects allow or deny without typing and remains usable after resizing", async () => {
     await withCriticalTui(async (tui) => {
-      await tui.wait(
-        "Permissions: Approve for me",
-        tui.send("/permissions auto\r"),
-      );
+      await tui.wait("Auto", tui.send("/permissions auto\r"));
       const denied = tui.send("!printf denied > denied-proof.txt\r");
       await tui.wait("Permission required", denied);
       await tui.wait("→ Deny", denied);
@@ -523,17 +520,14 @@ describe("permissions and execution status", () => {
         tui.send("/permissions\r"),
       );
       await tui.wait("→ Approve for me", tui.send("\x1b[B"));
-      await tui.wait("Permissions: Approve for me", tui.send("\r"));
-      await tui.wait(
-        "Permissions: Ask for approval",
-        tui.send("/permissions ask\r"),
-      );
+      await tui.wait("Auto", tui.send("\r"));
+      await tui.wait("Confirm", tui.send("/permissions ask\r"));
       await tui.wait(
         "Permissions · this workspace",
         tui.send("/permissions\r"),
       );
       await tui.wait("→ Full Access", tui.send("\x1b[B\x1b[B"));
-      await tui.wait("Permissions: Full Access", tui.send("\r"));
+      await tui.wait("Full Access", tui.send("\r"));
       const after = tui.send("activity-check\r");
       const request = await tui.nextRequest();
       await tui.wait("Enter interjects", after);
@@ -571,7 +565,7 @@ describe("permissions and execution status", () => {
 describe("TUI interaction fixes", () => {
   it("searches session titles and preserves settings focus with a persistent permission mode", async () => {
     await withCriticalTui(async (tui) => {
-      await tui.wait("Permissions: Ask for approval", 0);
+      await tui.wait("Confirm", 0);
       const a = await tui.session();
       await tui.wait("Sessions · page 1", tui.send("/sessions\r"));
       // Search is asynchronous; wait for a selectable result, not the echoed query.
@@ -589,7 +583,7 @@ describe("TUI interaction fixes", () => {
       // differential renderer only emits the restored input hint.
       await tui.wait("Enter send", tui.send("\x1b"));
       await tui.wait(
-        "Permissions: Full Access",
+        "Full Access",
         tui.send("/permissions full\r"),
       );
       return (db) => {

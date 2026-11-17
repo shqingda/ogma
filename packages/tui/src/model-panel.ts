@@ -45,6 +45,8 @@ export type Selection = {
 };
 export type PanelItem = SelectItem & {
   section?: string;
+  hint?: string;
+  active?: boolean;
   detail?: string;
   searchText?: string;
 };
@@ -758,25 +760,57 @@ export class ModelPanel implements Component {
     const rows: string[] = [];
     const showSections = count + sectionCount() <= available;
     let previousSection: string | undefined;
-    for (const item of this.matches.slice(start, start + count)) {
+    const visible = this.matches.slice(start, start + count);
+    const innerWidth = Math.max(1, width - 2);
+    const hasHints = visible.some((item) => item.hint);
+    const hintCol = hasHints
+      ? Math.min(
+          Math.max(12, Math.floor(innerWidth * 0.48)),
+          Math.max(
+            0,
+            ...visible.map((item) => visibleWidth(`  ${text(item.label)}`) + 3),
+          ),
+        )
+      : innerWidth;
+    for (const item of visible) {
       if (item.section && item.section !== previousSection && showSections)
         rows.push(dim(truncateToWidth(` ${item.section}`, width, "…")));
       previousSection = item.section;
       const label = text(item.label);
       const prefix = item === current ? "→ " : "  ";
-      const row = truncateToWidth(prefix + label, Math.max(1, width - 2), "…");
+      const hint = item.hint ? text(item.hint) : "";
+      const leftMax = hint ? Math.max(1, hintCol - 2) : innerWidth;
+      const left = truncateToWidth(prefix + label, leftMax, "…");
+      const gap = hint ? Math.max(2, hintCol - visibleWidth(left)) : 0;
+      const rightRoom = innerWidth - visibleWidth(left) - gap;
+      const right =
+        hint && rightRoom >= 1 ? truncateToWidth(hint, rightRoom, "…") : "";
+      const spacer = right ? " ".repeat(gap) : "";
       this.choiceHits.set(rows.length, this.matches.indexOf(item));
       rows.push(
         " " +
           (item === current
             ? selected(
-                bold(
-                  row + " ".repeat(Math.max(0, width - visibleWidth(row) - 2)),
-                ),
+                bold(left) +
+                  spacer +
+                  right +
+                  " ".repeat(
+                    Math.max(
+                      0,
+                      innerWidth -
+                        visibleWidth(left) -
+                        spacer.length -
+                        visibleWidth(right),
+                    ),
+                  ),
               )
-            : /^(delete|remove)\b/i.test(label)
-              ? red(row)
-              : row),
+            : (/^(delete|remove)\b/i.test(label)
+                ? red(left)
+                : item.active
+                  ? accent(bold(left))
+                  : left) +
+              spacer +
+              (right ? dim(right) : "")),
       );
     }
     if (
@@ -982,19 +1016,32 @@ export class ModelPanel implements Component {
               },
             ]
           : []),
-        ...(this.activeTab === "models"
-          ? [
-              {
-                label: this.detailsExpanded ? "Less Ctrl+D" : "Details Ctrl+D",
-                key: "details",
-              },
-            ]
-          : []),
         ...(this.actionEnabled(this.allowDelete)
           ? [{ label: "Delete Ctrl+D", key: "\x04" }]
           : []),
         ...(this.actionEnabled(this.allowRename)
           ? [{ label: "Rename Ctrl+R", key: "\x12" }]
+          : []),
+        ...this.actions
+          .filter(
+            (a) => a.enabled === undefined || this.actionEnabled(a.enabled),
+          )
+          .map((a) => {
+            const name =
+              typeof a.label === "function"
+                ? a.label(this.list?.getSelectedItem())
+                : a.label;
+            const match = /^ctrl\+([a-z])$/i.exec(a.key);
+            const raw = match
+              ? String.fromCharCode(match[1]!.toLowerCase().charCodeAt(0) - 96)
+              : a.key;
+            return {
+              label: `${name} ${a.key.replace(/^ctrl\+/i, "Ctrl+")}`,
+              key: raw,
+            };
+          }),
+        ...(this.actionEnabled(this.allowDefault)
+          ? [{ label: "Save default Ctrl+S", key: "\x13" }]
           : []),
       ]) {
         const label = `[${button.label.charAt(0).toUpperCase()}${button.label.slice(1)}]`;
@@ -1014,25 +1061,6 @@ export class ModelPanel implements Component {
           " ";
         x += label.length + 1;
       }
-    }
-    if (
-      this.list &&
-      (this.actions.length || this.actionEnabled(this.allowDefault))
-    ) {
-      const hints = [
-        ...this.actions
-          .filter(
-            (a) => a.enabled === undefined || this.actionEnabled(a.enabled),
-          )
-          .map(
-            (a) =>
-              `${a.key.replace("ctrl+", "Ctrl+")} ${typeof a.label === "function" ? a.label(this.list?.getSelectedItem()) : a.label}`,
-          ),
-        ...(this.actionEnabled(this.allowDefault)
-          ? ["Ctrl+S save default"]
-          : []),
-      ];
-      help.push(...new Text(dim(hints.join(" · ")), 1, 0).render(width));
     }
     const message = this.message
       ? new Text(dim(clean(this.message)), 1, 0).render(width)

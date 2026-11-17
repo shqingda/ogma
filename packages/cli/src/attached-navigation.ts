@@ -15,7 +15,10 @@ import {
 } from "../../../packages/protocol/src/contracts.ts";
 import { sessionCommand } from "../../../packages/tui/src/sessions.ts";
 import { openModelPicker } from "../../../packages/tui/src/model-picker.ts";
-import { openModelControl } from "../../../packages/tui/src/model-settings.ts";
+import {
+  openModelControl,
+  openModelSettings,
+} from "../../../packages/tui/src/model-settings.ts";
 import { openGeneralSettings } from "../../../packages/tui/src/general-settings.ts";
 import { openPermissions } from "../../../packages/tui/src/permissions.ts";
 import {
@@ -472,7 +475,7 @@ export class AttachedNavigation {
             this.sessions?.credentialsChanged?.();
           },
         },
-        () => this.command("/settings"),
+        () => this.openModelSettingsFor(id),
       );
       return;
     }
@@ -482,49 +485,89 @@ export class AttachedNavigation {
       command === "/speed"
     ) {
       const field = command.slice(1) as "context-window" | "thinking" | "speed";
+      await this.openModelControlFor(id, field, arg);
+      return;
+    }
+    throw Error("Unknown configuration command");
+  }
+  private modelControlDeps(id: string) {
+    const read = async () => {
       const state = await this.request<{
         current: ModelSelection;
         default: ModelSelection;
       }>("model.read", { sessionId: id });
       this.selected(id);
-      await openModelControl(
-        this.view,
-        {
-          capabilities: (selection, scope) =>
-            this.request("model.capabilities", {
-              sessionId: id,
-              provider: selection.provider,
-              model: selection.model,
-              scope,
-            }),
-        },
-        field,
-        state.current,
-        state.default,
-        async (settings: ModelSettings) => {
-          this.selected(id);
-          await this.request("model.set", {
-            sessionId: id,
-            provider: state.current.provider,
-            model: state.current.model,
-            settings,
-          });
-        },
-        async (selection, scope) => {
-          this.selected(id);
-          await this.request("model.default", {
-            sessionId: id,
-            provider: selection.provider,
-            model: selection.model,
-            settings: selection.settings,
-            scope,
-          });
-        },
-        arg,
-      );
-      return;
-    }
-    throw Error("Unknown configuration command");
+      return state;
+    };
+    const catalog = {
+      capabilities: (selection: ModelSelection, scope: "active" | "default") =>
+        this.request<
+          Awaited<
+            ReturnType<
+              import("../../../packages/provider/src/catalog.ts").ProviderCatalog["capabilities"]
+            >
+          >
+        >("model.capabilities", {
+          sessionId: id,
+          provider: selection.provider,
+          model: selection.model,
+          scope,
+        }),
+    };
+    const apply = async (settings: ModelSettings) => {
+      const state = await read();
+      await this.request("model.set", {
+        sessionId: id,
+        provider: state.current.provider,
+        model: state.current.model,
+        settings,
+      });
+    };
+    const saveDefault = async (
+      selection: ModelSelection,
+      scope?: "active" | "default",
+    ) => {
+      this.selected(id);
+      await this.request("model.default", {
+        sessionId: id,
+        provider: selection.provider,
+        model: selection.model,
+        settings: selection.settings,
+        scope,
+      });
+    };
+    return { read, catalog, apply, saveDefault };
+  }
+  private async openModelControlFor(
+    id: string,
+    field: "context-window" | "thinking" | "speed",
+    arg: string,
+  ) {
+    const { read, catalog, apply, saveDefault } = this.modelControlDeps(id);
+    const state = await read();
+    await openModelControl(
+      this.view,
+      catalog,
+      field,
+      state.current,
+      state.default,
+      apply,
+      saveDefault,
+      arg,
+    );
+  }
+  private async openModelSettingsFor(id: string) {
+    const { read, catalog, apply, saveDefault } = this.modelControlDeps(id);
+    await openModelSettings(
+      this.view,
+      catalog,
+      async () => {
+        const state = await read();
+        return { active: state.current, defaults: state.default };
+      },
+      apply,
+      saveDefault,
+    );
   }
   private async resources(initialQuery: string) {
     const { panel, signal, close } = this.view.openModelPanel();

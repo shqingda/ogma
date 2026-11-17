@@ -340,20 +340,7 @@ export class OgmaView {
         ),
       invalidate() {},
     };
-    this.editor = new ActivityEditor(
-      tui,
-      {
-        borderColor: muted,
-        selectList: {
-          selectedPrefix: accent,
-          selectedText: selected,
-          description: muted,
-          scrollInfo: muted,
-          noMatch: muted,
-        },
-      },
-      { paddingX: 1 },
-    );
+    this.editor = new ActivityEditor(tui);
     this.editor.onOpenImage = (chip) => this.previewImage(chip);
     // Ctrl+Z undoes like other editors unless the user rebound it.
     const keys = getKeybindings();
@@ -513,7 +500,18 @@ export class OgmaView {
           (this.frame.tab === "Conversation" ||
             tui.getFocusedComponent() === this.editor),
       },
-      { component: this.inputError, shrink: 0, maxSize: 2 },
+      {
+        component: this.inputError,
+        shrink: 0,
+        maxSize: 2,
+        visible: () =>
+          Boolean(this.errorMessage) &&
+          (this.frame.tab !== "Conversation" ||
+            Boolean(this.imagePreview) ||
+            Boolean(this.modelPanel) ||
+            Boolean(this.approval) ||
+            !this.scroll.isFollowingEnd),
+      },
       { component: this.footer, shrink: 0 },
     ]);
     this.setWorkspaceSources({
@@ -1109,14 +1107,14 @@ export class OgmaView {
     }
   }
   setError(text: string) {
-    const message = sanitize(text.slice(0, 2000));
-    if (message && message !== this.errorMessage)
-      this.notice(`Error: ${message}`);
-    this.errorMessage = message;
-    this.inputError.setText(
-      text ? errorText(sanitize(text.slice(0, 2000))) : "",
-    );
-    if (text) this.phase = "Failed";
+    const raw = sanitize(text.slice(0, 2000));
+    const clean = raw
+      .replace(/^Error:\s*/i, "")
+      .replace(/\((\d{3})\):\s*\1\s+"([^"]+)"$/, "($1): $2");
+    if (clean && clean !== this.errorMessage) this.errorNotice(clean);
+    this.errorMessage = clean;
+    this.inputError.setText(raw ? errorText(raw) : "");
+    if (raw) this.phase = "Failed";
     this.tui.requestRender();
   }
   closeModelPanel() {
@@ -1338,7 +1336,24 @@ export class OgmaView {
     this.tui.requestRender();
   }
   notice(text: string) {
-    this.append(new Text(muted(sanitize(text.slice(0, 4000))), 1, 1));
+    this.append(new Text(muted(sanitize(text.slice(0, 4000))), 3, 1));
+  }
+
+  private errorNotice(text: string) {
+    const body = new Text(errorText(sanitize(text.slice(0, 4000))), 0, 0);
+    this.append({
+      render: (width) => {
+        const inner = Math.max(1, width - 4);
+        const lines = body.render(inner);
+        return [
+          "",
+          ...lines.map((line, index) =>
+            index === 0 ? ` ${errorText("✗")} ${line}` : `   ${line}`,
+          ),
+        ];
+      },
+      invalidate: () => body.invalidate(),
+    });
   }
 
   /** Append the /context usage view to the transcript. */
@@ -1369,7 +1384,7 @@ export class OgmaView {
     this.welcome = undefined;
     for (const message of messages.slice(-20)) this.showMessage(message);
     if (!messages.length) {
-      this.welcome = new Text(muted("What would you like to work on?"), 1, 1);
+      this.welcome = new Text(muted("What would you like to work on?"), 3, 1);
       this.content.addChild(this.welcome);
     }
     this.updateHistoryHint();

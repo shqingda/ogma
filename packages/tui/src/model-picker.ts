@@ -9,6 +9,7 @@ import type {
   ModelReference,
 } from "../../provider/src/model-preferences.ts";
 import type { AuthPrompt, AuthType } from "../../provider/src/types.ts";
+import type { ModelSelection } from "../../core/src/types.ts";
 import type { OgmaView } from "./index.ts";
 import type { PanelItem } from "./model-panel.ts";
 import { errorMessage } from "../../core/src/util.ts";
@@ -84,23 +85,24 @@ function providerStatus(provider: ProviderChoice, owner: string) {
   return "Not configured";
 }
 
-function modelDetails(model: ModelChoice) {
-  const cap = model.capabilities;
-  if (!cap)
-    return `${model.provider}/${model.id}\nCapabilities not reported by this backend`;
-  const count = (value: number) =>
-    value >= 1_000_000
-      ? `${value / 1_000_000}M`
-      : `${Math.round(value / 1000)}K`;
-  return [
-    `${model.provider}/${model.id}`,
-    `${count(cap.contextWindow)} context · ${count(cap.maxOutputTokens)} output`,
-    `${cap.images === undefined ? "Image support unknown" : cap.images ? "Text + images" : "Text"} · Reasoning: ${cap.reasoning.join(", ")}`,
-    `Speed: ${cap.speed.join(", ")}`,
-    cap.unknown.length ? `Not reported: ${cap.unknown.join(", ")}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+function activeModelHint(
+  model: ModelChoice,
+  selection: ModelReference & { settings?: ModelSelection["settings"] },
+) {
+  const ctx =
+    selection.settings?.contextWindow ?? model.capabilities?.contextWindow;
+  const ctxText = ctx
+    ? ctx >= 1_000_000
+      ? `${ctx / 1_000_000}M`
+      : `${Math.round(ctx / 1000)}k`
+    : undefined;
+  const parts: string[] = [];
+  if (ctxText) parts.push(ctxText);
+  if (model.capabilities?.reasoning.length)
+    parts.push(selection.settings?.reasoning ?? "auto");
+  if (selection.settings?.speed && selection.settings.speed !== "default")
+    parts.push(selection.settings.speed);
+  return parts.join(" · ");
 }
 
 export async function openModelPicker(
@@ -424,7 +426,7 @@ export async function openModelPicker(
           providers.map((provider) => ({
             value: provider.id,
             label: provider.name,
-            description: provider.stored
+            hint: provider.stored
               ? "Saved"
               : provider.configured
                 ? "Environment"
@@ -487,32 +489,31 @@ export async function openModelPicker(
           const favorite = preferences.favorites.some(
             (item) => key(item) === id,
           );
+          const isCurrent =
+            !!options.current &&
+            model.provider === options.current.provider &&
+            model.id === options.current.model;
           return {
             value: id,
             label: `${favorite ? "★ " : ""}${model.name}`,
-            description: `${model.provider}${model.capabilities ? ` · ${Math.round(model.capabilities.contextWindow / 1000)}K context` : ""}`,
-            section: favoriteOrder!.includes(id)
-              ? "Favorites"
-              : recentOrder.includes(id)
-                ? "Recent"
-                : model.provider,
-            detail: modelDetails(model),
+            ...(isCurrent
+              ? { active: true, hint: activeModelHint(model, options.current!) }
+              : {}),
+            section: favoriteOrder!.includes(id) ? "Favorites" : model.provider,
             searchText: `${model.provider} ${model.id}`,
           };
         })
         .sort((a, b) => {
           const rank = (row: PanelItem) =>
-            favoriteOrder!.includes(row.value)
-              ? 0
-              : recentOrder.includes(row.value)
-                ? 1
-                : 2;
+            favoriteOrder!.includes(row.value) ? 0 : 1;
+          const recentRank = (row: PanelItem) => {
+            const at = recentOrder.indexOf(row.value);
+            return at >= 0 ? at : Number.MAX_SAFE_INTEGER;
+          };
           return (
             rank(a) - rank(b) ||
-            (rank(a) === 1
-              ? recentOrder.indexOf(a.value) - recentOrder.indexOf(b.value)
-              : 0) ||
             a.section!.localeCompare(b.section!) ||
+            recentRank(a) - recentRank(b) ||
             a.label.replace(/^★ /, "").localeCompare(b.label.replace(/^★ /, ""))
           );
         });
@@ -522,11 +523,13 @@ export async function openModelPicker(
         [
           ...rows,
           ...(providerFilter
-            ? [{ value: "__all", label: "Models from all connected providers" }]
-            : []),
-          { value: "__providers", label: "Manage providers / accounts" },
-          ...(configure
-            ? [{ value: "__settings", label: "Model settings" }]
+            ? [
+                {
+                  value: "__all",
+                  label: "Models from all connected providers",
+                  section: "Filter",
+                },
+              ]
             : []),
         ],
         [...new Set([warning, blocked].filter(Boolean))].join("\n"),
@@ -664,6 +667,10 @@ export async function openModelPicker(
             },
           ),
         );
+        if (configure) {
+          close();
+          await configure();
+        }
         return;
       } catch (error) {
         if (signal.aborted) throw error;

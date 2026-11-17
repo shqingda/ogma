@@ -31,8 +31,16 @@ export function renderHeader(status: ViewStatus, width: number, attention = 0) {
   const workspace = single(
     status.cwd.replace(/\/$/, "").split("/").at(-1) ?? "",
   );
+  const head =
+    workspace.toLowerCase() === "ogma" &&
+    (status.branch ||
+      (status.sessionTitle && status.sessionTitle !== "New session"))
+      ? ""
+      : workspace;
+  const branch = status.branch ? single(status.branch) : "";
+  const location = [head, branch].filter(Boolean).join(" / ");
   const context = fit(
-    `${workspace}${status.branch ? ` / ${single(status.branch)}` : ""}${status.sessionTitle && status.sessionTitle !== "New session" ? ` · ${single(status.sessionTitle)}` : ""}`,
+    `${location}${status.sessionTitle && status.sessionTitle !== "New session" ? `${location ? " · " : ""}${single(status.sessionTitle)}` : ""}`,
     Math.max(0, room - 8),
   );
   return [fit(` ${title}  ${muted(context)}${badge}`, width)];
@@ -52,9 +60,13 @@ export function renderStatus(
       : status.connection === "synchronizing"
         ? "Synchronizing"
         : single(phase);
-  const permission = status.permission
-    ? `Permissions: ${single(status.permission)}`
-    : "";
+  const rawPerm = single(status.permission);
+  const permission =
+    rawPerm === "Ask for approval" || rawPerm === "Confirm actions"
+      ? "Confirm"
+      : rawPerm === "Approve for me"
+        ? "Auto"
+        : rawPerm;
   const style = (text: string) =>
     status.permission === "Full Access"
       ? text
@@ -106,10 +118,16 @@ export function renderStatus(
     [state, join(model, permission)],
     [state, permission],
   ];
+  const styleState = (word: string) =>
+    word === "Failed" || word === "Disconnected"
+      ? error(bold(word))
+      : word === "Waiting for approval"
+        ? accent(bold(word))
+        : bold(word);
   for (const [left, right] of layouts) {
     if (visibleWidth(left + right) + 3 > room) continue;
     const head = left.startsWith(state)
-      ? bold(state) + muted(left.slice(state.length))
+      ? styleState(state) + muted(left.slice(state.length))
       : muted(left);
     return [
       ` ${head}${" ".repeat(Math.max(1, room - visibleWidth(left + right)))}${style(right)}`,
@@ -117,7 +135,7 @@ export function renderStatus(
   }
   // Permission and connection state survive even when model/usage cannot fit.
   return [
-    ` ${bold(fit(state, room))}`,
+    ` ${styleState(fit(state, room))}`,
     ` ${style(fit(permission || model, room))}`,
   ];
 }

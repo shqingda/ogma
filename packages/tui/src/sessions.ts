@@ -91,10 +91,21 @@ export async function openSessions(
         ...sessions.map((session) => ({
           value: session.id,
           label: session.title,
+          ...(allProjects
+            ? {
+                hint:
+                  session.cwd.replace(/\/$/, "").split("/").at(-1) ||
+                  session.cwd,
+              }
+            : {}),
           section: sessionDay(session.createdAt),
         })),
-        ...(offset ? [{ value: "__previous", label: "Previous page…" }] : []),
-        ...(rows.length > 50 ? [{ value: "__next", label: "Next page…" }] : []),
+        ...(offset
+          ? [{ value: "__previous", label: "Previous page…", section: "Pages" }]
+          : []),
+        ...(rows.length > 50
+          ? [{ value: "__next", label: "Next page…", section: "Pages" }]
+          : []),
       ];
       const picked = await panel.choose(
         `${title()} · page ${offset / 50 + 1}`,

@@ -45,11 +45,11 @@ export async function openGeneralSettings(
         "Settings · saved immediately",
         fields.map((field) => ({
           value: field.key,
-          // Every row shows its value so the whole menu can be scanned.
-          label: `${field.label} · ${preferences[field.key] ? field.on : field.off}`,
+          label: field.label,
+          hint: preferences[field.key] ? field.on : field.off,
         })),
         warning,
-        "↑↓ select · Enter toggle and save · Esc close",
+        undefined,
         { search: false, selectedValue, enterAction: "toggle" },
       );
       selectedValue = selected.value;

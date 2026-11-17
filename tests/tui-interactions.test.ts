@@ -368,7 +368,7 @@ describe("TUI shortcut capabilities", () => {
         }
         fixture.panel.handleInput("\x1b[B");
         if (scope === "active") {
-          expect(fixture.screen()).toContain("Ctrl+S save default");
+          expect(fixture.screen()).toContain("Save default Ctrl+S");
           fixture.panel.handleInput("\x13");
         } else {
           expect(fixture.screen()).not.toContain("Ctrl+S");
@@ -603,13 +603,13 @@ describe("TUI interaction fixes", () => {
       const screen = stripVTControlCharacters(
         view.layout.render(80).join("\n"),
       );
-      expect(screen).toContain("Permissions: Full Access");
+      expect(screen).toContain("Full Access");
       expect(screen).not.toContain("↑12345");
-      view.setPermissionLabel("Ask for approval");
+      view.setPermissionLabel("Confirm actions");
       const updated = stripVTControlCharacters(
         view.layout.render(80).join("\n"),
       );
-      expect(updated).toContain("Permissions: Ask for approval");
+      expect(updated).toContain("Confirm");
       expect(updated).not.toContain("Full Access");
     } finally {
       view.dispose();

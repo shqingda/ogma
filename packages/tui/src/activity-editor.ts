@@ -10,11 +10,17 @@ import {
   type TuiMouseEvent,
 } from "./primitives.ts";
 import type { ImageChip } from "./image-chips.ts";
-import { accent, imageChip, muted, working, editorTheme } from "./theme.ts";
+import {
+  accent,
+  composerSurface,
+  imageChip,
+  muted,
+  working,
+  editorTheme,
+} from "./theme.ts";
 
-/** Rows the composer adds around its body: label line, bottom rule and hint. */
-/** Rows the composer adds around its text: the horizon above it. */
-export const editorChromeRows = 1;
+/** Rows the composer adds around its text: activity seam, top/bottom surface padding, bottom gap. */
+export const editorChromeRows = 4;
 
 const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
@@ -222,17 +228,12 @@ export class ActivityEditor extends Editor {
       this.sourceRows.push(row);
     const result = this.sourceRows.map((row) => source[row]!);
     const overflowAbove = this.above + start;
-    // One rule above the composer, the horizon; it carries the run's activity.
+    // Quiet status line just above the composer surface (Codex/OpenCode style); blank when idle.
+    this.sourceRows[0] = -1;
     if (this.activity) {
       const text = `${this.animated ? frames[this.frame] + " " : ""}${this.activity}${overflowAbove ? ` · ↑ ${overflowAbove}` : ""}`;
       const label = truncateToWidth(text, Math.max(1, width - 4), "");
-      result[0] = truncateToWidth(
-        working(
-          `── ${label} ${"─".repeat(Math.max(0, width - visibleWidth(label) - 4))}`,
-        ),
-        width,
-        "",
-      );
+      result[0] = truncateToWidth(`   ${working(label)}`, width, "");
     } else {
       const note = [
         this.label.replace(/^Message(?: · )?/, ""),
@@ -241,37 +242,61 @@ export class ActivityEditor extends Editor {
         .filter(Boolean)
         .join(" · ");
       const label = truncateToWidth(note, Math.max(0, width - 4), "");
-      result[0] = truncateToWidth(
-        label
-          ? muted("── ") +
-              accent(label) +
-              muted(
-                ` ${"─".repeat(Math.max(0, width - visibleWidth(label) - 4))}`,
-              )
-          : muted("─".repeat(Math.max(0, width))),
-        width,
-        "",
-      );
+      result[0] = label ? truncateToWidth(`   ${accent(label)}`, width, "") : "";
     }
     const rows = end - start;
     // The prompt mark beside the first line of the message.
     if (start === 0 && rows > 0 && result[1]!.startsWith("   "))
       result[1] = ` ${accent("›")} ${result[1]!.slice(3)}`;
-    // No bottom rule and no hint row: the hint lives in the status line.
-    result.splice(rows + 1, 1);
-    this.sourceRows.splice(rows + 1, 1);
-    this.hiddenBelow = this.below + body.length - end;
-    // Keep the composer anchored below its suggestions; remap mouse rows with it.
-    const completionStart = rows + 1;
-    const completion = result.splice(completionStart);
-    const completionRows = this.sourceRows.splice(completionStart);
-    result.unshift(...completion);
-    this.sourceRows.unshift(...completionRows);
+    if (!this.getText() && rows === 1 && width >= 26) {
+      const placeholder = muted("Ask anything...");
+      const at = result[1]!.indexOf(FAKE_CURSOR_END);
+      if (at >= 0) {
+        const prefix = result[1]!.slice(0, at + FAKE_CURSOR_END.length);
+        const rest = width - visibleWidth(prefix) - visibleWidth(placeholder);
+        if (rest >= 1)
+          result[1] = `${prefix}${placeholder}${" ".repeat(rest)}`;
+      }
+    }
     for (const chip of this.chips) {
       const token = `[${chip.label}]`;
-      for (let row = completion.length; row < result.length; row++)
+      for (let row = 1; row <= rows; row++)
         if (result[row]!.includes(token))
           result[row] = result[row]!.replaceAll(token, imageChip(token));
+    }
+    for (let row = 1; row <= rows; row++) {
+      const pad = " ".repeat(Math.max(0, width - visibleWidth(result[row]!)));
+      result[row] = composerSurface(`${result[row]!}${pad}`);
+    }
+    const surfacePad = composerSurface(" ".repeat(Math.max(0, width)));
+    // Replace the internal bottom boundary with bottom padding and a gap above the status line.
+    result.splice(rows + 1, 1, surfacePad, "");
+    this.sourceRows.splice(rows + 1, 1, -1, -1);
+    result.splice(1, 0, surfacePad);
+    this.sourceRows.splice(1, 0, -1);
+    this.hiddenBelow = this.below + body.length - end;
+    // Keep the composer anchored below its suggestions; remap mouse rows with it.
+    const completionStart = rows + 4;
+    const completion = result
+      .splice(completionStart)
+      .map((line) =>
+        line.includes("\x1b[49m\x1b[39m")
+          ? line.replace(
+              /\x1b\[49m\x1b\[39m( *)$/,
+              (_, trail: string) =>
+                `${trail.slice(0, -3)}\x1b[49m\x1b[39m${trail.slice(-3)}`,
+            )
+          : line,
+      );
+    const completionRows = this.sourceRows.splice(completionStart);
+    if (completion.length > 0) {
+      if (result[0]) {
+        result.unshift(...completion, "");
+        this.sourceRows.unshift(...completionRows, -1);
+      } else {
+        result.unshift(...completion);
+        this.sourceRows.unshift(...completionRows);
+      }
     }
     this.rendered = result;
     return focused

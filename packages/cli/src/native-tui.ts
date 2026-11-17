@@ -507,6 +507,26 @@ export async function nativeTui(
             arg,
           );
         };
+        const configureModelSettings = async () => {
+          if (agent.busy)
+            throw Error(
+              "Finish or cancel the run before changing model settings.",
+            );
+          const { openModelSettings } =
+            await import("../../../packages/tui/src/model-settings.ts");
+          await openModelSettings(
+            view,
+            runtime.providerCatalog(),
+            async () => ({
+              active: agent.options.session.modelSelection!,
+              defaults:
+                (await runtime.providerCatalog().readDefault()) ??
+                runtime.defaultSelection(),
+            }),
+            applyActiveModel,
+            (next) => runtime.saveDefaultSelection(next),
+          );
+        };
         switch (command) {
           case "questions": {
             await localQuestions.open();
@@ -882,7 +902,7 @@ export async function nativeTui(
                       handle.view.refreshWorkspace("Context");
                   },
                 },
-                configureSettings,
+                configureModelSettings,
               );
               return;
             }
