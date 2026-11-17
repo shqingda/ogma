@@ -27,6 +27,9 @@ export interface IndexStore {
     model?: string,
   ): Promise<Chunk[]>;
 }
+/** Index quotas; the storage worker's vector scan uses the same chunk cap. */
+export const INDEX_MAX_FILES = 2000;
+export const INDEX_MAX_CHUNKS = 10000;
 export const EmbeddingConfig = z.object({
   url: z.url(),
   model: z.string(),
@@ -76,8 +79,7 @@ export function indexPlugin(
       };
       host.registerTool({
         name: "index_codebase",
-        description:
-          "Build or refresh an optional local search index. Respects ignore files, caps 500 files / 2000 chunks, and excludes common secret/binary files. Configured embeddings send chunks to the selected provider only after approval.",
+        description: `Build or refresh an optional local search index. Respects ignore files, caps ${INDEX_MAX_FILES} files / ${INDEX_MAX_CHUNKS} chunks, and excludes common secret/binary files. Configured embeddings send chunks to the selected provider only after approval; unchanged files are not sent again.`,
         schema: z.object({}),
         async execute(_, ctx) {
           if (
@@ -121,9 +123,9 @@ export function indexPlugin(
               "Index file list is incomplete; narrow the workspace and retry.",
             );
           const paths = files.text.split("\0").filter(Boolean);
-          if (paths.length > 500)
+          if (paths.length > INDEX_MAX_FILES)
             throw Error(
-              "Index quota exceeded: narrow the workspace or ignore generated files (maximum 500 files).",
+              `Index quota exceeded: narrow the workspace or ignore generated files (maximum ${INDEX_MAX_FILES} files).`,
             );
           const previous = new Map(
             (await store.indexFiles(ctx.cwd)).map((f) => [f.path, f.hash]),
@@ -142,7 +144,11 @@ export function indexPlugin(
               continue;
             let text: string;
             try {
-              const bytes = await readFileBytes(target.path, ctx.signal, 256000);
+              const bytes = await readFileBytes(
+                target.path,
+                ctx.signal,
+                256000,
+              );
               if (!isUtf8(bytes) || bytes.includes(0)) continue;
               text = bytes.toString("utf8");
             } catch (error) {
@@ -154,8 +160,10 @@ export function indexPlugin(
             const lines = text.split("\n");
             const chunks: Chunk[] = [];
             for (let i = 0; i < lines.length; i += 60) {
-              if (++count > 2000)
-                throw Error("Index quota exceeded: maximum 2000 chunks");
+              if (++count > INDEX_MAX_CHUNKS)
+                throw Error(
+                  `Index quota exceeded: maximum ${INDEX_MAX_CHUNKS} chunks`,
+                );
               chunks.push({
                 id: sha256Hex(ctx.cwd + "\0" + path + "\0" + i),
                 workspace: ctx.cwd,
@@ -222,7 +230,11 @@ export function indexPlugin(
                 sensitivePath.test(target.path)
               )
                 continue;
-              const bytes = await readFileBytes(target.path, ctx.signal, 256000);
+              const bytes = await readFileBytes(
+                target.path,
+                ctx.signal,
+                256000,
+              );
               if (!isUtf8(bytes) || bytes.includes(0)) continue;
               const text = bytes.toString("utf8");
               if (sha256Hex(text) === hit.hash) fresh.push(hit);

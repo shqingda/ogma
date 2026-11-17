@@ -162,6 +162,16 @@ export class Runtime {
       () => this.resourcesIdle(),
     );
   }
+  /** Skills and MCP servers from the market indexes in config.json. */
+  async market(request: unknown) {
+    const { Market } = await import("./market.ts");
+    const command = request as { action?: string };
+    if (command?.action === "install" || command?.action === "remove")
+      this.resourcesIdle();
+    return new Market(this.options.home!, () =>
+      AbortSignal.any([this.lifecycle.signal, AbortSignal.timeout(180_000)]),
+    ).request(request as import("./market.ts").MarketRequest);
+  }
   async reloadResources() {
     this.resourcesIdle();
     const config = JSON.parse(

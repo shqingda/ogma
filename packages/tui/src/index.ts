@@ -91,18 +91,39 @@ const attachmentsNeedQueue =
 /** The transcript scroll view; it reports when the view leaves or returns to the latest line. */
 class TranscriptScroll extends ScrollView {
   atEnd = true;
+  /** Content height before rows were inserted above the view; see keepPosition. */
+  private anchor?: number;
+  private height = 0;
   constructor(
     content: Container,
     private readonly onEndChange: () => void,
+    private readonly onReachTop: () => void = () => {},
   ) {
     super(content, { primary: true, follow: "end", scrollbar: "hidden" });
+  }
+  /** Rows are about to be added above the view: keep the same lines in view. */
+  keepPosition() {
+    this.anchor ??= this.height;
   }
   override updateLayout(
     contentHeight: number,
     viewportHeight: number,
     requestRender: () => void,
   ) {
+    const anchor = this.anchor;
+    this.anchor = undefined;
+    this.height = contentHeight;
     super.updateLayout(contentHeight, viewportHeight, requestRender);
+    if (anchor !== undefined && !this.isFollowingEnd)
+      this.scrollTo(this.scrollTop + contentHeight - anchor, {
+        disableFollow: true,
+      });
+    else if (
+      anchor === undefined &&
+      this.scrollTop === 0 &&
+      contentHeight > viewportHeight
+    )
+      this.onReachTop();
     if (this.isFollowingEnd === this.atEnd) return;
     this.atEnd = this.isFollowingEnd;
     this.onEndChange();
@@ -131,13 +152,21 @@ class ScrollToEnd implements Component {
 
 export class OgmaView {
   readonly content = new Container();
-  readonly scroll = new TranscriptScroll(this.content, () => {
-    if (this.scroll.atEnd && this.pendingMessages) {
-      this.pendingMessages = false;
-      this.updateHistoryHint();
-    }
-    this.tui.requestRender();
-  });
+  readonly scroll = new TranscriptScroll(
+    this.content,
+    () => {
+      if (this.scroll.atEnd && this.pendingMessages) {
+        this.pendingMessages = false;
+        this.updateHistoryHint();
+      }
+      this.tui.requestRender();
+    },
+    () => {
+      // Lazy loading: reaching the top reads the page before it in place.
+      if (this.history.hasOlder && !this.busy && !this.historyLoading)
+        queueMicrotask(() => void this.loadOlderAbove());
+    },
+  );
   readonly scrollToEnd = new ScrollToEnd(this.scroll);
   private viewStatus: ViewStatus;
   private phase = "Ready";
@@ -231,6 +260,7 @@ export class OgmaView {
   private backend?: AgentBackend;
   private history = { hasOlder: false, hasNewer: false };
   private historyLoading = false;
+  private released = false;
   private pendingMessages = false;
   private welcome?: Text;
   private tools = new Map<string, MessageComponent>();
@@ -760,6 +790,36 @@ export class OgmaView {
       );
       this.tui.requestRender();
     }
+  }
+  /** True after releaseTranscript, until the session's messages are shown again. */
+  get transcriptReleased() {
+    return this.released;
+  }
+  /**
+   * Drop the rendered transcript of a hidden, idle session to free memory.
+   * The messages stay in the store; the workspace shows the latest page
+   * again when the session is selected. The draft, approvals and settings
+   * stay. Returns false when the view is visible or still working.
+   */
+  releaseTranscript() {
+    if (
+      this.released ||
+      this.visible ||
+      this.busy ||
+      this.attentionCount ||
+      this.historyLoading
+    )
+      return false;
+    this.content.clear();
+    this.tools.clear();
+    this.toolTargets.clear();
+    this.draft = undefined;
+    this.draftText = "";
+    this.thinkingDraft = undefined;
+    this.thinkingText = "";
+    this.welcome = undefined;
+    this.released = true;
+    return true;
   }
   setSessions(sessions: WorkspaceSession[]) {
     this.frame.setSessions(sessions);
@@ -1292,6 +1352,7 @@ export class OgmaView {
     messages: Message[],
     flags: Partial<Pick<HistoryPage, "hasOlder" | "hasNewer">> = {},
   ) {
+    this.released = false;
     this.content.clear();
     this.tools.clear();
     this.toolTargets.clear();
@@ -1340,6 +1401,67 @@ export class OgmaView {
           this.append(this.draft);
         }
       }
+    } catch (error) {
+      this.setError(String(error));
+    } finally {
+      this.historyLoading = false;
+      this.updateHistoryHint();
+      this.tui.requestRender();
+    }
+  }
+
+  /**
+   * Read the page before the oldest shown message and put it above the
+   * transcript, keeping the lines in view where they are. At most
+   * MAX_VISIBLE_ITEMS stay loaded: the newest are dropped past that, and
+   * "Return to latest messages" reads them again.
+   */
+  private async loadOlderAbove() {
+    if (
+      this.historyLoading ||
+      this.busy ||
+      !this.history.hasOlder ||
+      !this.options.onHistory
+    )
+      return;
+    this.historyLoading = true;
+    this.updateHistoryHint();
+    try {
+      const page = await this.options.onHistory("older");
+      if (this.disposed || this.busy) return;
+      const welcome = this.welcome;
+      const kept = [...this.content.children];
+      const keptTools = new Map(this.tools);
+      this.content.clear();
+      this.tools.clear();
+      this.welcome = undefined;
+      for (const message of page.messages.slice(-MAX_VISIBLE_ITEMS / 2))
+        this.showMessage(message);
+      for (const item of kept)
+        if (item !== welcome) this.content.addChild(item);
+      for (const [id, component] of keptTools) this.tools.set(id, component);
+      let trimmed = false;
+      const count = () =>
+        this.content.children.reduce(
+          (n, item) =>
+            n + (item instanceof ExecutionGroup ? item.messages.length : 1),
+          0,
+        );
+      while (count() > MAX_VISIBLE_ITEMS) {
+        const last = this.content.children.at(-1)!;
+        const message =
+          last instanceof ExecutionGroup ? last.messages.pop() : last;
+        if (!(last instanceof ExecutionGroup) || !last.messages.length)
+          this.content.removeChild(last);
+        for (const [id, component] of this.tools)
+          if (component === message) this.tools.delete(id);
+        trimmed = true;
+      }
+      this.history = {
+        hasOlder: page.hasOlder,
+        hasNewer: this.history.hasNewer || trimmed,
+      };
+      this.scroll.keepPosition();
     } catch (error) {
       this.setError(String(error));
     } finally {

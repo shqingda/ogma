@@ -34,6 +34,8 @@ export async function configurationRequest(
       return runtime.reloadResources();
     case "resources.install":
       return runtime.installResource(p);
+    case "resources.market":
+      return runtime.market(p);
     case "permissions.set":
       return {
         mode: await runtime.setPermissionMode(

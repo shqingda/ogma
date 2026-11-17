@@ -2,7 +2,7 @@
 
 ## 2026-11-16 · 交接
 
-main 最新提交 `ba1cb7c`，已推送。工作区除本文件、TODO.md、tasks/plan.md 的记录更新外无改动。
+main 最新提交 `3fd28fa`，已推送。工作区有 M1–M4 的未提交改动。
 
 本轮已完成（均已提交推送）：
 
@@ -10,20 +10,70 @@ main 最新提交 `ba1cb7c`，已推送。工作区除本文件、TODO.md、task
 - `6db8a44` `read_file` 末尾说明文件是否结束；`pnpm check:live-summary` 用 xAI grok-4.7 通过（F6）。
 - `ba1cb7c` Kimi Code 与 GitHub Copilot 订阅登录、模型刷新（C6b、C7c），离线测试 10 项。
 
-下一批（用户已决定全部要做，未开始，详见 TODO「暂缓增强」M1–M4）：
+M1–M4 已完成，未提交（详见 TODO「暂缓增强」）：
 
-1. M1 插件市场，只做 skills/MCP。开工前须与用户确认索引来源、版本固定、信任与卸载流程。
-2. M2 会话懒加载。
-3. M3 Codebase 语义索引，默认关闭。开工前须确认嵌入来源；新增第三方库须先经用户同意。
-4. M4 多会话回收：只释放不活跃会话的内存，不删除会话。用户已确认要做。
+1. M1 插件市场 `/market`：索引由用户在 `market.indexes` 列出（https 或本地文件），skill 按固定 tag/commit 从 git 安装，MCP 写入 `mcpServers`。新文件 `packages/runtime/src/market.ts`，RPC `resources.market`。
+2. M2 会话懒加载：`packages/tui/src/index.ts` 的 `TranscriptScroll`（滚到顶部回调、`keepPosition`）与 `OgmaView.loadOlderAbove`。
+3. M3 Codebase 索引扩展：`packages/tools/src/indexer.ts` 上限常量，`packages/storage/src/worker.mjs` 向量缓存。默认仍关闭。
+4. M4 多会话回收：`packages/cli/src/session-workspace.ts` 的 `reclaim`（5 分钟，`OGMA_SESSION_RECLAIM_MS`），`OgmaView.releaseTranscript`；只在普通模式启用（handle 有 `reload`/`canReclaim`）。附着模式切回后显示为空，已停用，原因未确认（TODO M4b）。PTY 实测：`tests/session-lazy-reclaim-pty.test.ts`。
+
+2026-11-16 全量验证通过（1053 项测试、基准）。之后又改了：插件市场克隆重试、附着模式停用回收、`OGMA_SESSION_RECLAIM_MS`、新增 PTY 测试 `tests/session-lazy-reclaim-pty.test.ts`（单独运行 2 项通过）。2026-11-17 全量重跑通过：类型检查、构建、164 个文件 1055 项测试、脚本检查。
+
+### 改动明细（未提交，21 个已跟踪文件 + 4 个新文件）
+
+M1 插件市场 `/market`
+- `packages/runtime/src/market.ts`（新）：`Market` 类。`market.indexes`（config.json，最多 20 个）列出索引，https 用 `fetch`（可注入，测试用假 fetch），本地路径直接读，http 拒绝，单个索引最大 4 MiB，无效条目跳过并报告。条目格式：skill `{name, kind:"skill", version, description, source:{git, ref, path}}`；mcp `{name, kind:"mcp", version, description, server:{command,args,env}|{url}}`。`ref` 只允许字母数字和 `._/-`，不能以 `-` 开头。
+- 安装 skill：`git -c protocol.ext.allow=never clone --no-checkout -- URL` 到 `~/.ogma/market/skills/NAME@VERSION.partial`（失败重试两次），`checkout REF`，检查子路径不越出仓库且有 SKILL.md，改名为正式目录；写入 `resources.skills`（`{path, trusted:true}`），删除旧版本目录。安装 MCP：写入 `mcpServers[NAME]`，需重启主进程。记录写 `~/.ogma/market/installed.json`。`remove` 撤销配置并删目录。
+- 接线：`Runtime.market()`（安装/卸载前检查无运行任务）；RPC `resources.market`（`rpc-configuration.ts`、`rpc.ts` 分发与共享主进程拒绝列表、`protocol/contracts.ts`）；命令注册 `tui/src/commands.ts`；`tui/src/resources.ts` 的 `marketCommand`（`QUERY` 搜索、`install NAME --trusted`、`remove NAME`、`list`）；普通模式 `native-tui.ts` case `market`，附着模式 `attached-tui.ts` 转到 `attached-navigation.ts`。
+- 测试 `tests/market.test.ts` 4 项：固定 tag 安装、升级到 v2 替换旧目录、卸载；MCP 写入保留其他配置；坏 ref 与越界路径不留文件；https 索引走注入的 fetch、http 报错。
+
+M2 会话懒加载（`packages/tui/src/index.ts`）
+- `TranscriptScroll`：新增 `onReachTop` 回调（滚动位置为 0 且内容高于视口时触发）和 `keepPosition()`（下次布局按新增高度下移 scrollTop，视图不跳）。
+- `OgmaView.loadOlderAbove()`：调用 `onHistory("older")`，把旧页消息渲染在现有内容前面；总数超过 `MAX_VISIBLE_ITEMS`（40）时从底部删掉，并设 `hasNewer`。运行中（busy）不加载。原有 Ctrl+P Read earlier（整页替换）保留。普通/附着两边的 `history()` 都用上一次返回页的首条 seq 作为游标，连续向上可用。
+- 测试：`tui-interactions.test.ts` 新增 1 项（位置保持 scrollTop 0→100、无更多时不再请求）；PTY 测试见下。
+
+M3 Codebase 索引扩展（默认仍关闭，`index.enabled`）
+- `packages/tools/src/indexer.ts`：`INDEX_MAX_FILES=2000`、`INDEX_MAX_CHUNKS=10000`（原 500/2000）。
+- `packages/storage/src/worker.mjs`：`vectorCache`（按 workspace+model，最多 4 组）缓存解析后的向量与范数；`indexReplace`/`indexPrune` 时 `forgetVectors(workspace)`；向量扫描上限与块上限一致。
+- 测试 `tests/index-vectors.test.ts` 1 项（排序、替换后立即生效、裁剪、不同模型不比较）。
+- 文档：README「Optional integrations」、`templates/config.example.json`（加 `index.embedding` 本地 Ollama 示例与 `market.indexes`）、tutorial 07 的上限数字。
+
+M4 多会话回收（只在普通模式启用）
+- `packages/cli/src/session-workspace.ts`：`reclaimDelayMs()`（默认 5 分钟，`OGMA_SESSION_RECLAIM_MS` 覆盖，0 关闭）；定时器（间隔 min(60s, 时长)，unref）调用 `reclaim()`：跳过当前会话、无 `reload` 的 handle、未隐藏满时长的、`canReclaim()`（缺省用 `canClose()`）为假的；对其余调用 `view.releaseTranscript()`。`hiddenSince` 在切走、后台打开、后台有变化（refresh(changed)）时记时间。`activate()` 在 `select` 之后，若已释放则 `await handle.reload()`。
+- `OgmaView.releaseTranscript()`：可见、busy、待审批、加载中时拒绝；清空 content/tools/toolTargets/草稿流状态，置 `released`；`showMessages()` 清除该标记。编辑器草稿不受影响。`transcriptReleased` getter。
+- `native-tui.ts` handle：`canReclaim: !agent.busy && !view.attentionCount`，`reload`：`history("latest")` 后 `showMessages`。
+- 附着模式未接入（M4b）：PTY 中切回已释放会话显示为空。观察：附着模式 `/resume` 只是让同一个客户端换会话，打开第二个 handle 要用 `/new`，切回用 F6 两次聚焦会话列表、上键、回车；`reload` 用的是 handle 的 `refresh()`，切回时 `client.state.session` 似乎为空，把 `reload` 挪到 `select` 之后仍为空。附着 handle 的 `canClose` 依赖 `prepareClose` 才算出的 `backgroundSettled`，所以不能拿来判断回收。
+- 测试：`session-workspace.test.ts` 新增 1 项（时长、busy 不回收、切回 reload、后台变化重新计时）；`tui-interactions.test.ts` 新增 1 项（隐藏才释放、草稿保留、showMessages 恢复）。
+
+PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（新，2 项，单独运行通过）
+- 用源码入口（`--import tsx` + 探针模块记录 `releaseTranscript` 成功次数到文件），预置 60 条消息的 Long 会话和 1 条的 Other 会话。两种模式都验证：首屏只有最新一页，PageUp 到顶后出现 LAZY-30。普通模式再验证：`/resume Other` 后 300 ms 内释放，`/resume Long` 后重新显示 LAZY-60。
+
+其他
+- CHANGELOG Unreleased 新增 4 条；TODO「暂缓增强」改写为 M1–M4 完成记录、M4b 未完成、验证结果、pnpm 原因；R1 说明需先提交再出候选。
+
+### 已知风险与未验证
+
+- https 远程索引只用假 fetch 测过；MCP 市场安装后的真实连接未试。
+- `/market` 在附着模式只经由代码路径接线，没有 PTY 或人工验证。
+- 懒加载在单页消息很少（内容不足一屏）时不会自动触发，需要 Ctrl+P。
+- 启动 p95 210 ms，超过 200 ms 参考线（与之前相同，参考值不是门槛）。
+
+接手后的下一步（用户已要求「提交推送并出候选」）：
+
+1. （已通过，改动后再跑）全量：`npx tsc --noEmit && node scripts/build.mjs && npx vitest run && node --test scripts/*.test.mjs`（`pnpm check` 在网络差时卡住，可设 `npm_config_manage_package_manager_versions=false`）。
+2. 通过后提交推送（含 `pnpm-workspace.yaml` 若有改动），提交信息结尾加 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`。
+3. `pnpm release:pack`（要求工作区干净），再 `pnpm check:release artifacts/release/<包名>.tgz`、`pnpm check:install`、`pnpm check:upgrade HEAD`；结果写入新的 `docs/validation/candidate-<日期>.md`，并更新 TODO 的 R1。
+4. 用户用新候选做 R1 真实账号验收。
 
 已放弃并从活动文档删除：云配置同步、公开商店、`--plain`、footprint/PSS 全矩阵、全异常矩阵、完整辅助技术专项。`docs/history`、`docs/validation` 中的历史提及未改（是否清理未确认）；`docs/specs/shared-memory-soak.md` 的 footprint/PSS 是现有 soak 基准的测量方法，保留。
 
 未验证 / 未确认：
 
 - Kimi Code、GitHub Copilot 真实账号登录，模型在线刷新，原生 PTC、回退、预算的真实调用：未验证（归入 R1）。
-- `tests/attached-workflows-pty.test.ts` 全量运行偶发失败一次，单独运行通过；原因未确认。
+- `tests/attached-workflows-pty.test.ts` 曾在全量运行中失败一次；之后单独连跑 3 次、全量 1 次都通过，未能复现，原因未确认。
 - 旧候选 `b675fc1` 已过时，R1 须重新出候选。
+- 插件市场已用真实 GitHub 仓库试装成功；真实的 https 远程索引未验证（只用假 fetch）。M2 与普通模式 M4 已在 PTY 中实测；人工终端未试。
+- `pnpm check` 卡住：到 npm 注册表的网络不稳定导致 pnpm 校验自身签名时等待；`npm_config_manage_package_manager_versions=false` 可跳过。
 
 约束（继续有效）：不得实测 Claude、Gemini 账号（易封号），测试用假 fetch 且拒绝意外 URL；只在用户要求时提交；`pnpm-workspace.yaml` 改动必须提交；新增第三方库须先经用户同意；性能不得慢于 pi-tui 的 p50/p95。
 

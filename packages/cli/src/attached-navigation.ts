@@ -248,6 +248,16 @@ export class AttachedNavigation {
       );
       return;
     }
+    if (command === "/market") {
+      const { marketCommand } =
+        await import("../../../packages/tui/src/resources.ts");
+      this.view.notice(
+        await marketCommand(arg, (request) =>
+          this.request("resources.market", request),
+        ),
+      );
+      return;
+    }
     if (command === "/resources") {
       const { resourceCommand } =
         await import("../../../packages/tui/src/resources.ts");

@@ -921,3 +921,84 @@ it("shows a return-to-end action while scrolled up and handles its click", () =>
     view.dispose();
   }
 });
+
+it("reads earlier messages in place when the transcript reaches the top", async () => {
+  const tui = new TuiAltScreen(terminalStub);
+  vi.spyOn(tui, "requestRender").mockImplementation(() => {});
+  const message = (n: number) => ({
+    role: "user" as const,
+    text: `message ${n}`,
+    timestamp: n,
+  });
+  const pages = [
+    { messages: [21, 22].map(message), hasOlder: true, hasNewer: false },
+    {
+      messages: Array.from({ length: 20 }, (_, i) => message(i + 1)),
+      hasOlder: false,
+      hasNewer: false,
+    },
+  ];
+  const onHistory = vi.fn(async () => pages[1]!);
+  const view = new OgmaView(tui, {
+    cwd: "/tmp",
+    model: "test",
+    onPrompt: async () => {},
+    onCommand: async () => {},
+    onExit: () => {},
+    onHistory,
+  });
+  const text = () =>
+    stripVTControlCharacters(view.content.render(80).join("\n"));
+  try {
+    view.showMessages(pages[0]!.messages, pages[0]!);
+    view.scroll.updateLayout(30, 10, () => {});
+    view.scroll.scrollToStart();
+    view.scroll.updateLayout(30, 10, () => {});
+    await vi.waitFor(() => expect(onHistory).toHaveBeenCalledWith("older"));
+    await vi.waitFor(() => expect(text()).toMatch(/message 1 /));
+    // Older lines go above; the newest are still loaded and in order.
+    expect(text().indexOf("message 20")).toBeLessThan(
+      text().indexOf("message 21"),
+    );
+    // The view keeps the same lines: it moves down by the added height.
+    view.scroll.updateLayout(130, 10, () => {});
+    expect(view.scroll.scrollTop).toBe(100);
+    // No older page left: reaching the top again reads nothing.
+    view.scroll.scrollToStart();
+    view.scroll.updateLayout(130, 10, () => {});
+    await new Promise((done) => setTimeout(done, 10));
+    expect(onHistory).toHaveBeenCalledOnce();
+  } finally {
+    view.dispose();
+  }
+});
+
+it("releases a hidden transcript but keeps the draft", () => {
+  const tui = new TuiAltScreen(terminalStub);
+  vi.spyOn(tui, "requestRender").mockImplementation(() => {});
+  const view = new OgmaView(tui, {
+    cwd: "/tmp",
+    model: "test",
+    onPrompt: async () => {},
+    onCommand: async () => {},
+    onExit: () => {},
+  });
+  const text = () =>
+    stripVTControlCharacters(view.content.render(80).join("\n"));
+  try {
+    view.showMessages([{ role: "user", text: "kept in store", timestamp: 1 }]);
+    view.editor.setText("unsent draft");
+    view.setActive(true);
+    expect(view.releaseTranscript()).toBe(false);
+    view.setActive(false);
+    expect(view.releaseTranscript()).toBe(true);
+    expect(view.transcriptReleased).toBe(true);
+    expect(text()).not.toContain("kept in store");
+    expect(view.editor.getText()).toBe("unsent draft");
+    view.showMessages([{ role: "user", text: "kept in store", timestamp: 1 }]);
+    expect(view.transcriptReleased).toBe(false);
+    expect(text()).toContain("kept in store");
+  } finally {
+    view.dispose();
+  }
+});

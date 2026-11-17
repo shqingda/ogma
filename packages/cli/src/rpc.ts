@@ -371,6 +371,7 @@ export async function serveRpc(
             "resources.list",
             "resources.reload",
             "resources.install",
+            "resources.market",
             "storage.preview",
             "storage.cleanup",
             "plugins.list",
@@ -684,6 +685,7 @@ export async function serveRpc(
         case "permissions.set":
         case "resources.reload":
         case "resources.install":
+        case "resources.market":
         case "resources.list": {
           const { configurationRequest } =
             await import("./rpc-configuration.ts");

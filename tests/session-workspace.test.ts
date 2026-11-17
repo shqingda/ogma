@@ -147,3 +147,70 @@ it("keeps the current view interactive throughout delayed creation and closes bo
   expect(workspace.switching).toBe(false);
   expect(first.close).toHaveBeenCalledOnce();
 });
+
+it("releases idle hidden transcripts and shows them again on return, without closing", async () => {
+  let now = 0;
+  let busy = false;
+  const make = (id: string): WorkspaceHandle => {
+    let released = false;
+    const view = {
+      attentionCount: 0,
+      get transcriptReleased() {
+        return released;
+      },
+      releaseTranscript: vi.fn(() => (released ? false : (released = true))),
+      setActive: vi.fn(),
+      setSessions: vi.fn(),
+      notice: vi.fn(),
+    };
+    return {
+      id,
+      view: view as unknown as OgmaView,
+      title: () => id,
+      state: () => "Ready",
+      canClose: () => !busy,
+      flush: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+      reload: vi.fn(async () => {
+        released = false;
+      }),
+    };
+  };
+  const workspace = new SessionWorkspace(
+    async (id) => make(id),
+    () => {},
+    undefined,
+    8,
+    1000,
+    () => now,
+  );
+  try {
+    const first = await workspace.open("first");
+    await workspace.open("second");
+    // Not hidden long enough yet, and the visible session is never released.
+    now = 999;
+    expect(workspace.reclaim()).toBe(0);
+    // A hidden session still working keeps its transcript.
+    now = 1000;
+    busy = true;
+    expect(workspace.reclaim()).toBe(0);
+    busy = false;
+    expect(workspace.reclaim()).toBe(1);
+    expect(first.view.transcriptReleased).toBe(true);
+    expect(first.close).not.toHaveBeenCalled();
+    // Activity in the background restarts the idle clock.
+    await workspace.open("first");
+    expect(first.reload).toHaveBeenCalledOnce();
+    expect(first.view.transcriptReleased).toBe(false);
+    now = 1500;
+    await workspace.open("second");
+    now = 2000;
+    workspace.refresh("first");
+    now = 2999;
+    expect(workspace.reclaim()).toBe(0);
+    now = 3000;
+    expect(workspace.reclaim()).toBe(1);
+  } finally {
+    await workspace.dispose();
+  }
+});

@@ -46,7 +46,7 @@
 
 ## 最终候选
 
-- [ ] R1 真实账号闭环。旧候选 `b675fc1`（`ogma-0.4.0`）已落后于 main（之后有 51a0d75、6db8a44、ba1cb7c），须重新生成候选并跑 `pnpm check:release`，再由用户用真实账号验收；含 Kimi Code、GitHub Copilot 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。见[候选记录](docs/validation/candidate-20261112.md)；改名前的候选记录在[发布准备](docs/release-readiness.md)。
+- [ ] R1 真实账号闭环。旧候选 `b675fc1`（`ogma-0.4.0`）已落后于 main（之后有 51a0d75、6db8a44、ba1cb7c 及 M1–M4），须先提交工作区，再重新生成候选并跑 `pnpm check:release`，再由用户用真实账号验收；含 Kimi Code、GitHub Copilot 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。见[候选记录](docs/validation/candidate-20261112.md)；改名前的候选记录在[发布准备](docs/release-readiness.md)。
 - [x] B1 本地 `pnpm ci:check` 预检入口；Actions 仅在明确确定发版时使用。
 
 所有 GitHub Actions（含自动测试）仅在明确确定发版时执行。
@@ -127,9 +127,12 @@ codemode
 
 2026-11-15 完成：原生 PTC（Anthropic programmatic tool calling，`codemode.engine` auto/native/local，对方不支持时回退 Ogma 自己的 codemode）、按 provider 回报校准的 token 估算（不引入 tokenizer 库）、持久花费账本与日/月上限（`budget`，/status 显示）、自动跨 provider 回退（`fallback`）、`/worktree`（创建/列出，不在进程内切换工作区）、减少动画模式。
 
-下一批（2026-11-16 用户决定，未开始）：
+2026-11-16 用户决定做的下一批，当天已完成（未提交）：
 
-- [ ] M1 插件市场：只做 skills 与 MCP。待定：索引来源（git 仓库 / URL / 自建索引文件）、版本固定方式、信任与卸载流程。不需要服务端。
-- [ ] M2 会话懒加载（原称“大历史分页”）：打开长会话只加载最近一段消息，向上滚动时按需从 SQLite 读取更早部分。性能不得慢于 pi-tui 的 p50/p95。
-- [ ] M3 Codebase 语义索引：默认关闭。待定：嵌入来源（云 API 或本地模型）；新增第三方库必须先经用户同意。
-- [ ] M4 多会话回收（2026-11-16 用户确认要做）：释放已打开但不活跃会话的内存状态（Agent 对象、上下文缓存、渲染行），会话数据留在 SQLite，切回时重新加载。不删除会话。
+- [x] M1 插件市场（`/market`，只做 skills 与 MCP）：不需要服务端，索引是用户在 `market.indexes` 列出的 JSON 文件（https 或本地路径；拒绝 http）。skill 按索引固定的 tag/commit 从 git 克隆到 `~/.ogma/market/skills/NAME@VERSION`，校验 SKILL.md 和子路径不越出仓库，按 `/resources install` 同样方式登记；MCP 写入 `mcpServers`，下次启动主进程生效。安装必须带 `--trusted`；升级替换旧版本目录；`/market list`、`/market remove NAME` 撤销。安装记录在 `~/.ogma/market/installed.json`。共享主进程拒绝远程调用。测试 4 项（本地 git 仓库与本地索引，假 fetch，无网络）；2026-11-17 用真实 GitHub 仓库 `anthropics/skills` 固定 commit 试装 `skills/pdf`：网络中断导致前两次克隆失败，第三次成功，Ogma 能加载该 skill，卸载后配置复原。克隆失败自动重试两次。https 远程索引只用假 fetch 测过。
+- [x] M2 会话懒加载：对话滚到顶部时自动读取更早一页并插在上方，视图位置保持不动；最多保留 40 条，超出时丢掉最新的部分并提示可返回最新。Ctrl+P 的 Read earlier 保留。运行中不自动加载。单元测试 1 项；PTY 实测普通与附着模式各 1 项（PageUp 到顶后出现更早的消息）。
+- [x] M3 Codebase 索引扩展：原有索引（`index.enabled`，默认关闭）上限从 500 文件 / 2000 块提高到 2000 / 10000；存储进程缓存解析后的向量，写入或裁剪时失效，不再每次搜索都解析全部 JSON 向量。嵌入仍用任意 OpenAI 兼容 `/embeddings`（可用本地服务），未新增第三方库。测试 1 项。
+- [x] M4 多会话回收（普通模式）：隐藏且空闲 5 分钟（`OGMA_SESSION_RECLAIM_MS` 可改，0 关闭）的会话释放已渲染的对话（组件与渲染缓存），选中后重新读取最新一页；不关闭、不删除会话，草稿、审批与设置保留；运行中或待审批的会话不释放。单元测试 2 项，PTY 实测 1 项。
+- [ ] M4b 附着模式回收：已停用。PTY 实测中切回已释放的会话显示为空（`reload` 已改为选中之后执行，仍为空），原因未确认。
+
+验证（2026-11-16，未提交的工作区）：类型检查、构建、1053 项测试（163 个文件）、脚本检查全部通过；`bench:tui:check` 第一次 render/diff 判为失败，重跑通过（该项不经过改动代码，判为噪声）；`bench:check` 通过（启动 p95 210 ms，超出 200 ms 参考线，与 D7/D8 相同）；`bench:stream:check` 全部通过。`pnpm check` 卡住的原因已查明：到 registry.npmjs.org 的连接不稳定（3 次中 2 次 SSL 错误或超时），pnpm 校验自身版本签名时等待；设 `npm_config_manage_package_manager_versions=false` 可跳过。

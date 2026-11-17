@@ -26,7 +26,7 @@
 ```ts
 // 源码：packages/tools/src/indexer.ts（切块，节选）
 for (let i = 0; i < lines.length; i += 60) {      // 每次前进 60 行
-  if (++count > 2000) throw Error("Index quota exceeded: maximum 2000 chunks");
+  if (++count > INDEX_MAX_CHUNKS) throw Error(`Index quota exceeded: maximum ${INDEX_MAX_CHUNKS} chunks`);
   // …取 lines.slice(i, i + 80)：每块最多 80 行
 }
 ```
@@ -42,7 +42,7 @@ for (let i = 0; i < lines.length; i += 60) {      // 每次前进 60 行
 
 每块存路径、起始行、文本和文件内容的 **hash**（根据内容算出的指纹）。路径和行号告诉你去哪验证，hash 用来判断“索引里这块还是现在的文件内容吗”。
 
-限额：最多 500 个文件、2000 块，敏感文件和二进制文件不进索引。超限会报错让你缩小范围。没搜到 ≠ 项目里没有。
+限额：最多 2000 个文件、10000 块，敏感文件和二进制文件不进索引。超限会报错让你缩小范围。没搜到 ≠ 项目里没有。
 
 ## 7.3 向量检索与混合排序
 

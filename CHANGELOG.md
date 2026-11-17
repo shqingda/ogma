@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `/market`: find and install skills and MCP servers from JSON indexes you list in `market.indexes` (https or local files). Skills are cloned from git at the version the index pins (a dropped connection is retried twice) and registered in place; MCP servers are written to `mcpServers` and load at the next host start. Installing needs `--trusted`; `/market remove NAME` undoes it.
+- Long sessions load lazily: scrolling to the top of the conversation reads the earlier page in place, keeping your position. Ctrl+P → Read earlier still works.
+- In the standalone TUI, hidden sessions idle for 5 minutes (`OGMA_SESSION_RECLAIM_MS` to change, 0 for never) release their rendered conversation to save memory, and show the latest messages again when selected. Sessions are not closed or deleted, and drafts stay. Attached views do not release yet.
+- Codebase index (still off by default): quotas raised to 2,000 files and 10,000 chunks, and vector search keeps parsed vectors in memory instead of parsing each stored vector per query.
+
 - Kimi For Coding takes a Kimi Code subscription sign-in (**Sign in with Kimi Code**, a device code), and GitHub Copilot is back with its subscription sign-in (**Sign in with GitHub Copilot**, github.com or GitHub Enterprise), both as in pi-ai 1.5.2. Copilot serves Claude, GPT and other models through its Anthropic, Chat Completions and Responses endpoints; `/model` shows only the models the account may use, and models that need it are enabled at sign-in. Both sign-ins use the vendor's own client IDs (Kimi's, and VS Code Copilot Chat's), since neither vendor offers third-party sign-in: the account is at your own risk. `COPILOT_GITHUB_TOKEN` also works.
 - **Refresh model catalog** now asks the provider for its models with your saved credential and adds the ones Ogma's table lacks, kept in `discovered-models.json`. Without prices or limits in the listing, they get a 32,000-token window, no reasoning setting and no price. Signing in no longer fetches anything; only Refresh does.
 - `read_file` says where the file ends: `[Lines 1-200 of 950; 750 more. Use offset=201 to continue.]` when lines remain, and `[End of file: N lines.]` when a read stops exactly at its limit. A final newline no longer counts as a line in these notes.

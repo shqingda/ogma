@@ -200,6 +200,32 @@ function pendingQuestion({ id, sessionId, scope, workspace }) {
   }
   return JSON.parse(row.data);
 }
+// Parsed index vectors per workspace and model, so a search does not parse
+// every stored JSON vector again. Index writes for a workspace drop its entry.
+const vectorCache = new Map();
+const INDEX_MAX_CHUNKS = 10000;
+function forgetVectors(workspace) {
+  for (const key of vectorCache.keys())
+    if (key.startsWith(workspace + "\0")) vectorCache.delete(key);
+}
+function indexVectors(workspace, model) {
+  const key = workspace + "\0" + model;
+  let rows = vectorCache.get(key);
+  if (!rows) {
+    rows = prepare(
+      "SELECT id,vector FROM chunks WHERE workspace=? AND model=? AND vector IS NOT NULL LIMIT ?",
+    )
+      .all(workspace, model, INDEX_MAX_CHUNKS)
+      .map((row) => {
+        const vector = Float64Array.from(JSON.parse(row.vector));
+        return { id: row.id, vector, norm: Math.hypot(...vector) };
+      });
+    if (vectorCache.size >= 4)
+      vectorCache.delete(vectorCache.keys().next().value);
+    vectorCache.set(key, rows);
+  }
+  return rows;
+}
 const handlers = {
   ...steeringHandlers(db, prepare, assertLease),
   ...executionHistoryHandlers(db, prepare),
@@ -609,9 +635,7 @@ const handlers = {
       args.push(scope);
     }
     if (text) {
-      where.push(
-        "(instr(ogma_lower(s.title),?)>0 OR instr(lower(s.id),?)>0)",
-      );
+      where.push("(instr(ogma_lower(s.title),?)>0 OR instr(lower(s.id),?)>0)");
       args.push(text, text, text);
     }
     return prepare(
@@ -1117,6 +1141,7 @@ const handlers = {
     };
   },
   indexReplace({ workspace, path, chunks }) {
+    forgetVectors(workspace);
     db.exec("BEGIN IMMEDIATE");
     try {
       const old = prepare(
@@ -1156,6 +1181,7 @@ const handlers = {
     ).all(workspace);
   },
   indexPrune({ workspace, paths }) {
+    forgetVectors(workspace);
     const keep = new Set(paths);
     for (const row of prepare(
       "SELECT id,path FROM chunks WHERE workspace=?",
@@ -1181,23 +1207,26 @@ const handlers = {
     );
     if (vector) {
       const norm = Math.hypot(...vector);
-      const rows = prepare(
-        "SELECT * FROM chunks WHERE workspace=? AND model=? AND vector IS NOT NULL LIMIT 2000",
-      ).all(workspace, model);
-      const ranked = rows
-        .map((c) => {
-          const v = JSON.parse(c.vector);
+      const ranked = indexVectors(workspace, model)
+        .map((row) => {
+          let dot = 0;
+          if (row.vector.length === vector.length && norm)
+            for (let i = 0; i < vector.length; i++)
+              dot += vector[i] * row.vector[i];
           return {
-            chunk: c,
+            id: row.id,
             score:
-              v.length === vector.length && norm
-                ? vector.reduce((n, x, i) => n + x * v[i], 0) /
-                  (norm * Math.hypot(...v) || 1)
+              row.vector.length === vector.length && norm
+                ? dot / (norm * row.norm || 1)
                 : -1,
           };
         })
         .sort((a, b) => b.score - a.score)
-        .slice(0, 24);
+        .slice(0, 24)
+        .map(({ id }) => ({
+          chunk: prepare("SELECT * FROM chunks WHERE id=?").get(id),
+        }))
+        .filter(({ chunk }) => chunk);
       ranked.forEach(({ chunk }, i) => {
         const existing = scores.get(chunk.id);
         scores.set(chunk.id, {

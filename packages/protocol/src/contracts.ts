@@ -17,6 +17,7 @@ export const rpcMethods = [
   "resources.list",
   "resources.reload",
   "resources.install",
+  "resources.market",
   "changes.list",
   "changes.review.list",
   "changes.review.diff",

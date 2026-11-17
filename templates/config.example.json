@@ -10,8 +10,13 @@
     }
   },
   "index": {
-    "enabled": false
+    "enabled": false,
+    "embedding": {
+      "url": "http://127.0.0.1:11434/v1/embeddings",
+      "model": "nomic-embed-text"
+    }
   },
+  "market": { "indexes": [] },
   "browser": { "enabled": false },
   "codemode": {
     "engine": "auto",

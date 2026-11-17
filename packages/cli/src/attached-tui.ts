@@ -941,6 +941,7 @@ async function createAttachedSession(
         case "/thinking":
         case "/speed":
         case "/resources":
+        case "/market":
           await configure(command, rest);
           return;
         case "/close":

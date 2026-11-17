@@ -250,6 +250,13 @@ export const commandSpecs = [
     modes: local,
   },
   {
+    name: "market",
+    usage: "[QUERY | install NAME --trusted | remove NAME | list]",
+    description: "Find and install skills and MCP servers from market indexes",
+    group: "View",
+    modes: local,
+  },
+  {
     name: "storage",
     description: "Preview session storage and clean snapshots",
     group: "View",

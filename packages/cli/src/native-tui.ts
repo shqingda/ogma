@@ -713,6 +713,11 @@ export async function nativeTui(
               clean: (token) => runtime.cleanupStorage(id, token),
             });
           }
+          case "market": {
+            const { marketCommand } =
+              await import("../../../packages/tui/src/resources.ts");
+            return marketCommand(arg, (request) => runtime.market(request));
+          }
           case "resources": {
             const { resourceCommand } =
               await import("../../../packages/tui/src/resources.ts");
@@ -1026,6 +1031,11 @@ export async function nativeTui(
       flush: async () => {
         drafts.update(draftSessionId, view.canonicalDraft());
         await drafts.flush();
+      },
+      canReclaim: () => !agent.busy && !view.attentionCount,
+      reload: async () => {
+        const page = await history("latest");
+        if (!disposed) view.showMessages(page.messages, page);
       },
       close: async () => {
         disposed = true;

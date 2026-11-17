@@ -1,4 +1,26 @@
 import type { ResourceInstall } from "../../runtime/src/resources.ts";
+import type { MarketRequest } from "../../runtime/src/market.ts";
+
+/** /market: search by default; install needs --trusted, as /resources install does. */
+export async function marketCommand(
+  argument: string,
+  run: (request: MarketRequest) => Promise<{ text: string }>,
+) {
+  const text = argument.trim();
+  if (text === "list") return (await run({ action: "list" })).text;
+  const install = /^install(?:\s+(\S+))?(\s+--trusted)?\s*$/.exec(text);
+  if (install) {
+    if (!install[1] || !install[2])
+      throw Error(
+        "Use /market install NAME --trusted. Market plugins run with your permissions; read the source first.",
+      );
+    return (await run({ action: "install", name: install[1], trusted: true }))
+      .text;
+  }
+  const remove = /^remove\s+(\S+)\s*$/.exec(text);
+  if (remove) return (await run({ action: "remove", name: remove[1]! })).text;
+  return (await run({ action: "search", query: text })).text;
+}
 
 /** Shared command grammar for local and attached TUIs. Other text remains a search. */
 export async function resourceCommand(
