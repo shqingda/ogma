@@ -60,9 +60,9 @@ PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（新，2 项，单独运行
 
 接手后的下一步（用户已要求「提交推送并出候选」）：
 
-1. （已通过，改动后再跑）全量：`npx tsc --noEmit && node scripts/build.mjs && npx vitest run && node --test scripts/*.test.mjs`（`pnpm check` 在网络差时卡住，可设 `npm_config_manage_package_manager_versions=false`）。
-2. 通过后提交推送（含 `pnpm-workspace.yaml` 若有改动），提交信息结尾加 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`。
-3. `pnpm release:pack`（要求工作区干净），再 `pnpm check:release artifacts/release/<包名>.tgz`、`pnpm check:install`、`pnpm check:upgrade HEAD`；结果写入新的 `docs/validation/candidate-<日期>.md`，并更新 TODO 的 R1。
+1. （已完成）全量：`npx tsc --noEmit && node scripts/build.mjs && npx vitest run && node --test scripts/*.test.mjs`（`pnpm check` 在网络差时卡住，可设 `npm_config_manage_package_manager_versions=false`）。
+2. （已完成，`ce4869b`）提交推送（含 `pnpm-workspace.yaml` 若有改动），提交信息结尾加 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`。
+3. （2026-11-17 已打包：`artifacts/release/ogma-0.4.0-darwin-arm64.tgz`，源码 `ce4869b`，sha256 `e2a8903e…bb5c`，1055 项测试通过；`dirty: true`，因为打包时本文件有未提交改动，须提交后重打。check:release/install/upgrade 未跑）`pnpm release:pack`（要求工作区干净），再 `pnpm check:release artifacts/release/<包名>.tgz`、`pnpm check:install`、`pnpm check:upgrade HEAD`；结果写入新的 `docs/validation/candidate-<日期>.md`，并更新 TODO 的 R1。
 4. 用户用新候选做 R1 真实账号验收。
 
 已放弃并从活动文档删除：云配置同步、公开商店、`--plain`、footprint/PSS 全矩阵、全异常矩阵、完整辅助技术专项。`docs/history`、`docs/validation` 中的历史提及未改（是否清理未确认）；`docs/specs/shared-memory-soak.md` 的 footprint/PSS 是现有 soak 基准的测量方法，保留。
