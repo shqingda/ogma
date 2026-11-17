@@ -46,7 +46,7 @@
 
 ## 最终候选
 
-- [ ] R1 真实账号闭环。旧候选 `b675fc1`（`ogma-0.4.0`）已落后于 main（之后有 51a0d75、6db8a44、ba1cb7c 及 M1–M4），须先提交工作区，再重新生成候选并跑 `pnpm check:release`，再由用户用真实账号验收；含 Kimi Code、GitHub Copilot 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。见[候选记录](docs/validation/candidate-20261112.md)；改名前的候选记录在[发布准备](docs/release-readiness.md)。
+- [ ] R1 真实账号闭环。候选 `d0269ab`（`ogma-0.4.0`，工作区干净）已通过 `pnpm release:pack`（含 `check:release`）、`pnpm check:install`、`pnpm check:upgrade HEAD`，见[候选记录](docs/validation/candidate-20261117.md)。仍须用户用此包验收：Kimi Code、GitHub Copilot 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。不得实测 Claude、Gemini。旧候选 `b675fc1` 见[2026-11-12 记录](docs/validation/candidate-20261112.md)；改名前的记录在[发布准备](docs/release-readiness.md)。
 - [x] B1 本地 `pnpm ci:check` 预检入口；Actions 仅在明确确定发版时使用。
 
 所有 GitHub Actions（含自动测试）仅在明确确定发版时执行。

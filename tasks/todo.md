@@ -62,7 +62,7 @@ PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（新，2 项，单独运行
 
 1. （已完成）全量：`npx tsc --noEmit && node scripts/build.mjs && npx vitest run && node --test scripts/*.test.mjs`（`pnpm check` 在网络差时卡住，可设 `npm_config_manage_package_manager_versions=false`）。
 2. （已完成，`ce4869b`）提交推送（含 `pnpm-workspace.yaml` 若有改动），提交信息结尾加 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`。
-3. （2026-11-17 已打包：`artifacts/release/ogma-0.4.0-darwin-arm64.tgz`，源码 `ce4869b`，sha256 `e2a8903e…bb5c`，1055 项测试通过；`dirty: true`，因为打包时本文件有未提交改动，须提交后重打。check:release/install/upgrade 未跑）`pnpm release:pack`（要求工作区干净），再 `pnpm check:release artifacts/release/<包名>.tgz`、`pnpm check:install`、`pnpm check:upgrade HEAD`；结果写入新的 `docs/validation/candidate-<日期>.md`，并更新 TODO 的 R1。
+3. （已完成，2026-11-17）干净打包 `d0269ab`：`artifacts/release/ogma-0.4.0-darwin-arm64.tgz`，SHA-256 `8b0d66f7b420da767c237f8dc4a3bf162ad337a10e9492473b34cddbb2b7011a`，`dirty: false`。`pnpm release:pack` 含类型检查、构建、164 个文件 1055 项测试、26 项脚本检查和 `check:release`；`pnpm check:install`、`pnpm check:upgrade HEAD` 通过。记录见 [candidate-20261117](../docs/validation/candidate-20261117.md)。同日 `ce4869b` 的脏包已替换。`d0269ab` 尚未推送。
 4. 用户用新候选做 R1 真实账号验收。
 
 已放弃并从活动文档删除：云配置同步、公开商店、`--plain`、footprint/PSS 全矩阵、全异常矩阵、完整辅助技术专项。`docs/history`、`docs/validation` 中的历史提及未改（是否清理未确认）；`docs/specs/shared-memory-soak.md` 的 footprint/PSS 是现有 soak 基准的测量方法，保留。
@@ -71,11 +71,11 @@ PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（新，2 项，单独运行
 
 - Kimi Code、GitHub Copilot 真实账号登录，模型在线刷新，原生 PTC、回退、预算的真实调用：未验证（归入 R1）。
 - `tests/attached-workflows-pty.test.ts` 曾在全量运行中失败一次；之后单独连跑 3 次、全量 1 次都通过，未能复现，原因未确认。
-- 旧候选 `b675fc1` 已过时，R1 须重新出候选。
+- 旧候选 `b675fc1` 与同日 `dirty: true` 的 `ce4869b` 包都已替换。当前候选是 `d0269ab`。R1 真实账号仍未做。
 - 插件市场已用真实 GitHub 仓库试装成功；真实的 https 远程索引未验证（只用假 fetch）。M2 与普通模式 M4 已在 PTY 中实测；人工终端未试。
 - `pnpm check` 卡住：到 npm 注册表的网络不稳定导致 pnpm 校验自身签名时等待；`npm_config_manage_package_manager_versions=false` 可跳过。
 
-约束（继续有效）：不得实测 Claude、Gemini 账号（易封号），测试用假 fetch 且拒绝意外 URL；只在用户要求时提交；`pnpm-workspace.yaml` 改动必须提交；新增第三方库须先经用户同意；性能不得慢于 pi-tui 的 p50/p95。
+约束（继续有效）：不得实测 Claude、Gemini 账号（易封号），测试用假 fetch 且拒绝意外 URL；只在用户要求时提交；`pnpm-workspace.yaml` 改动必须提交；新增第三方库须先经用户同意；性能不得慢于 pi-tui 的 p50/p95。代理环境若带 `NO_COLOR=1`，Markdown 对照会失败（主题去掉颜色）；打包和检查要去掉 `NO_COLOR` 与 `FORCE_COLOR`。
 
 ## 2026-11-08 · 候选之后的工作区改动
 
