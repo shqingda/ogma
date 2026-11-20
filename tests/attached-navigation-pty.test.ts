@@ -138,10 +138,11 @@ it("navigates sessions, model/defaults, settings, resources and login from the a
       term!.write(text);
       return offset;
     };
-    const wait = (text: string, offset = 0) =>
+    const wait = (text: string | RegExp, offset = 0) =>
       new Promise<void>((done, reject) => {
         const check = () => {
-          if (stripVTControlCharacters(output.slice(offset)).includes(text)) {
+          const fresh = stripVTControlCharacters(output.slice(offset));
+          if (typeof text === "string" ? fresh.includes(text) : text.test(fresh)) {
             clearTimeout(timer);
             watchers.delete(check);
             done();
@@ -250,6 +251,9 @@ it("navigates sessions, model/defaults, settings, resources and login from the a
     const chosen = send("\r");
     await wait("Active model: demo/offline", chosen);
     await wait("Model saved for new sessions", chosen);
+    // A chosen model opens its settings. Dismiss that before the next command.
+    await wait("Model settings", chosen);
+    await wait("Enter send", send("\x1b"));
     await wait("/context-window · active", send("/context-window active\r"));
     await wait("applied to this session", send("\x1b[B\r"));
     expect(
@@ -270,7 +274,7 @@ it("navigates sessions, model/defaults, settings, resources and login from the a
       permissionMode: "auto",
     });
     await wait("Settings · saved immediately", send("/settings\r"));
-    await wait("Usage footer · Hide", send("\x1b[B".repeat(2) + "\r"));
+    await wait(/Usage footer\s+Hide/, send("\x1b[B".repeat(2) + "\r"));
     expect(await files.preferences()).toMatchObject({
       showUsage: false,
     });
@@ -317,7 +321,7 @@ it("navigates sessions, model/defaults, settings, resources and login from the a
     expect(await files.preferences()).toMatchObject({
       showUsage: false,
     });
-    await wait("Startup · New session", send("\x1b[B".repeat(4) + "\r"));
+    await wait(/Startup\s+New session/, send("\x1b[B".repeat(4) + "\r"));
     expect(await files.preferences()).toMatchObject({
       resumeOnStart: false,
     });

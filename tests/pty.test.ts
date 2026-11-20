@@ -388,8 +388,8 @@ describe("critical TUI workflows", () => {
       await tui.wait("Settings · saved immediately", tui.send("/settings\r"));
       for (let i = 0; i < 4; i++) tui.send("\x1b[B");
       await tui.wait("→ Startup", tui.send("\x1b[A\x1b[B"));
-      await tui.wait("Startup · New", tui.send("\r"));
-      await tui.wait("Startup · Resume", tui.send("\r"));
+      await tui.wait(/Startup\s+New session/, tui.send("\r"));
+      await tui.wait(/Startup\s+Resume last/, tui.send("\r"));
       await tui.wait("Enter send", tui.send("\x1b"));
       await tui.wait(
         "Permissions · this workspace",

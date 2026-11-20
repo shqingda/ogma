@@ -75,7 +75,7 @@ it("keeps a rejected attachment draft, then sends file and image bytes through t
     await vi.waitFor(
       async () => {
         expect(await store.draft(session.id)).toBe("Review @missing.ts");
-        expect(output).toContain("Error:");
+        expect(output).toContain("File does not exist");
       },
       { timeout: 5000 },
     );
