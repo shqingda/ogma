@@ -122,11 +122,11 @@ codemode
 计划经用户批准：退出两步确认、增加本会话内授权、未知 `/x` 保留草稿。未提交。
 
 - [x] U0 体感延迟基准：`scripts/bench-ux.mjs`（`pnpm bench:ux`、`bench:ux:check`），普通与附着两种模式测 Enter 反馈、回复完成、Ctrl+O、切换会话、`/model`、改窗口大小；基线冻结在 `7e23ee6`（`scripts/bench-ux-baseline.json`），门槛同 bench-tui（p50 ×1.1、p95 ×1.25，5 ms 下限）。`OGMA_BENCH_UX_MODE` 只测一种模式。
-- [x] U1 防误操作：空闲 Ctrl+C 先清草稿（可撤销）、2 秒内再按退出；Ctrl+D 在光标后有字时向前删除，留下草稿或运行中任务时要再按一次；对话视图运行中 Esc 停止；未知 `/x` 保留草稿并提示最接近的命令，再按 Enter 按消息发送；退出提示写实际命令名。偏差：运行中退出用「再按一次」并写出任务数，没有做单独的确认面板。
+- [x] U1 防误操作：空闲 Ctrl+C 先清草稿（可撤销）、2 秒内再按退出；Ctrl+D 在光标后有字时向前删除，留下草稿或运行中任务时要再按一次；对话视图运行中 Esc 停止；未知 `/x` 保留草稿并提示最接近的命令，再按 Enter 按消息发送；退出提示写实际命令名。运行中退出先显示确认面板（2026-11-22）：写出会停止的任务数，Enter 停止并退出，Esc 留下；附着模式离开不停 host 任务，Ctrl+D 仍一次离开，Ctrl+C 的提示写出 host 上继续运行的任务数。
 - [x] U2 审批：Allow for this session（`a`）、Allow once（`y`）、Deny（`n`，默认）；Esc/Ctrl+C 也受 500 ms 保护；面板截获 PgUp/PgDn。Runtime 内存中按会话保存精确匹配的授权，敏感路径、Git 控制文件、工作区外写入、不受沙箱限制的命令不提供；`/permissions` 列出与撤销；RPC `approval.respond` 增加 `remember: "session"`，`permissions.grants`、`permissions.revoke`。决定记入 PLAN.md。
 - [x] U3 macOS 键位：Shift+PgUp/PgDn、Shift+↑/↓、Alt+↑/↓、Ctrl+F、Ctrl+T、Ctrl+R、Ctrl+L、Shift+Tab 作为额外默认键（用户改过的键不覆盖；pi-tui 键位表对比测试不变）；本机 macOS 选中复制走 pbcopy，失败显示 Copy failed。
-- [x] U4 反馈：Enter 先渲染「Sending…」再做一次性文字排版预热（普通模式首个提示 Enter 反馈 p50 63 → 1.6 ms），命令提交仍先预热；启动后空闲 1 秒预热；运行中显示已用秒数；失败的运行写出下一步；状态栏窄时保留模型名；`/model provider/model` 只改本会话。未做：错误行写入会话记录（重新加载历史后仍在）。
-- [x] U5 运行中不阻塞：`/settings` 可打开；顶部可加载更早历史，运行中不丢较新的条目；最近 3 条用户提示不被裁掉，其余最旧的先裁，转录有上限；「Finish or cancel…」类阻塞显示为普通提示并退回命令。未做：运行中 `/changes` 只读查看。
+- [x] U4 反馈：Enter 先渲染「Sending…」再做一次性文字排版预热（普通模式首个提示 Enter 反馈 p50 63 → 1.6 ms），命令提交仍先预热；启动后空闲 1 秒预热；运行中显示已用秒数；失败的运行写出下一步；状态栏窄时保留模型名；`/model provider/model` 只改本会话。错误行随历史读回（2026-11-22）：`messagePage` 把落在两条消息之间的失败 `run.end` 附到前一条消息（`runError`），视图在该消息后画出错误行；模型上下文走 `contextHistory`，不含这些行。
+- [x] U5 运行中不阻塞：`/settings` 可打开；顶部可加载更早历史，运行中不丢较新的条目；最近 3 条用户提示不被裁掉，其余最旧的先裁，转录有上限；「Finish or cancel…」类阻塞显示为普通提示并退回命令。运行中 `/changes` 只读查看（2026-11-22）：列表和差异照常，回滚与重做按钮隐藏，并写明原因；运行结束后同一界面恢复回滚。普通与附着模式都支持；Runtime 自身仍拒绝运行中回滚。
 - [x] U6 可发现性：Ctrl+P 列出全部斜杠命令（需要参数的放进输入框）；补全只隐藏 exit、login、logout；`/help` 按键分 Conversation、Composer、Menus、Approvals 多行列出（附着模式含 Shift+Enter）；Ctrl+P → Preview an attached image 用键盘打开 `[Image #N]`（计划写的是附件栏 Enter；附件栏只列文件引用，所以改放在 Ctrl+P）。跳过：对话视图常驻一行标签栏——会改变每一帧的布局，影响无法重录的对照录音和大量 PTY 断言。
 - [x] U7 性能：附着模式空闲时预加载模型中心模块，首次 `/model` 约 130 → 52 ms；`bench:ux:check` 全部通过。试过 Ctrl+O 先读第一页再开面板：慢的样本变快，但常见情况从 3 ms 变成 15 ms，已撤回。剩余主要等待是 16 ms 帧间隔（面板先画外框、数据后到时多一帧），未改渲染循环。
 - [x] U8 低色彩：NO_COLOR 下选中项用反显（同宽，不含颜色）；不支持真彩色的终端改用最接近的 256 色（`OGMA_TRUE_COLOR` 可覆盖；真彩色输出不变）。图片半块预览仍用真彩色。

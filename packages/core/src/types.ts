@@ -180,7 +180,12 @@ export type AgentEvent = {
 export type MessagePage = {
   items: Array<{
     seq: number;
-    message: Message & { imageCount?: number; fileCount?: number };
+    message: Message & {
+      imageCount?: number;
+      fileCount?: number;
+      /** Errors of runs that failed after this message, before the next. */
+      runError?: string;
+    };
   }>;
   hasOlder: boolean;
   hasNewer: boolean;

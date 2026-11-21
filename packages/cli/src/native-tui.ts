@@ -15,6 +15,10 @@ type StartupFlags = {
   model?: string;
   "base-url"?: string;
 };
+/** Why /changes offers no rollback while a run is going. */
+const CHANGES_LOCKED =
+  "Read-only while this run is going · rollback is available after it.";
+
 export async function nativeTui(
   options: Omit<RuntimeOptions, "approve">,
   values: StartupFlags,
@@ -428,7 +432,7 @@ export async function nativeTui(
         if (!exiting && !disposed) await reviewCurrentPlan();
       },
       onExit: exit,
-      exitWarning: () => {
+      exitConfirmation: () => {
         const running = workspace
           .values()
           .filter((handle) => handle.view.isBusy).length;
@@ -477,6 +481,7 @@ export async function nativeTui(
             rollback: (id, signal) =>
               runtime.rollbackChange(session, id, signal),
             redo: (id, signal) => runtime.redoChange(session, id, signal),
+            locked: () => (agent.busy ? CHANGES_LOCKED : undefined),
           });
         };
         const applyActiveModel = async (
@@ -683,8 +688,7 @@ export async function nativeTui(
               promptWork
             )
               await promptWork;
-            if (agent.busy)
-              throw Error("Finish or cancel the run before reviewing changes.");
+            // While running, the review is read-only; rollback waits.
             await reviewChanges();
             return;
           }

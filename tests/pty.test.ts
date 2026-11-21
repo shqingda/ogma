@@ -41,8 +41,13 @@ it("enters fullscreen, handles Unicode and restores terminal on exit", async () 
         if (phase === 1 && output.includes("You wrote:")) {
           phase = 2;
           child.resize(60, 18);
-          // The reply may still be finishing; a second Ctrl+D confirms.
+          // The reply may still be finishing: a second Ctrl+D, or Enter in
+          // the "stop running tasks?" panel, confirms.
           child.write("\x04\x04");
+        }
+        if (phase === 2 && output.includes("Stop and exit")) {
+          phase = 3;
+          child.write("\r");
         }
       });
       child.onExit(({ exitCode }) => {
@@ -584,10 +589,7 @@ describe("TUI interaction fixes", () => {
       // The permission row stays visible while this panel closes, so the
       // differential renderer only emits the restored input hint.
       await tui.wait("Enter send", tui.send("\x1b"));
-      await tui.wait(
-        "Full Access",
-        tui.send("/permissions full\r"),
-      );
+      await tui.wait("Full Access", tui.send("/permissions full\r"));
       return (db) => {
         const saved = JSON.parse(
           readFileSync(join(tui.home, "tui-preferences.json"), "utf8"),

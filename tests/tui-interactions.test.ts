@@ -1058,7 +1058,7 @@ describe("exit and stop guards", () => {
     }
   });
 
-  it("asks for a second Ctrl+D when exiting would stop running tasks", () => {
+  it("asks for a second Ctrl+D when an exit warning applies", () => {
     vi.useFakeTimers();
     const { view, input, exit } = interactionView(
       undefined,
@@ -1066,16 +1066,79 @@ describe("exit and stop guards", () => {
       undefined,
       "/tmp",
       false,
-      { exitWarning: () => "Exiting stops 2 running tasks" },
+      { exitWarning: () => "2 tasks keep running on the host" },
     );
     try {
       input("\x04");
       expect(exit).not.toHaveBeenCalled();
-      expect(view.editor.getHint()).toContain("Exiting stops 2 running tasks");
+      expect(view.editor.getHint()).toContain(
+        "2 tasks keep running on the host",
+      );
       input("\x04");
       expect(exit).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
+      view.dispose();
+    }
+  });
+
+  it("adds a note to the second-press hint without asking for another press", () => {
+    vi.useFakeTimers();
+    const { view, input, exit } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      { exitNote: () => "1 task keeps running on the host" },
+    );
+    try {
+      input("\x03");
+      expect(view.editor.getHint()).toContain(
+        "Ctrl+C again to exit · 1 task keeps running on the host",
+      );
+      input("\x03");
+      expect(exit).toHaveBeenCalledTimes(1);
+      // Ctrl+D on an empty composer still leaves at once.
+      input("\x04");
+      expect(exit).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      view.dispose();
+    }
+  });
+
+  it("confirms in a panel before exiting would stop running tasks", async () => {
+    type Panel = {
+      render(w: number): string[];
+      handleInput(data: string): void;
+    };
+    const { view, input, exit } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      { exitConfirmation: () => "Exiting stops 2 running tasks" },
+    );
+    const panel = () => (view as unknown as { modelPanel?: Panel }).modelPanel;
+    const screen = () =>
+      stripVTControlCharacters(panel()?.render(100).join("\n") ?? "");
+    try {
+      input("\x04");
+      await vi.waitFor(() =>
+        expect(screen()).toContain("Exiting stops 2 running tasks"),
+      );
+      // Esc keeps the tasks; nothing exits. Keys reach the view first.
+      input("\x1b");
+      await vi.waitFor(() => expect(panel()).toBeUndefined());
+      expect(exit).not.toHaveBeenCalled();
+      // Ctrl+C on an empty composer asks the same; Enter stops and exits.
+      input("\x03");
+      await vi.waitFor(() => expect(screen()).toContain("Stop and exit"));
+      panel()!.handleInput("\r");
+      await vi.waitFor(() => expect(exit).toHaveBeenCalledTimes(1));
+    } finally {
       view.dispose();
     }
   });
@@ -1481,4 +1544,69 @@ describe("finding commands", () => {
     }
     expect(commandHelp("attached")).toContain("Ctrl+D detaches");
   });
+});
+
+it("shows a failed run's error again when history is read back", () => {
+  const { view } = interactionView();
+  try {
+    view.showMessages([
+      { role: "user", text: "do it", timestamp: 1 },
+      {
+        role: "user",
+        text: "again",
+        timestamp: 2,
+        runError: "Provider error (529): overloaded",
+      } as Parameters<OgmaView["showMessages"]>[0][number],
+    ]);
+    const text = stripVTControlCharacters(view.content.render(80).join("\n"));
+    expect(text).toMatch(/again[\s\S]*✗ Provider error \(529\): overloaded/);
+  } finally {
+    view.dispose();
+  }
+});
+
+it("reviews changes read-only while a run is going, then offers rollback", async () => {
+  const { openChangeReview } =
+    await import("../packages/tui/src/change-review.ts");
+  const { view } = interactionView();
+  type Panel = { render(w: number): string[]; handleInput(data: string): void };
+  const panel = () => (view as unknown as { modelPanel?: Panel }).modelPanel;
+  const screen = () =>
+    stripVTControlCharacters(panel()?.render(100).join("\n") ?? "");
+  let busy = true;
+  const entry = {
+    id: "00000000-0000-4000-8000-000000000001",
+    path: "/tmp/notes.txt",
+    timestamp: 1,
+    before: "a".repeat(64),
+    after: "b".repeat(64),
+    state: "committed" as const,
+  };
+  const rollback = vi.fn(async () => {});
+  try {
+    const review = openChangeReview(view, {
+      cwd: "/tmp",
+      list: async () => [entry],
+      detail: async () => ({ entry, before: "old\n", after: "new\n" }),
+      rollback,
+      locked: () => (busy ? "Read-only while this run is going" : undefined),
+    });
+    await vi.waitFor(() => expect(screen()).toContain("notes.txt"));
+    expect(screen()).toContain("Read-only while this run is going");
+    panel()!.handleInput("\r");
+    await vi.waitFor(() => expect(screen()).toContain("new"));
+    expect(screen()).not.toContain("Roll back this edit");
+    // The run ends: the same review offers rollback on the next open.
+    busy = false;
+    panel()!.handleInput("\x1b");
+    await vi.waitFor(() => expect(screen()).toContain("notes.txt"));
+    expect(screen()).not.toContain("Read-only while this run is going");
+    panel()!.handleInput("\r");
+    await vi.waitFor(() => expect(screen()).toContain("Roll back this edit"));
+    expect(rollback).not.toHaveBeenCalled();
+    view.closeModelPanel();
+    await review.catch(() => {});
+  } finally {
+    view.dispose();
+  }
 });

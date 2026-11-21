@@ -84,7 +84,7 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | `/help` | Commands available in this mode, grouped, with keys; completion uses the same list |
 | `/new`, `/sessions [QUERY]`, `/resume [ID]` | Session picker searches titles and IDs across the current workspace, with bounded result pages; Delete/Ctrl+D opens confirmation; Keep session is selected by default; select Delete session to confirm, or Esc to cancel |
 | `/delete [QUERY]`, `/close` | Choose a session to delete; close an idle view while running work stays monitored |
-| `/plan`, `/tasks`, `/changes`, `/search [TEXT]` | Planning, queued work and terminals, file-change review, or search this session’s message text. Open a search result to read at the match and page in either direction. |
+| `/plan`, `/tasks`, `/changes`, `/search [TEXT]` | Planning, queued work and terminals, file-change review (read-only while a run is going; rollback once it ends), or search this session’s message text. Open a search result to read at the match and page in either direction. |
 | `/rename TITLE` | Rename the current session; Ctrl+R renames a selected session in `/sessions` |
 | `/export` | Export the session as Markdown with its attachments. Thinking is included only when enabled in display settings. |
 | `/skill:NAME [TASK]` | Invoke a discovered Skill; Skill and plugin commands appear in completion |
@@ -109,7 +109,7 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | `Enter`, `Ctrl+X` then `Enter` | Send when idle; intervene when running. The separate shortcut queues a later task. An unknown `/x` keeps the draft and suggests the nearest command; Enter again sends it as a message |
 | `Esc` (conversation, while running) | Stop the run; the output so far stays |
 | `Ctrl+C` | Stop the selected run. When idle: the first press clears the draft (Ctrl+Z restores it), a second press within 2 seconds exits |
-| `Ctrl+D`, `/quit`, `/exit` | Exit. Ctrl+D deletes forward when a character follows the cursor, and asks for a second press when a draft or a running task would be left |
+| `Ctrl+D`, `/quit`, `/exit` | Exit. Ctrl+D deletes forward when a character follows the cursor, and asks for a second press when it would leave a draft. If exiting would stop running tasks, a panel asks first: Enter stops them and exits, Esc keeps working. Attached clients detach at once; host tasks keep running |
 | `Shift+Enter` | New line |
 | `Shift+PgUp`/`Shift+PgDn`, `Shift+↑`/`Shift+↓` | Scroll the conversation a page or a line (keys Terminal.app passes through) |
 | `Alt+↑`/`Alt+↓` | Jump to the previous or next prompt |

@@ -14,6 +14,28 @@ import { randomUUID } from "node:crypto";
 import { chmodSync } from "node:fs";
 const db = new DatabaseSync(workerData.path, { readOnly: workerData.readOnly });
 const prepare = createStatementCache(db);
+
+/**
+ * A failed run's error belongs after the last message before it, so history
+ * shows it where it happened. Only run.end events are read: the model's
+ * context comes from other queries and never sees these lines.
+ */
+function attachRunErrors(sessionId, items) {
+  if (!items.length) return;
+  const next = prepare(
+    "SELECT MIN(seq) AS seq FROM events WHERE sessionId=? AND type='message' AND seq>?",
+  ).get(sessionId, items.at(-1).seq)?.seq;
+  const rows = prepare(
+    `SELECT seq,substr(CASE WHEN json_type(data,'$.error')='text' THEN json_extract(data,'$.error') ELSE '' END,1,2000) AS error FROM events WHERE sessionId=? AND type='run.end' AND json_extract(data,'$.status')='failed' AND seq>? AND seq<? ORDER BY seq LIMIT 50`,
+  ).all(sessionId, items[0].seq, next ?? Number.MAX_SAFE_INTEGER);
+  let index = 0;
+  for (const row of rows) {
+    while (index + 1 < items.length && items[index + 1].seq < row.seq) index++;
+    const message = items[index].message;
+    const text = row.error || "The run failed";
+    message.runError = message.runError ? `${message.runError}\n${text}` : text;
+  }
+}
 // SQLite's built-in lower() only folds ASCII. Match the TUI's Unicode search.
 db.function("ogma_lower", { deterministic: true }, (text) =>
   text.toLowerCase(),
@@ -842,6 +864,7 @@ const handlers = {
       bytes += size;
     }
     if (!ascending) items.reverse();
+    attachRunErrors(sessionId, items);
     const hasOlder =
       items.length > 0 &&
       !!prepare(

@@ -710,6 +710,16 @@ async function createAttachedSession(
     cwd: transport.endpoint.cwd,
     model: "shared host",
     onExit: owner.leave,
+    // Detaching never stops host work: Ctrl+D still detaches at once, and
+    // the Ctrl+C hint says the work goes on.
+    exitNote: () => {
+      const running = owner.workspace
+        .values()
+        .filter((handle) => handle.view.isBusy).length;
+      return running
+        ? `${running} task${running === 1 ? "" : "s"} keep${running === 1 ? "s" : ""} running on the host`
+        : undefined;
+    },
     onSelectSession: async (id) => {
       await owner.open(id);
     },

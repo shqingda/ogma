@@ -759,6 +759,42 @@ describe("worker isolation and recovery boundaries", () => {
     expect(previous.items[0]?.message.text).toBe("5");
     expect(previous.hasNewer).toBe(true);
   });
+  it("puts a failed run's error after the message before it, on whichever page holds it", async () => {
+    const { store, session } = await fixture(simple);
+    const say = (text: string) =>
+      store.append(session.id, "message", {
+        message: { role: "user", text, timestamp: 1 },
+      });
+    const end = (status: string, error?: string) =>
+      store.append(session.id, "run.end", {
+        runId: "r",
+        status,
+        ...(error ? { error } : {}),
+      });
+    for (let i = 0; i < 20; i++) await say(`old-${i}`);
+    await end("failed", "boundary failure");
+    await say("first");
+    await end("failed", "Provider error (529): overloaded");
+    await end("completed");
+    await say("second");
+    await end("failed");
+    await end("cancelled");
+    const last = await store.messagePage(session.id, { limit: 2 });
+    expect(last.items.map((item) => item.message.runError)).toEqual([
+      "Provider error (529): overloaded",
+      "The run failed",
+    ]);
+    // The failure between pages stays with the older page's last message.
+    const older = await store.messagePage(session.id, {
+      before: last.items[0]!.seq,
+      limit: 20,
+    });
+    expect(older.items.at(-1)?.message.runError).toBe("boundary failure");
+    expect(older.items.filter((item) => item.message.runError)).toHaveLength(1);
+    // The model's history never carries it.
+    const context = await store.contextHistory(session.id);
+    expect(JSON.stringify(context.messages)).not.toContain("overloaded");
+  });
   it("searches full message bodies literally with bounded cursor pages", async () => {
     const { store, session } = await fixture(simple);
     // İ expands when lowercased, and 😀 occupies two UTF-16 code units.

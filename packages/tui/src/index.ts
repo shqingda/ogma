@@ -311,8 +311,15 @@ export class OgmaView {
       }>;
       onCommand: (text: string) => Promise<string | void>;
       onExit: () => void;
-      /** Shown when exit is first requested, e.g. how many runs it would stop. */
+      /** Shown when exit is first requested; a second press still exits. */
       exitWarning?: () => string | undefined;
+      /** Added to the exit hint when a second press is needed anyway; never adds one. */
+      exitNote?: () => string | undefined;
+      /**
+       * What exiting would stop, such as running tasks. When set, exit asks in
+       * a panel: Enter stops them and exits, Esc stays.
+       */
+      exitConfirmation?: () => string | undefined;
       /** Whether `/name` runs something; defaults to built-ins and `commands`. */
       isCommand?: (name: string) => boolean | Promise<boolean>;
       onSteer?: (
@@ -833,12 +840,18 @@ export class OgmaView {
     }
     const draft =
       key === "Ctrl+D" && this.editor.getText() ? "Draft is kept" : undefined;
+    const stops = this.options.exitConfirmation?.();
+    if (stops) {
+      void this.confirmExit(stops, draft);
+      return;
+    }
     const warning = this.options.exitWarning?.() ?? draft;
     if (key === "Ctrl+D" && !warning) {
       this.options.onExit();
       return;
     }
-    this.exitHint = `${warning ? `${warning} · ` : ""}${key} again to exit`;
+    const note = this.options.exitNote?.();
+    this.exitHint = `${warning ? `${warning} · ` : ""}${key} again to exit${note ? ` · ${note}` : ""}`;
     this.exitTimer = setTimeout(() => {
       this.exitTimer = undefined;
       this.exitHint = "";
@@ -846,6 +859,39 @@ export class OgmaView {
     }, 2000);
     this.exitTimer.unref?.();
     this.updateFooter();
+  }
+
+  /** Exiting would stop work: say what, and let Esc keep it running. */
+  private async confirmExit(stops: string, draft?: string) {
+    if (this.modelPanel || this.approval || this.disposed) return;
+    const { panel, close } = this.openModelPanel();
+    try {
+      const choice = await panel.choose(
+        "Exit?",
+        [
+          {
+            value: "exit",
+            label: "Stop and exit",
+            description: stops,
+          },
+          { value: "stay", label: "Keep working", description: "Esc" },
+        ],
+        [stops, draft].filter(Boolean).join(" · "),
+        undefined,
+        {
+          search: false,
+          cancelValue: "stay",
+          enterAction: (item) => (item.value === "exit" ? "exit" : "stay"),
+        },
+      );
+      close();
+      if (choice.value === "exit" && !this.disposed) this.options.onExit();
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError"))
+        this.setError(String(error));
+    } finally {
+      close();
+    }
   }
 
   private handleKey(data: string): { consume: true } | undefined {
@@ -1306,7 +1352,8 @@ export class OgmaView {
         undefined,
         {
           search: true,
-          description: "Find models, sessions, changes and settings · slash commands",
+          description:
+            "Find models, sessions, changes and settings · slash commands",
         },
       );
       close();
@@ -1854,7 +1901,15 @@ export class OgmaView {
     };
     return component;
   }
-  private showMessage(message: Message, hideThinking = false) {
+  private showMessage(
+    message: Message & { runError?: string },
+    hideThinking = false,
+  ) {
+    this.showMessageContent(message, hideThinking);
+    // A run that failed after this message, as read back from history.
+    if (message.runError) this.errorNotice(message.runError);
+  }
+  private showMessageContent(message: Message, hideThinking: boolean) {
     if (message.files) message = { ...message, files: undefined };
     for (const call of message.toolCalls ?? []) {
       this.toolTargets.set(call.id, toolTarget(call.arguments));

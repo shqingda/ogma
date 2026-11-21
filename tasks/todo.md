@@ -1,8 +1,8 @@
 # 当前切片
 
-## 2026-11-21 · 当前状态
+## 2026-11-22 · 当前状态
 
-main 最新提交 `7e23ee6`，与 `origin/main` 一致，工作区干净。M1–M4b 已提交（`ce4869b`、`bb87a65`）。
+main 最新提交见 `git log`；`f86a688` 交付体验与性能计划（阶段 0–8，见 TODO.md「体验与性能（2026-11-21 起）」），其后一次提交补齐计划里未做的三项：错误行随历史读回、运行中 `/changes` 只读查看、运行中退出的确认面板。
 
 候选之后的提交（均不在 `d0269ab` 候选包内）：
 
@@ -11,13 +11,15 @@ main 最新提交 `7e23ee6`，与 `origin/main` 一致，工作区干净。M1–
 - `358a5d3` 移除 GitHub Copilot，精简模型目录，流式 Markdown 延后确定稳定边界。
 - `74bac2b` 更新运行时、Markdown 与测试工具依赖。
 - `7e23ee6` 测试改为匹配当前设置、模型与错误界面。
-
-2026-11-21 在 `7e23ee6` 上运行 `pnpm typecheck` 与 `npx vitest run`：通过，164 个文件 1051 项测试。构建、脚本检查和基准未重跑。
+- `f86a688` 体验与性能：两步退出、会话内授权、macOS 键位、反馈、运行中不阻塞、可发现性、低色彩终端、`bench:ux`。
 
 下一步：
 
-1. 重新打干净候选包（`pnpm release:pack`、`pnpm check:install`、`pnpm check:upgrade HEAD`），使候选包含上述提交。
-2. 用户用新候选包做 R1 真实账号验收：Kimi Code 登录、模型刷新、原生 PTC、回退与预算的真实调用。
+1. 用户在 Terminal.app 与 iTerm2 做体验改动的人工验收（清单见 TODO.md）。
+2. 重新打干净候选包（`pnpm release:pack`、`pnpm check:install`、`pnpm check:upgrade HEAD`），使候选包含上述提交。
+3. 用户用新候选包做 R1 真实账号验收：Kimi Code 登录、模型刷新、原生 PTC、回退与预算的真实调用。
+
+已知波动：`bench:stream:check` 在本机贴着 33 ms 线，HEAD 同样时过时不过；`bench:ux:check` 的普通模式 Ctrl+O p95 偶尔是两帧（约 25 ms，上限 19 ms），p50 与基线相同，是否退化未确认。
 
 ## 2026-11-16 · 交接（已收口，历史记录）
 

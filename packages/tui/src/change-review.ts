@@ -72,6 +72,8 @@ export async function openChangeReview(
     }>;
     rollback(id: string, signal: AbortSignal): Promise<void>;
     redo?(id: string, signal: AbortSignal): Promise<void>;
+    /** A reason the review is read-only right now, such as a running task. */
+    locked?(): string | undefined;
   },
 ) {
   const cwd = await realpath(source.cwd);
@@ -171,18 +173,25 @@ export async function openChangeReview(
         label: "Close",
         description: "Return to conversation",
       });
+      const lock = source.locked?.();
       const choice = await panel.choose(
         `File changes · page ${page + 1}`,
         items,
-        message ||
-          (source.warnings
-            ? [
-                `${allEntries.filter((e) => e.state !== "observed").length} reliable records · ${allEntries.filter((e) => e.state === "observed").length} observations. File-tool records can be undone in their own task. Child records are read-only. Shell/plugin differences were observed during execution; they do not prove authorship or complete coverage.`,
-                ...source.warnings(),
-              ].join("\n")
-            : entries.length
-              ? "Recorded file-tool edits only. Shell, plugins and other sessions are not covered. Undo newest edits first."
-              : "No recorded file edits in this session. Shell/plugin changes and edits from before this version are not captured."),
+        // The lock reason leads: it explains why no rollback is offered.
+        [
+          lock,
+          message ||
+            (source.warnings
+              ? [
+                  `${allEntries.filter((e) => e.state !== "observed").length} reliable records · ${allEntries.filter((e) => e.state === "observed").length} observations. File-tool records can be undone in their own task. Child records are read-only. Shell/plugin differences were observed during execution; they do not prove authorship or complete coverage.`,
+                  ...source.warnings(),
+                ].join("\n")
+              : entries.length
+                ? "Recorded file-tool edits only. Shell, plugins and other sessions are not covered. Undo newest edits first."
+                : "No recorded file edits in this session. Shell/plugin changes and edits from before this version are not captured."),
+        ]
+          .filter(Boolean)
+          .join("\n"),
         undefined,
         { search: false, selectedValue: selected, enterAction: "open" },
       );
@@ -229,7 +238,7 @@ export async function openChangeReview(
         const action = await panel.readDocument(
           `${path} · ${entry.state}`,
           diff ?? changeDiff(path, before, after),
-          "readOnly" in entry && entry.readOnly
+          source.locked?.() || ("readOnly" in entry && entry.readOnly)
             ? []
             : entry.state === "reverted" && source.redo
               ? [{ value: "redo", label: "Reapply this edit…" }]

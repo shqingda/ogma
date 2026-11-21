@@ -400,6 +400,10 @@ export class AttachedWorkflows {
             }
           },
           warnings: unified ? () => warnings : undefined,
+          locked: () =>
+            this.client.state.busy
+              ? "Read-only while this run is going · rollback is available after it."
+              : undefined,
           detail: async (changeId) => {
             const row = reviewRows.find((row) => row.id === changeId);
             if (row && "readOnly" in row && row.readOnly) {

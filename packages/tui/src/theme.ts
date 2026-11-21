@@ -74,14 +74,11 @@ export const imageChip = (text: string) =>
  * a color, and keeps the width the same.
  */
 const inverse = (text: string) => `\x1b[7m${text}\x1b[27m`;
+// One NO_COLOR read per call: process.env access is slow in a render loop.
 export const selected = (text: string) =>
   process.env.NO_COLOR !== undefined
     ? inverse(text)
-    : color(
-        text,
-        `\x1b[${rgb("43;95;166", "bg")}m\x1b[${rgb("255;255;255")}m`,
-        "\x1b[49m\x1b[39m",
-      );
+    : `\x1b[${rgb("43;95;166", "bg")}m\x1b[${rgb("255;255;255")}m${text}\x1b[49m\x1b[39m`;
 
 /** Subtle full-width surface tint for the composer body; untouched under NO_COLOR. */
 export const composerSurface = (text: string) =>
@@ -126,10 +123,8 @@ export const markdownTheme: MarkdownTheme = {
 export const neutralSelected = (text: string) =>
   process.env.NO_COLOR !== undefined
     ? inverse(text)
-    : color(
-        text,
+    : `${
         light
           ? `\x1b[${rgb("225;225;220", "bg")}m\x1b[${rgb("18;18;15")}m`
-          : `\x1b[${rgb("55;55;50", "bg")}m\x1b[${rgb("245;245;240")}m`,
-        "\x1b[49m\x1b[39m",
-      );
+          : `\x1b[${rgb("55;55;50", "bg")}m\x1b[${rgb("245;245;240")}m`
+      }${text}\x1b[49m\x1b[39m`;

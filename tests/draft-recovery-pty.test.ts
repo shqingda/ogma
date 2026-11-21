@@ -110,8 +110,17 @@ it("recovers crash and Ctrl+D drafts with --continue and clears only after submi
     await vi.waitFor(() => expect(third.screen()).toContain("You wrote:"), {
       timeout: 5000,
     });
+    // Exiting while the reply finishes asks first; Enter confirms.
     third.child.write("\x04\x04");
-    expect(await third.exit).toBe(0);
+    const confirm = setInterval(() => {
+      if (!third.exited && third.screen().includes("Stop and exit"))
+        third.child.write("\r");
+    }, 50);
+    try {
+      expect(await third.exit).toBe(0);
+    } finally {
+      clearInterval(confirm);
+    }
     expect(await store.draft(session.id)).toBe("");
   } finally {
     for (const child of children)
