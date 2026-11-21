@@ -155,7 +155,8 @@ export default { id: "multi", apiVersion: 1, setup(host) {
       ).rejects.toThrow();
       if (host) {
         // Closing the terminal preserves every background scope's host approval.
-        terminal.write("\x04");
+        // The second Ctrl+D confirms leaving with an unsent draft or running task.
+        terminal.write("\x04\x04");
         await vi.waitFor(() => expect(exited).toBe(true), { timeout: 8000 });
         expect(await done).toBe(0);
         const reopened = output.length;
@@ -205,7 +206,7 @@ export default { id: "multi", apiVersion: 1, setup(host) {
         async () => expect(await readFile(creating, "utf8")).toBe("creating"),
         { timeout: 8000 },
       );
-      terminal.write("\x04");
+      terminal.write("\x04\x04");
       await vi.waitFor(() => expect(exited).toBe(true), { timeout: 8000 });
       expect(await done).toBe(0);
       expect(

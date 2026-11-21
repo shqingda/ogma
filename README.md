@@ -24,7 +24,7 @@ pnpm start --demo
 
 `--demo` starts a fresh offline session unless an offline session is explicitly selected; it cannot restore a live-model session implicitly. The demo model never calls tools. An explicit `!COMMAND` still runs a real sandboxed command under the normal permission policy.
 
-For a real model, open **Actions → Models and provider accounts**, or enter `/model` and switch to **Providers**. For an xAI subscription, choose **xAI → Sign in with SuperGrok or X Premium**. Kimi For Coding (**Sign in with Kimi Code**) and GitHub Copilot (**Sign in with GitHub Copilot**, github.com or a GitHub Enterprise domain) also take subscription sign-ins. Both use the vendor's own client IDs, as Pi does, because neither vendor offers third-party sign-in; the account is at your own risk. Existing subscribers can use their saved login directly; no API key is required:
+For a real model, open **Actions → Models and provider accounts**, or enter `/model` and switch to **Providers**. For an xAI subscription, choose **xAI → Sign in with SuperGrok or X Premium**. Kimi For Coding also takes a subscription sign-in (**Sign in with Kimi Code**). It uses Kimi's own client ID, as Pi does, because Kimi offers no third-party sign-in; the account is at your own risk. Existing subscribers can use their saved login directly; no API key is required:
 
 ```sh
 pnpm start --provider xai --model grok-4.7
@@ -92,27 +92,36 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | `/attach PATH`, `@file`, `@"path with spaces"` | Attach UTF-8 files or PNG/JPEG/GIF/WebP images; `@` opens fuzzy file search, ↑/↓ selects, Tab/Enter completes, Esc closes |
 | `/model` | Models and Providers: search, favorites/recent models, defaults, reasoning/context, Connect, Sign in again, Disconnect |
 | `/login`, `/logout` | Compatibility routes into the model center; no separate authentication forms |
-| `/settings` | Tool details, thinking visibility, usage footer, completion bell and startup behavior |
-| `/permissions [ask\|auto\|full]` | Select workspace permissions; Enter applies and saves; Esc closes |
+| `/settings` | Tool details, thinking visibility, usage footer, completion bell and startup behavior; opens while a run is going |
+| `/permissions [ask\|auto\|full]` | Select workspace permissions; Enter applies and saves; Esc closes. **Allowed for this session** lists the session grants and revokes them one by one or all at once |
 | `/context` | Context usage: used / window, a bar by category (system prompt, tools, messages, reply reserve, free) and room left before auto-compact |
 | `/context-window [SIZE] [default]` | Set the context window (for example `256k`); `default` edits the default for new sessions |
 | `/thinking`, `/speed` | Reasoning strength and service tier, also available inside the model center |
 | `!COMMAND` | Run a terminal command under the current permission mode, without a model request |
 | `/resources`, `/status` | Skills/instructions and current session/model usage |
-| `/model provider/model` | Switch model directly while idle |
+| `/model provider/model` | Switch this session's model while idle; it does not change the default (Ctrl+S in `/model` saves one) |
 | `/steer text`, `/follow` | Interject into the active run; toggle whether Enter queues or interjects while running |
 | `/older`, `/newer`, `/latest` | Page through history |
 | `/read NUMBER PART` | Read a long message in bounded sections |
 | `/tools` | Toggle tool details |
-| `Ctrl+P`, `Ctrl+O` | Search available actions; switch sessions |
-| `F6`, `Shift+F6`, `Esc` | Move focus between regions; return from the current local view |
-| `Enter`, `Ctrl+X` then `Enter` | Send when idle; intervene when running. The separate shortcut queues a later task |
-| `Ctrl+C` | Stop the selected run; exit when idle |
-| `Ctrl+D`, `/quit`, `/exit` | Exit |
+| `Ctrl+P`, `Ctrl+O` | Search actions and every slash command (one that needs an argument goes to the composer); switch sessions |
+| `F6` or `Ctrl+T`, `Shift+F6`, `Esc` | Move focus between regions; return from the current local view |
+| `Enter`, `Ctrl+X` then `Enter` | Send when idle; intervene when running. The separate shortcut queues a later task. An unknown `/x` keeps the draft and suggests the nearest command; Enter again sends it as a message |
+| `Esc` (conversation, while running) | Stop the run; the output so far stays |
+| `Ctrl+C` | Stop the selected run. When idle: the first press clears the draft (Ctrl+Z restores it), a second press within 2 seconds exits |
+| `Ctrl+D`, `/quit`, `/exit` | Exit. Ctrl+D deletes forward when a character follows the cursor, and asks for a second press when a draft or a running task would be left |
 | `Shift+Enter` | New line |
+| `Shift+PgUp`/`Shift+PgDn`, `Shift+↑`/`Shift+↓` | Scroll the conversation a page or a line (keys Terminal.app passes through) |
+| `Alt+↑`/`Alt+↓` | Jump to the previous or next prompt |
+| `Ctrl+F` (empty composer) | Search the conversation |
+| `Ctrl+R` | Find an earlier prompt and put it in the composer |
+| `Shift+Tab` | Switch between Ask and Approve for me; Full Access only through `/permissions` |
+| `Ctrl+L` | Redraw the screen |
+| Approval panel `y` / `a` / `n` | Allow once / allow this exact operation for the session / deny. Esc and Ctrl+C deny. Keys in the first 500 ms are ignored. Sensitive paths, Git control files, writes outside the workspace and unsandboxed commands are never offered for the session |
 | Paste or drag an image | Inserts an `[Image #N]` token that deletes as one unit; the file is copied at paste time. Click the token to preview it in the terminal (Esc closes, O opens Preview) |
 | `Ctrl+Z` (or `Ctrl+-`) | Undo in the composer, including a deleted image |
 | `Ctrl+Shift+F` | Search the visible terminal document |
+| Mouse selection | Copies the selection; on a local Mac through `pbcopy`, so a failed copy says "Copy failed" |
 
 Draft edits are coalesced and scheduled for saving after 300 ms, including during continuous typing. Saves are serialized per TUI instance, flushed on submission/session switches/orderly exit, and restored after a process crash. The last interval plus any pending storage write can still be lost; this is not recovery of in-memory queued prompts or an interrupted model run. Expanded pasted text is saved. Temporary extension inputs use separate undo, prompt history and cut/paste history. Closing them restores the draft’s cursor, folded pastes and editing history. Storage failures appear near the editor. The existing 100,000-character draft limit remains. Each monitored session retains its editor, view selection, search and reading position. Deleting the current session first activates an available replacement or a new blank session.
 

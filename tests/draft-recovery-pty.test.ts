@@ -76,7 +76,7 @@ it("recovers crash and Ctrl+D drafts with --continue and clears only after submi
     await writeFile(join(cwd, "draft.png"), Buffer.from(png, "base64"));
     const appended = ' 即刻退出😀 @"draft.png"';
     // Exit in the same input batch, without waiting for the autosave timer.
-    second.child.write("\x1b[200~" + appended + "\x1b[201~\x04");
+    second.child.write("\x1b[200~" + appended + "\x1b[201~\x04\x04");
     await vi.waitFor(() => expect(second.exited).toBe(true), { timeout: 5000 });
     expect(await second.exit).toBe(0);
     expect(await store.draft(session.id)).toBe(text + appended);
@@ -110,7 +110,7 @@ it("recovers crash and Ctrl+D drafts with --continue and clears only after submi
     await vi.waitFor(() => expect(third.screen()).toContain("You wrote:"), {
       timeout: 5000,
     });
-    third.child.write("\x04");
+    third.child.write("\x04\x04");
     expect(await third.exit).toBe(0);
     expect(await store.draft(session.id)).toBe("");
   } finally {

@@ -505,6 +505,11 @@ export class Editor implements Component, Focusable {
    * Add a prompt to history for up/down arrow navigation.
    * Called after successful submission.
    */
+  /** Submitted prompts, newest first. */
+  getHistory(): readonly string[] {
+    return this.history;
+  }
+
   addToHistory(text: string): void {
     const trimmed = text.trim();
     if (!trimmed) return;

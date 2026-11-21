@@ -29,6 +29,8 @@
     "bench:tui:check": "node --expose-gc --import tsx scripts/bench-tui.mjs --check",
     "bench:harness": "node --import tsx scripts/bench-harness.mjs",
     "bench:harness:check": "node --import tsx scripts/bench-harness.mjs --check",
+    "bench:ux": "node scripts/bench-ux.mjs",
+    "bench:ux:check": "node scripts/bench-ux.mjs --check",
     "bench:changes": "node --import tsx scripts/bench-change-history.mjs",
     "check:ime": "pnpm build && node scripts/check-ime.mjs",
     "check:live": "node --import tsx scripts/check-live-model.mjs",

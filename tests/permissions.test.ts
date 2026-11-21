@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { Runtime } from "../packages/runtime/src/index.ts";
 import {
   canAutoApprove,
+  sessionGrantKey,
   loadPermissionMode,
   savePermissionMode,
 } from "../packages/runtime/src/permissions.ts";
@@ -256,7 +257,8 @@ it("status bar reflects execution and the composer animates only while work is r
     vi.advanceTimersByTime(800);
     expect(status()).toBe(first);
     expect(render).toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(1);
+    // The spinner, and the once-a-second elapsed time.
+    expect(vi.getTimerCount()).toBe(2);
     event("context.compacting");
     expect(status()).toContain("Compacting");
     event("context.checkpoint");
@@ -291,4 +293,73 @@ it("status bar reflects execution and the composer animates only while work is r
     else process.env.NO_COLOR = previousColor;
     view.dispose();
   }
+});
+
+describe("session grants", () => {
+  it("remembers one exact operation for the session and asks again after revoke", async () => {
+    const { home, cwd } = await fixture();
+    await writeFile(join(home, "outside.txt"), "outside");
+    await writeFile(join(home, "other.txt"), "other");
+    const seen: PermissionRequest[] = [];
+    const approve = vi.fn(async (request: PermissionRequest) => {
+      seen.push(request);
+      return "session" as const;
+    });
+    const runtime = await Runtime.open({
+      home,
+      cwd,
+      demo: true,
+      permissionMode: "ask",
+      approve,
+    });
+    runtimes.push(runtime);
+    const session = await runtime.session();
+    const agent = await runtime.agent(session);
+    const signal = new AbortController().signal;
+    const read = (path: string) =>
+      agent.invoke("read_file", { path: join(home, path) }, signal);
+    expect((await read("outside.txt")).isError).not.toBe(true);
+    expect(seen[0]!.grantable).toBe(true);
+    expect((await read("outside.txt")).isError).not.toBe(true);
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(runtime.sessionGrants(session.id)).toHaveLength(1);
+    expect(runtime.sessionGrants(session.id)[0]!.label).toContain(
+      "outside.txt",
+    );
+    // A different file is a different operation.
+    expect((await read("other.txt")).isError).not.toBe(true);
+    expect(approve).toHaveBeenCalledTimes(2);
+    const key = runtime.sessionGrants(session.id)[0]!.key;
+    expect(runtime.revokeSessionGrants(session.id, key)).toBe(true);
+    await read("outside.txt");
+    expect(approve).toHaveBeenCalledTimes(3);
+    runtime.revokeSessionGrants(session.id);
+    expect(runtime.sessionGrants(session.id)).toEqual([]);
+  });
+
+  it("never offers a session grant for sensitive, outside writes or unsandboxed commands", async () => {
+    const { home, cwd } = await fixture();
+    const key = (tool: string, args: Record<string, unknown>) =>
+      sessionGrantKey(request(tool, args), cwd);
+    expect(await key("read_file", { path: ".env" })).toBeUndefined();
+    expect(await key("read_file", { path: ".git/config" })).toBeUndefined();
+    expect(
+      await key("write_file", { path: join(home, "outside.txt") }),
+    ).toBeUndefined();
+    expect(
+      await key("shell", { command: "npm test", unrestricted: true }),
+    ).toBeUndefined();
+    expect(await key("shell", { command: "cat .env" })).toBeUndefined();
+    expect(await key("shell", { command: "npm test" })).toBe("shell:npm test");
+    expect(await key("read_file", { path: join(home, "notes.txt") })).toContain(
+      "read_file:read:",
+    );
+    // Arguments are compared exactly, in any key order.
+    expect(await key("mcp_x_y", { b: 1, a: [2] })).toBe(
+      await key("mcp_x_y", { a: [2], b: 1 }),
+    );
+    expect(await key("mcp_x_y", { a: 1 })).not.toBe(
+      await key("mcp_x_y", { a: 2 }),
+    );
+  });
 });

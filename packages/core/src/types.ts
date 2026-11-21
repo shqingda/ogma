@@ -91,8 +91,12 @@ export type ToolResult = {
   data?: unknown;
   isError?: boolean;
 };
+/** `"session"` allows and remembers the same operation for the session. */
+export type ApprovalAnswer = boolean | "session";
 export type PermissionRequest = {
   capability?: { kind: "file"; path: string; write: boolean };
+  /** Set by the runtime when "Allow for this session" may be offered. */
+  grantable?: boolean;
   scope?: string;
   id: string;
   sessionId: string;

@@ -81,6 +81,8 @@ class MenuSelection {
 }
 /** The input-adjacent panel owns focus only for its lifetime. Secret input never renders raw bytes. */
 export class ModelPanel implements Component {
+  /** PgUp/PgDn page this menu or document, not the conversation behind it. */
+  readonly capturesViewportInput = true;
   focused = false;
   private title = "";
   private document?: {

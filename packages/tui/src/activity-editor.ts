@@ -159,6 +159,14 @@ export class ActivityEditor extends Editor {
   }
 
   /** Busy work replaces the composer label with the 0.3.0 spinner. Idle stays still. */
+  private elapsed = "";
+  /** Seconds the current activity has run, e.g. "12s"; empty hides it. */
+  setElapsed(text: string) {
+    if (this.elapsed === text) return;
+    this.elapsed = text;
+    this.tui.requestRender();
+  }
+
   setActivity(label = "", animate = true) {
     const animated = !!label && animate;
     if (this.activity === label && this.animated === animated) return;
@@ -231,7 +239,7 @@ export class ActivityEditor extends Editor {
     // Quiet status line just above the composer surface (Codex/OpenCode style); blank when idle.
     this.sourceRows[0] = -1;
     if (this.activity) {
-      const text = `${this.animated ? frames[this.frame] + " " : ""}${this.activity}${overflowAbove ? ` · ↑ ${overflowAbove}` : ""}`;
+      const text = `${this.animated ? frames[this.frame] + " " : ""}${this.activity}${this.elapsed ? ` · ${this.elapsed}` : ""}${overflowAbove ? ` · ↑ ${overflowAbove}` : ""}`;
       const label = truncateToWidth(text, Math.max(1, width - 4), "");
       result[0] = truncateToWidth(`   ${working(label)}`, width, "");
     } else {
@@ -242,7 +250,9 @@ export class ActivityEditor extends Editor {
         .filter(Boolean)
         .join(" · ");
       const label = truncateToWidth(note, Math.max(0, width - 4), "");
-      result[0] = label ? truncateToWidth(`   ${accent(label)}`, width, "") : "";
+      result[0] = label
+        ? truncateToWidth(`   ${accent(label)}`, width, "")
+        : "";
     }
     const rows = end - start;
     // The prompt mark beside the first line of the message.
@@ -254,8 +264,7 @@ export class ActivityEditor extends Editor {
       if (at >= 0) {
         const prefix = result[1]!.slice(0, at + FAKE_CURSOR_END.length);
         const rest = width - visibleWidth(prefix) - visibleWidth(placeholder);
-        if (rest >= 1)
-          result[1] = `${prefix}${placeholder}${" ".repeat(rest)}`;
+        if (rest >= 1) result[1] = `${prefix}${placeholder}${" ".repeat(rest)}`;
       }
     }
     for (const chip of this.chips) {

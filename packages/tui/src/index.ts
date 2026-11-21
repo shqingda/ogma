@@ -46,6 +46,7 @@ import type {
   ImageInput,
   FileInput,
   PermissionRequest,
+  ApprovalAnswer,
 } from "../../core/src/types.ts";
 
 import {
@@ -55,11 +56,25 @@ import {
   error as errorText,
   selected,
   setColorScheme,
+  setTrueColor,
 } from "./theme.ts";
+import { getCapabilities } from "./terminal/image.ts";
 import { renderHeader, renderStatus, type ViewStatus } from "./status.ts";
-import { commandCompletions, type CommandMode } from "./commands.ts";
+import {
+  closestCommand,
+  commandCompletions,
+  commandNames,
+  parseCommand,
+  type CommandMode,
+} from "./commands.ts";
 const STREAM_PREVIEW_CHARS = 64_000;
 const MAX_VISIBLE_ITEMS = 40;
+/** Tool rows kept across all execution groups, bounding memory in long runs. */
+const MAX_TOOL_ROWS = 200;
+/** User prompts that stay loaded however long the run, newest first. */
+const KEPT_PROMPTS = 3;
+/** Command errors that are advice: shown as a notice, the draft kept. */
+const ADVICE = /^(?:Use |Finish or cancel |Cancel the active run)/;
 import {
   ExecutionGroup,
   MessageComponent,
@@ -163,7 +178,7 @@ export class OgmaView {
     },
     () => {
       // Lazy loading: reaching the top reads the page before it in place.
-      if (this.history.hasOlder && !this.busy && !this.historyLoading)
+      if (this.history.hasOlder && !this.historyLoading)
         queueMicrotask(() => void this.loadOlderAbove());
     },
   );
@@ -196,6 +211,11 @@ export class OgmaView {
   private panelYieldsToApproval = false;
   private modelController?: AbortController;
   private preparingPrompt?: AbortController;
+  private preparingLabel = "Sending…";
+  /** When the current activity label began, for the elapsed seconds. */
+  private activitySince = 0;
+  private activityLabel = "";
+  private elapsedTimer: ReturnType<typeof setInterval> | undefined;
   private modelPanel?: ModelPanel;
   private questionPanel?: ModelPanel;
   readonly historyHint = new Text("", 1, 0);
@@ -205,6 +225,7 @@ export class OgmaView {
   readonly layout: VStack;
   readonly frame: WorkbenchFrame;
   readonly actions = new ActionRegistry();
+  private commandEntries: ReturnType<typeof commandCompletions> = [];
   private pageSlot = new VStack();
   private workspaceSources: Partial<Record<WorkspaceTab, ObjectSource>> = {};
   private pages = new Map<WorkspaceTab, ObjectPage>();
@@ -217,7 +238,7 @@ export class OgmaView {
   private pendingApprovals: Array<{
     request: PermissionRequest;
     signal: AbortSignal;
-    resolve: (value: boolean) => void;
+    resolve: (value: ApprovalAnswer) => void;
   }> = [];
   get active() {
     return this.visible;
@@ -247,7 +268,7 @@ export class OgmaView {
   private imagePreview?: { component: ImagePreview; hide: () => void };
   private disposed = false;
   private approval?: {
-    resolve: (value: boolean) => void;
+    resolve: (value: ApprovalAnswer) => void;
     cleanup: () => void;
     panel: ApprovalPanel;
   };
@@ -290,6 +311,10 @@ export class OgmaView {
       }>;
       onCommand: (text: string) => Promise<string | void>;
       onExit: () => void;
+      /** Shown when exit is first requested, e.g. how many runs it would stop. */
+      exitWarning?: () => string | undefined;
+      /** Whether `/name` runs something; defaults to built-ins and `commands`. */
+      isCommand?: (name: string) => boolean | Promise<boolean>;
       onSteer?: (
         text: string,
         expectedRunId?: string,
@@ -342,13 +367,25 @@ export class OgmaView {
     };
     this.editor = new ActivityEditor(tui);
     this.editor.onOpenImage = (chip) => this.previewImage(chip);
-    // Ctrl+Z undoes like other editors unless the user rebound it.
+    // Keys a Mac keyboard and Terminal.app can reach, added to the defaults
+    // unless the user rebound the action: Ctrl+Z undoes like other editors;
+    // Shift+PgUp/PgDn page (Terminal.app keeps plain PgUp for its scrollback);
+    // Shift+↑/↓ scroll a line; Alt+↑/↓ jump between prompts (Mission Control
+    // takes Ctrl+↑/↓).
     const keys = getKeybindings();
-    if (!keys.getUserBindings()["tui.editor.undo"])
-      keys.setUserBindings({
-        ...keys.getUserBindings(),
-        "tui.editor.undo": ["ctrl+-", "ctrl+z"],
-      });
+    const extra: Record<string, string[]> = {
+      "tui.editor.undo": ["ctrl+-", "ctrl+z"],
+      "tui.altScreen.pageUp": ["pageUp", "shift+pageUp"],
+      "tui.altScreen.pageDown": ["pageDown", "shift+pageDown"],
+      "tui.altScreen.lineUp": ["shift+up"],
+      "tui.altScreen.lineDown": ["shift+down"],
+      "tui.altScreen.previousPrompt": ["ctrl+shift+up", "ctrl+up", "alt+up"],
+      "tui.altScreen.nextPrompt": ["ctrl+shift+down", "ctrl+down", "alt+down"],
+    };
+    const user = keys.getUserBindings();
+    const missing = Object.entries(extra).filter(([id]) => !user[id]);
+    if (missing.length)
+      keys.setUserBindings({ ...user, ...Object.fromEntries(missing) });
     this.editor.onChange = () => {
       if (this.syncingImages || this.disposed) return;
       // Replacing recalled text with chips would exit the editor's history navigation.
@@ -367,7 +404,12 @@ export class OgmaView {
       () => tui.requestRender(),
     );
     const builtIn = commandCompletions(options.commandMode ?? "native");
+    this.commandEntries = builtIn;
     const names = new Set<string>(builtIn.map((command) => command.name));
+    this.commandNames = new Set([
+      ...commandNames(options.commandMode ?? "native"),
+      ...(options.commands ?? []).map((command) => command.name),
+    ]);
     this.editor.setAutocompleteProvider(
       new FileAutocompleteProvider(
         [
@@ -563,8 +605,65 @@ export class OgmaView {
       if (!text.trim()) return;
       this.setError("");
       const submitted = textWithImageReferences(text, this.imageChips);
+      // A second Enter on the same unknown `/x` draft sends it as a message.
+      const literal = this.literalDraft === text;
+      this.literalDraft = undefined;
+      this.disarmExit();
+      if (text.startsWith("/") && !literal) {
+        const { name } = parseCommand(text);
+        const known = this.isCommand(name);
+        if (known === false) return this.unknownCommand(text, name);
+        if (known !== true) {
+          void known.then(
+            (result) =>
+              result
+                ? this.dispatch(text, submitted)
+                : this.unknownCommand(text, name),
+            () => this.dispatch(text, submitted),
+          );
+          return;
+        }
+      }
+      this.dispatch(text, submitted, literal);
+    };
+    this.removeInput = tui.addInputListener((data) => this.handleKey(data));
+  }
+
+  private literalDraft: string | undefined;
+  private readonly commandNames: Set<string>;
+  private exitTimer: ReturnType<typeof setTimeout> | undefined;
+  private exitHint = "";
+
+  private isCommand(name: string): boolean | Promise<boolean> {
+    if (!name) return false;
+    if (this.options.isCommand) return this.options.isCommand(name);
+    return this.commandNames.has(name);
+  }
+
+  /** Keep the draft, suggest the nearest command, and let Enter send it as text. */
+  private unknownCommand(text: string, name: string) {
+    if (!this.editor.getText()) this.editor.setText(text);
+    this.literalDraft = text;
+    const nearest = closestCommand(name, [...this.commandNames]);
+    this.notice(
+      `Unknown command /${name}${nearest ? ` · did you mean /${nearest}?` : ""} · Enter again sends it as a message`,
+    );
+  }
+
+  private dispatch(text: string, submitted: string, literal = false) {
+    const options = this.options;
+    {
       this.editor.addToHistory(submitted);
       this.editor.setText("");
+      if (literal) {
+        const mode = this.submitMode;
+        this.submitMode = "auto";
+        void this.submitPrompt(submitted, mode).catch((error) => {
+          if (error instanceof Error && error.name === "AbortError") return;
+          this.setError(`Error: ${errorMessage(error)}`);
+        });
+        return;
+      }
       if (text === "/follow") {
         const followUp = !this.preferences.followUp;
         const next = { ...this.preferences, followUp };
@@ -625,8 +724,6 @@ export class OgmaView {
         }
         return;
       }
-      // Before dispatch: an attached host may already stream when run.start arrives.
-      warmTextShaping();
       const mode = this.submitMode;
       this.submitMode = "auto";
       const tabCommand = (
@@ -639,17 +736,122 @@ export class OgmaView {
         this.selectWorkspace(tabCommand);
         return;
       }
-      const work = text.startsWith("/")
+      const command = text.startsWith("/");
+      // Before dispatch: an attached host may already stream when run.start
+      // arrives. A prompt warms up in submitPrompt, after its first frame.
+      if (command) warmTextShaping();
+      const work = command
         ? options.onCommand(text).then((result) => {
             if (result) this.notice(result);
           })
         : this.submitPrompt(submitted, mode);
       void work.catch((error) => {
         if (error instanceof Error && error.name === "AbortError") return;
-        this.setError(`Error: ${errorMessage(error)}`);
+        const message = errorMessage(error);
+        // A usage hint or a "not while running" block is advice, not a
+        // failure: show it plainly and give back what was typed, ready to fix
+        // or resend.
+        if (command && ADVICE.test(message)) {
+          if (!this.editor.getText()) this.editor.setText(text);
+          this.notice(message);
+          return;
+        }
+        this.setError(`Error: ${message}`);
       });
-    };
-    this.removeInput = tui.addInputListener((data) => {
+    }
+  }
+
+  /** Ctrl+D deletes forward only when a character follows the cursor. */
+  private ctrlDDeletes() {
+    if (this.tui.getFocusedComponent() !== this.editor) return false;
+    const lines = this.editor.getLines();
+    const { line, col } = this.editor.getCursor();
+    return line < lines.length - 1 || col < (lines[line] ?? "").length;
+  }
+
+  /** Ctrl+R: pick an earlier prompt to edit and resend. */
+  private async searchPromptHistory() {
+    const history = this.editor.getHistory();
+    if (!history.length) {
+      this.notice("No earlier prompts in this session yet.");
+      return;
+    }
+    const { panel, signal, close } = this.openModelPanel();
+    try {
+      const selected = await panel.choose(
+        "Earlier prompts",
+        history.map((text, index) => ({
+          value: String(index),
+          label: text.replace(/\s+/g, " ").slice(0, 200),
+        })),
+        "Type to filter. Enter puts the prompt in the composer to edit or send.",
+        "↑↓ select · Enter edit · Esc close",
+        { search: true },
+      );
+      const text = history[Number(selected.value)];
+      if (text !== undefined) this.editor.setText(text);
+    } catch (error) {
+      if (!signal.aborted) this.setError(String(error));
+    } finally {
+      close();
+    }
+  }
+
+  /** Shift+Tab: switch between Ask for approval and Approve for me. */
+  private async togglePermissionMode() {
+    const label = this.viewStatus.permission;
+    if (/^Full Access/i.test(label)) {
+      this.notice("Full Access is on. Use /permissions to change it.");
+      return;
+    }
+    const next = /^Approve for me/i.test(label) ? "ask" : "auto";
+    try {
+      const result = await this.options.onCommand(`/permissions ${next}`);
+      if (result) this.notice(result);
+    } catch (error) {
+      this.setError(`Error: ${errorMessage(error)}`);
+    }
+  }
+
+  private disarmExit() {
+    if (!this.exitTimer) return;
+    clearTimeout(this.exitTimer);
+    this.exitTimer = undefined;
+    this.exitHint = "";
+    this.updateFooter();
+  }
+
+  /**
+   * Ctrl+C warns first and exits on a second press within two seconds. Ctrl+D
+   * on an empty composer exits at once, unless exiting would stop running tasks.
+   */
+  private requestExit(key: "Ctrl+C" | "Ctrl+D") {
+    if (this.exitTimer) {
+      this.disarmExit();
+      this.options.onExit();
+      return;
+    }
+    const draft =
+      key === "Ctrl+D" && this.editor.getText() ? "Draft is kept" : undefined;
+    const warning = this.options.exitWarning?.() ?? draft;
+    if (key === "Ctrl+D" && !warning) {
+      this.options.onExit();
+      return;
+    }
+    this.exitHint = `${warning ? `${warning} · ` : ""}${key} again to exit`;
+    this.exitTimer = setTimeout(() => {
+      this.exitTimer = undefined;
+      this.exitHint = "";
+      if (!this.disposed) this.updateFooter();
+    }, 2000);
+    this.exitTimer.unref?.();
+    this.updateFooter();
+  }
+
+  private handleKey(data: string): { consume: true } | undefined {
+    const options = this.options;
+    const tui = this.tui;
+    {
       if (this.disposed || !this.visible) return undefined;
       if (this.imagePreview) {
         if (!isKeyRelease(data)) this.imagePreview.component.handleInput(data);
@@ -661,11 +863,18 @@ export class OgmaView {
       if (
         options.detachOnCtrlD &&
         !this.modelPanel &&
-        matchesKey(data, "ctrl+d")
+        matchesKey(data, "ctrl+d") &&
+        (this.approval || !this.ctrlDDeletes())
       ) {
-        options.onExit();
+        this.requestExit("Ctrl+D");
         return { consume: true };
       }
+      if (
+        this.exitTimer &&
+        !matchesKey(data, "ctrl+c") &&
+        !matchesKey(data, "ctrl+d")
+      )
+        this.disarmExit();
       if (!this.approval && !this.modelPanel && !this.preparingPrompt) {
         if (matchesKey(data, "ctrl+p")) {
           void this.openActions();
@@ -679,7 +888,12 @@ export class OgmaView {
           void this.command("/sessions");
           return { consume: true };
         }
-        if (matchesKey(data, "f6") || matchesKey(data, "shift+f6")) {
+        // Ctrl+T is F6 for laptops, where F6 needs Fn.
+        if (
+          matchesKey(data, "f6") ||
+          matchesKey(data, "shift+f6") ||
+          matchesKey(data, "ctrl+t")
+        ) {
           const targets: Component[] = [
             this.editor,
             this.frame.tabBar,
@@ -704,6 +918,30 @@ export class OgmaView {
           else this.frame.navigationOpen = false;
           this.tui.requestRender();
           return { consume: true };
+        }
+        if (
+          this.tui.getFocusedComponent() === this.editor &&
+          !this.queuePrefix &&
+          !this.editor.capturesViewportInput
+        ) {
+          // Terminal.app sends Ctrl+Shift+F as Ctrl+F; with nothing to move
+          // through, Ctrl+F searches the conversation.
+          if (matchesKey(data, "ctrl+f") && !this.editor.getText()) {
+            this.tui.openSearch();
+            return { consume: true };
+          }
+          if (matchesKey(data, "ctrl+r")) {
+            void this.searchPromptHistory();
+            return { consume: true };
+          }
+          if (matchesKey(data, "ctrl+l")) {
+            this.tui.requestRender(true);
+            return { consume: true };
+          }
+          if (matchesKey(data, "shift+tab")) {
+            void this.togglePermissionMode();
+            return { consume: true };
+          }
         }
         if (this.tui.getFocusedComponent() === this.editor) {
           if (matchesKey(data, "ctrl+x")) {
@@ -756,7 +994,29 @@ export class OgmaView {
           void this.actions
             .run("stop")
             .catch((error) => this.setError(String(error)));
-        else options.onExit();
+        else if (this.editor.capturesViewportInput)
+          // An open completion menu closes first, as Esc would.
+          this.editor.handleInput("\x1b");
+        else if (
+          this.tui.getFocusedComponent() === this.editor &&
+          this.editor.getText()
+        ) {
+          // Clearing is undoable with Ctrl+Z.
+          this.editor.setText("");
+          this.literalDraft = undefined;
+        } else this.requestExit("Ctrl+C");
+        return { consume: true };
+      }
+      if (
+        matchesKey(data, "escape") &&
+        this.busy &&
+        this.frame.tab === "Conversation" &&
+        this.tui.getFocusedComponent() === this.editor &&
+        !this.editor.capturesViewportInput
+      ) {
+        void this.actions
+          .run("stop")
+          .catch((error) => this.setError(String(error)));
         return { consume: true };
       }
       if (matchesKey(data, "escape") && this.frame.tab !== "Conversation") {
@@ -766,12 +1026,12 @@ export class OgmaView {
           return { consume: true };
         }
       }
-      if (matchesKey(data, "ctrl+d")) {
-        options.onExit();
+      if (matchesKey(data, "ctrl+d") && !this.ctrlDDeletes()) {
+        this.requestExit("Ctrl+D");
         return { consume: true };
       }
       return undefined;
-    });
+    }
   }
 
   setActive(active: boolean) {
@@ -942,6 +1202,13 @@ export class OgmaView {
           title: "Export conversation",
           run: () => this.command("/export"),
         },
+        {
+          // The keyboard path to what a click on [Image #N] opens.
+          id: "image",
+          title: "Preview an attached image",
+          enabled: () => this.imageChips.length > 0 || "The draft has no image",
+          run: () => this.chooseImagePreview(),
+        },
       ].filter(
         (action) =>
           action.id.startsWith("view.") ||
@@ -1007,29 +1274,51 @@ export class OgmaView {
       return;
     }
     const { panel, close } = this.openModelPanel();
+    const actions = this.actions.search();
+    const covered = new Set(actions.map((action) => action.id));
+    // Every slash command is reachable here too, after the named actions.
+    const commands = this.commandEntries.filter(
+      (command) => !covered.has(command.name),
+    );
     try {
       const choice = await panel.choose(
         "Commands",
-        this.actions.search().map((action) => ({
-          value: action.id,
-          label: action.title,
-          description: [
-            action.shortcut,
-            typeof action.enabled?.() === "string"
-              ? action.enabled?.()
-              : action.description,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        })),
+        [
+          ...actions.map((action) => ({
+            value: action.id,
+            label: action.title,
+            description: [
+              action.shortcut,
+              typeof action.enabled?.() === "string"
+                ? action.enabled?.()
+                : action.description,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          })),
+          ...commands.map((command) => ({
+            value: `command:${command.name}`,
+            label: `/${command.name}`,
+            description: command.description,
+          })),
+        ],
         "",
         undefined,
         {
           search: true,
-          description: "Find models, sessions, changes and settings",
+          description: "Find models, sessions, changes and settings · slash commands",
         },
       );
       close();
+      if (choice.value.startsWith("command:")) {
+        const name = choice.value.slice("command:".length);
+        const entry = commands.find((command) => command.name === name);
+        if (entry?.needsArgument) {
+          this.editor.setText(`/${name} `);
+          this.tui.setFocus(this.editor);
+        } else await this.command(`/${name}`);
+        return;
+      }
       await this.actions.run(choice.value);
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError"))
@@ -1317,24 +1606,50 @@ export class OgmaView {
       (group as ExecutionGroup).add(component);
       if (this.detail) (group as ExecutionGroup).setDetails(true);
     } else this.content.addChild(component);
+    // A run of tool calls is one row, so a long task keeps its prompt in
+    // reach. The recent prompts themselves are never trimmed: the oldest other
+    // rows go first, so the transcript stays bounded on a long run.
+    const kept = this.recentPrompts();
+    let toolCount = this.content.children.reduce(
+      (n, item) =>
+        n + (item instanceof ExecutionGroup ? item.messages.length : 0),
+      0,
+    );
     while (
-      this.content.children.reduce(
-        (n, item) =>
-          n + (item instanceof ExecutionGroup ? item.messages.length : 1),
-        0,
-      ) > MAX_VISIBLE_ITEMS
+      this.content.children.length > MAX_VISIBLE_ITEMS + kept.size ||
+      toolCount > MAX_TOOL_ROWS
     ) {
-      const removed = this.content.children[0]!;
-      const message =
-        removed instanceof ExecutionGroup ? removed.messages.shift() : removed;
-      if (!(removed instanceof ExecutionGroup) || !removed.messages.length)
+      const removed = this.content.children.find((item) => !kept.has(item));
+      if (!removed) break;
+      const group = removed instanceof ExecutionGroup ? removed : undefined;
+      if (group && toolCount > MAX_TOOL_ROWS && group.messages.length > 1) {
+        const message = group.messages.shift();
+        toolCount--;
+        for (const [id, component] of this.tools)
+          if (component === message) this.tools.delete(id);
+      } else {
         this.content.removeChild(removed);
-      for (const [id, component] of this.tools)
-        if (component === message) this.tools.delete(id);
+        toolCount -= group?.messages.length ?? 0;
+        const gone = new Set<unknown>(group ? group.messages : [removed]);
+        for (const [id, component] of this.tools)
+          if (gone.has(component)) this.tools.delete(id);
+      }
       this.history.hasOlder = true;
     }
     this.updateHistoryHint();
     this.tui.requestRender();
+  }
+  /** The last KEPT_PROMPTS user prompts in the transcript. */
+  private recentPrompts() {
+    const prompts = new Set<unknown>();
+    const children = this.content.children;
+    for (let i = children.length - 1; i >= 0; i--) {
+      const item = children[i];
+      if (item instanceof MessageComponent && item.role === "user")
+        prompts.add(item);
+      if (prompts.size === KEPT_PROMPTS) break;
+    }
+    return prompts;
   }
   notice(text: string) {
     this.append(new Text(muted(sanitize(text.slice(0, 4000))), 3, 1));
@@ -1435,7 +1750,6 @@ export class OgmaView {
   private async loadOlderAbove() {
     if (
       this.historyLoading ||
-      this.busy ||
       !this.history.hasOlder ||
       !this.options.onHistory
     )
@@ -1444,7 +1758,7 @@ export class OgmaView {
     this.updateHistoryHint();
     try {
       const page = await this.options.onHistory("older");
-      if (this.disposed || this.busy) return;
+      if (this.disposed) return;
       const welcome = this.welcome;
       const kept = [...this.content.children];
       const keptTools = new Map(this.tools);
@@ -1463,7 +1777,8 @@ export class OgmaView {
             n + (item instanceof ExecutionGroup ? item.messages.length : 1),
           0,
         );
-      while (count() > MAX_VISIBLE_ITEMS) {
+      // A running reply stays loaded: nothing newer is dropped while busy.
+      while (!this.busy && count() > MAX_VISIBLE_ITEMS) {
         const last = this.content.children.at(-1)!;
         const message =
           last instanceof ExecutionGroup ? last.messages.pop() : last;
@@ -1796,14 +2111,15 @@ export class OgmaView {
             event.data.status === "cancelled" ? "Stopped" : "Unknown",
           );
       if (event.data.status === "failed")
-        this.setError(String(event.data.error));
+        this.setError(withNextStep(String(event.data.error)));
       else if (event.data.status === "cancelled") {
         this.setError("");
         this.notice("Stopped");
       }
       if (event.data.status === "completed" && this.preferences.completionBell)
         this.tui.terminal.write("\x07");
-    } else if (event.type === "notice") this.notice(String(event.data.text ?? ""));
+    } else if (event.type === "notice")
+      this.notice(String(event.data.text ?? ""));
     const isDelta =
       event.type === "text.delta" || event.type === "thinking.delta";
     if (!isDelta || this.activity !== this.phase) this.updateFooter();
@@ -1818,6 +2134,32 @@ export class OgmaView {
   }
 
   /** Show an image chip inside the terminal; Esc closes, O opens the system viewer. */
+  private async chooseImagePreview() {
+    const chips = this.imageChips;
+    if (chips.length < 2) {
+      if (chips[0]) this.previewImage(chips[0]);
+      return;
+    }
+    const { panel, close } = this.openModelPanel();
+    try {
+      const choice = await panel.choose(
+        "Preview an image",
+        chips.map((chip) => ({
+          value: chip.label,
+          label: chip.label,
+          description: chip.source ?? chip.path,
+        })),
+      );
+      close();
+      const chip = chips.find((item) => item.label === choice.value);
+      if (chip) this.previewImage(chip);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError"))
+        this.setError(String(error));
+    } finally {
+      close();
+    }
+  }
   previewImage(chip: ImageChip) {
     const path = chip.path.startsWith("~/")
       ? join(homedir(), chip.path.slice(2))
@@ -1888,9 +2230,19 @@ export class OgmaView {
     const runId = this.runId;
     const controller = new AbortController();
     this.preparingPrompt = controller;
+    this.preparingLabel =
+      parseFileReferences(submitted).length || this.imageChips.length
+        ? "Loading attachments"
+        : "Sending…";
     this.editor.setText(submitted);
     this.editor.disableSubmit = true;
     this.updateFooter();
+    // Show that Enter registered before the one-time text shaping warmup,
+    // which must still precede dispatch: an attached host may stream as soon
+    // as run.start arrives.
+    if (warmTextShaping.pending() && this.visible && !this.disposed)
+      this.tui.renderNow();
+    warmTextShaping();
     try {
       if (intervene && parseFileReferences(submitted).length)
         throw Error(attachmentsNeedQueue);
@@ -1950,11 +2302,12 @@ export class OgmaView {
   private updateFooter() {
     this.editor.setBodyRows(this.modelPanel || this.approval ? 1 : undefined);
     if (this.approval) this.phase = "Waiting for approval";
-    else if (this.preparingPrompt) this.phase = "Loading attachments";
+    else if (this.preparingPrompt) this.phase = this.preparingLabel;
     else if (this.busy) this.phase = this.activity;
     else if (
       this.phase === "Waiting for approval" ||
-      this.phase === "Loading attachments"
+      this.phase === "Loading attachments" ||
+      this.phase === "Sending…"
     )
       this.phase = "Ready";
     this.editor.setLabel(
@@ -1969,11 +2322,13 @@ export class OgmaView {
     this.editor.setHint(
       this.modelPanel || this.approval
         ? "Close the panel to continue editing"
-        : this.busy
-          ? this.preferences.followUp || !this.options.onSteer
-            ? "Ctrl+C stop · Enter queues the next task · /follow to steer"
-            : "Ctrl+C stop · Enter interjects now · /follow to queue"
-          : "Enter send · Ctrl+P commands · @ files",
+        : this.exitHint
+          ? this.exitHint
+          : this.busy
+            ? this.preferences.followUp || !this.options.onSteer
+              ? "Ctrl+C stop · Enter queues the next task · /follow to steer"
+              : "Ctrl+C stop · Enter interjects now · /follow to queue"
+            : "Enter send · Ctrl+P commands · @ files",
     );
     const showActivity =
       !this.disposed &&
@@ -1983,14 +2338,70 @@ export class OgmaView {
     this.editor.setActivity(
       showActivity
         ? this.preparingPrompt
-          ? "Loading attachments"
+          ? this.preparingLabel
           : this.activity
         : "",
       showActivity && !reducedMotion(this.preferences),
     );
+    this.updateElapsed(
+      showActivity
+        ? this.preparingPrompt
+          ? this.preparingLabel
+          : this.activity
+        : "",
+    );
   }
 
-  approve(request: PermissionRequest, signal: AbortSignal): Promise<boolean> {
+  /** Whole seconds the current activity has run, updated once a second. */
+  private idleWarm: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Run the one-time text shaping warmup (and `prefetch`, such as modules a
+   * first panel needs) while the user is still reading, so the first Enter
+   * or panel does not pay for it. Skipped while a draft
+   * exists or a run is active; Enter then warms up after "Sending…" shows.
+   */
+  warmWhenIdle(prefetch?: () => void, delayMs = 1000) {
+    if (this.idleWarm || (!warmTextShaping.pending() && !prefetch)) return;
+    this.idleWarm = setTimeout(() => {
+      this.idleWarm = undefined;
+      if (this.disposed) return;
+      // Typing or a run: look again later rather than stall a keystroke.
+      if (this.busy || this.editor.getText())
+        this.warmWhenIdle(prefetch, delayMs);
+      else {
+        warmTextShaping();
+        prefetch?.();
+      }
+    }, delayMs);
+    this.idleWarm.unref?.();
+  }
+  private updateElapsed(label: string) {
+    if (!label || this.disposed) {
+      if (this.elapsedTimer) clearInterval(this.elapsedTimer);
+      this.elapsedTimer = undefined;
+      this.activityLabel = "";
+      this.editor.setElapsed("");
+      return;
+    }
+    if (label !== this.activityLabel) {
+      this.activityLabel = label;
+      this.activitySince = Date.now();
+    }
+    const tick = () => {
+      const seconds = Math.floor((Date.now() - this.activitySince) / 1000);
+      this.editor.setElapsed(seconds >= 1 ? formatElapsed(seconds) : "");
+    };
+    tick();
+    if (!this.elapsedTimer) {
+      this.elapsedTimer = setInterval(tick, 1000);
+      this.elapsedTimer.unref?.();
+    }
+  }
+
+  approve(
+    request: PermissionRequest,
+    signal: AbortSignal,
+  ): Promise<ApprovalAnswer> {
     if (signal.aborted || this.disposed) return Promise.resolve(false);
     if (
       !this.visible ||
@@ -2057,7 +2468,7 @@ export class OgmaView {
     if (pending)
       void this.approve(pending.request, pending.signal).then(pending.resolve);
   }
-  private answer(value: boolean) {
+  private answer(value: ApprovalAnswer) {
     const approval = this.approval;
     this.approval = undefined;
     if (approval) {
@@ -2075,6 +2486,10 @@ export class OgmaView {
     if (!this.disposed) this.tui.requestRender();
   }
   dispose() {
+    if (this.idleWarm) clearTimeout(this.idleWarm);
+    this.idleWarm = undefined;
+    if (this.elapsedTimer) clearInterval(this.elapsedTimer);
+    this.elapsedTimer = undefined;
     this.preparingPrompt?.abort();
     this.modelController?.abort();
     this.removeScheme?.();
@@ -2094,8 +2509,49 @@ export class OgmaView {
     this.draftText = "";
   }
 }
+/** A failed run's error, with what the user can do about it. */
+export function withNextStep(message: string) {
+  if (
+    /\b(401|403)\b|unauthori[sz]ed|authenticat|api key|sign in|log ?in|credential|expired token|invalid_grant/i.test(
+      message,
+    )
+  )
+    return `${message} · /model → Providers to sign in again`;
+  return `${message} · ↑ then Enter retries`;
+}
+
+function formatElapsed(seconds: number) {
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
 export function createTerminal() {
-  return new TuiAltScreen(new ProcessTerminal(), true);
+  // A terminal without truecolor gets the nearest 256-color theme.
+  setTrueColor(getCapabilities().trueColor);
+  return new TuiAltScreen(new ProcessTerminal(), true, undefined, {
+    copySelection: localClipboard()
+      ? async (text) => {
+          const { copyText } = await import("./clipboard-text.ts");
+          return copyText(text).then(
+            () => true,
+            () => "Copy failed",
+          );
+        }
+      : undefined,
+  });
+}
+
+/**
+ * On a local Mac, copy through pbcopy so a failed copy is reported. Over SSH,
+ * pbcopy would reach the remote clipboard, so the terminal's OSC 52 is used.
+ */
+function localClipboard() {
+  return (
+    process.platform === "darwin" &&
+    !process.env.SSH_TTY &&
+    !process.env.SSH_CONNECTION
+  );
 }
 
 /** The reduced-motion preference, or OGMA_REDUCED_MOTION=1 in the environment. */

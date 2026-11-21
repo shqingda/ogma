@@ -42,16 +42,18 @@ export async function previewWithApproval(
     cwd: options.cwd,
     signal,
     approve: (file) =>
-      view.approve(
-        {
-          id: crypto.randomUUID(),
-          sessionId: options.sessionId,
-          tool: "preview_attachment",
-          arguments: { path: file.path },
-          reason: `Read ${file.path} for local preview only; nothing is sent to ${options.model}`,
-          capability: { kind: "file", path: file.path, write: false },
-        },
-        signal,
-      ),
+      view
+        .approve(
+          {
+            id: crypto.randomUUID(),
+            sessionId: options.sessionId,
+            tool: "preview_attachment",
+            arguments: { path: file.path },
+            reason: `Read ${file.path} for local preview only; nothing is sent to ${options.model}`,
+            capability: { kind: "file", path: file.path, write: false },
+          },
+          signal,
+        )
+        .then((answer) => answer !== false),
   });
 }

@@ -1,6 +1,25 @@
 # 当前切片
 
-## 2026-11-16 · 交接
+## 2026-11-21 · 当前状态
+
+main 最新提交 `7e23ee6`，与 `origin/main` 一致，工作区干净。M1–M4b 已提交（`ce4869b`、`bb87a65`）。
+
+候选之后的提交（均不在 `d0269ab` 候选包内）：
+
+- `bb87a65` 附着模式回收隐藏会话（M4b）。
+- `f47aabf` 输入框、错误显示、状态栏与模型选择界面打磨。
+- `358a5d3` 移除 GitHub Copilot，精简模型目录，流式 Markdown 延后确定稳定边界。
+- `74bac2b` 更新运行时、Markdown 与测试工具依赖。
+- `7e23ee6` 测试改为匹配当前设置、模型与错误界面。
+
+2026-11-21 在 `7e23ee6` 上运行 `pnpm typecheck` 与 `npx vitest run`：通过，164 个文件 1051 项测试。构建、脚本检查和基准未重跑。
+
+下一步：
+
+1. 重新打干净候选包（`pnpm release:pack`、`pnpm check:install`、`pnpm check:upgrade HEAD`），使候选包含上述提交。
+2. 用户用新候选包做 R1 真实账号验收：Kimi Code 登录、模型刷新、原生 PTC、回退与预算的真实调用。
+
+## 2026-11-16 · 交接（已收口，历史记录）
 
 main 最新提交 `3fd28fa`，已推送。工作区有 M1–M4 的未提交改动。
 
@@ -8,7 +27,7 @@ main 最新提交 `3fd28fa`，已推送。工作区有 M1–M4 的未提交改�
 
 - `51a0d75` 原生 PTC、持久花费账本与日/月上限、跨 provider 回退、`/worktree`、减少动画模式。
 - `6db8a44` `read_file` 末尾说明文件是否结束；`pnpm check:live-summary` 用 xAI grok-4.7 通过（F6）。
-- `ba1cb7c` Kimi Code 与 GitHub Copilot 订阅登录、模型刷新（C6b、C7c），离线测试 10 项。
+- `ba1cb7c` Kimi Code 与 GitHub Copilot 订阅登录、模型刷新（C6b、C7c），离线测试 10 项。GitHub Copilot 已于 `358a5d3` 移除。
 
 M1–M4 已完成，未提交（详见 TODO「暂缓增强」）：
 
@@ -69,7 +88,7 @@ PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（2 项，2026-11-17 单独�
 
 未验证 / 未确认：
 
-- Kimi Code、GitHub Copilot 真实账号登录，模型在线刷新，原生 PTC、回退、预算的真实调用：未验证（归入 R1）。
+- Kimi Code 真实账号登录，模型在线刷新，原生 PTC、回退、预算的真实调用：未验证（归入 R1）。
 - `tests/attached-workflows-pty.test.ts` 曾在全量运行中失败一次；之后单独连跑 3 次、全量 1 次都通过，未能复现，原因未确认。
 - 旧候选 `b675fc1` 与同日 `dirty: true` 的 `ce4869b` 包都已替换。当前候选是 `d0269ab`。R1 真实账号仍未做。
 - 插件市场已用真实 GitHub 仓库试装成功；真实的 https 远程索引未验证（只用假 fetch）。M2 与普通模式 M4 已在 PTY 中实测；人工终端未试。

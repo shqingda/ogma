@@ -108,6 +108,56 @@ function lowRiskCommand(command: unknown) {
   );
 }
 
+/**
+ * What "Allow for this session" remembers: one exact operation. Undefined when
+ * the operation must be approved every time: sensitive or Git control paths,
+ * writes outside the workspace, and commands without the sandbox.
+ */
+export async function sessionGrantKey(
+  request: PermissionRequest,
+  cwd: string,
+): Promise<string | undefined> {
+  const file =
+    request.capability?.kind === "file"
+      ? request.capability
+      : ["read_file", "write_file", "edit_file"].includes(request.tool) &&
+          typeof request.arguments.path === "string"
+        ? {
+            path: request.arguments.path,
+            write: request.tool !== "read_file",
+          }
+        : undefined;
+  if (file) {
+    if (sensitivePath.test(file.path)) return undefined;
+    const resolved = await resolvePath(cwd, file.path);
+    if (sensitivePath.test(resolved.path)) return undefined;
+    if (file.write && !resolved.inside) return undefined;
+    return `${request.tool}:${file.write ? "write" : "read"}:${resolved.path}`;
+  }
+  if (request.tool === "shell" || request.tool === "terminal_start") {
+    const command = request.arguments.command;
+    if (request.arguments.unrestricted === true) return undefined;
+    if (typeof command !== "string" || !command.trim()) return undefined;
+    if (command.split(/\s+/).some((word) => sensitivePath.test(word)))
+      return undefined;
+    return `${request.tool}:${command.trim()}`;
+  }
+  return `${request.tool}:${stableJson(request.arguments)}`;
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.keys(value)
+      .sort()
+      .map(
+        (key) =>
+          `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`,
+      )
+      .join(",")}}`;
+  return JSON.stringify(value) ?? "null";
+}
+
 export async function canAutoApprove(request: PermissionRequest, cwd: string) {
   if (request.capability?.kind === "file") {
     const resolved = await resolvePath(cwd, request.capability.path);

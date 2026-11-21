@@ -309,40 +309,68 @@ const specsFor = (mode: CommandMode) =>
     (spec.modes as readonly CommandMode[]).includes(mode),
   );
 
-const hiddenFromCompletion = new Set<string>([
-  "login",
-  "logout",
-  "exit",
-  "resume",
-  "delete",
-  "rename",
-  "close",
-  "older",
-  "newer",
-  "latest",
-  "read",
-  "questions",
-  "attach",
-  "paste-image",
-  "steer",
-  "follow",
-  "context-window",
-  "thinking",
-  "speed",
-  "plugin-stop",
-]);
+// Everything else shows in completion; these have their own entry points.
+const hiddenFromCompletion = new Set<string>(["login", "logout", "exit"]);
 
 /** Slash completion entries for a mode; low-frequency/alias commands stay runnable via /help. */
 export function commandCompletions(mode: CommandMode) {
   return specsFor(mode)
     .filter((spec) => !hiddenFromCompletion.has(spec.name))
     .map((spec) => ({
-      name: spec.name,
+      name: spec.name as string,
       description:
         "usage" in spec
           ? `${spec.description} · /${spec.name} ${spec.usage}`
           : spec.description,
+      // A command that cannot run without an argument goes to the composer.
+      needsArgument: "usage" in spec && !String(spec.usage).startsWith("["),
     }));
+}
+
+/** Every name a mode runs, including aliases and view-local commands. */
+export function commandNames(mode: CommandMode) {
+  return [
+    ...specsFor(mode).map((spec) => spec.name as string),
+    "clear",
+    "tools",
+    "follow",
+    "older",
+    "newer",
+    "latest",
+    "read",
+    "changes",
+    "tasks",
+  ];
+}
+
+/** The closest name within two edits, or one that starts with `name`. */
+export function closestCommand(name: string, names: readonly string[]) {
+  const target = name.toLowerCase();
+  let best: { name: string; distance: number } | undefined;
+  for (const candidate of names) {
+    const distance = candidate.startsWith(target)
+      ? 0.5
+      : editDistance(target, candidate);
+    if (distance <= 2 && (!best || distance < best.distance))
+      best = { name: candidate, distance };
+  }
+  return best?.name;
+}
+
+function editDistance(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row[j] = Math.min(
+        previous[j]! + 1,
+        row[j - 1]! + 1,
+        previous[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    previous = row;
+  }
+  return previous[b.length]!;
 }
 
 /** Split "/name rest" into a built-in name, when known, and its argument. */
@@ -353,12 +381,52 @@ export function parseCommand(text: string) {
   return { name, arg: match?.[2] ?? "" };
 }
 
-const shortcuts: Record<CommandMode, string> = {
-  native:
-    "Enter sends · while a run is active Enter interjects, cutting the reply short; running tools finish first (/follow queues instead) · Ctrl+X Enter queues a separate task · Ctrl+C stops · Ctrl+D exits · Shift+Enter adds a line · Ctrl+P actions · Ctrl+O sessions · ![--unrestricted] COMMAND runs a shell command under the current permissions · @file attaches · click [Image #N] to preview · Ctrl+Z undoes",
-  attached:
-    "Enter sends · while a run is active Enter interjects, cutting the reply short; running tools finish first (/follow queues instead) · Ctrl+X Enter queues a separate task · Ctrl+C stops the selected task · Ctrl+D detaches · Ctrl+P actions · Ctrl+O sessions · ![--unrestricted] COMMAND runs on the host under its approvals · @file attaches local files · click [Image #N] to preview · Ctrl+Z undoes",
-};
+/** Keys by where they act; one per line so /help reads at a glance. */
+function shortcuts(mode: CommandMode) {
+  const attached = mode === "attached";
+  return [
+    [
+      "Conversation",
+      "Esc stops the run",
+      attached
+        ? "Ctrl+C stops the selected task, clears the draft, or detaches on a second press"
+        : "Ctrl+C stops the run, clears the draft, or exits on a second press",
+      "PgUp/PgDn or Shift+PgUp/PgDn scroll a page · Shift+↑/↓ scroll a line",
+      "Alt+↑/↓ jump to the previous or next prompt",
+      "Ctrl+F searches the conversation (empty composer)",
+      "Ctrl+T or F6 moves focus · Ctrl+L redraws",
+    ],
+    [
+      "Composer",
+      "Enter sends · while a run is active Enter interjects, cutting the reply short; running tools finish first (/follow queues instead)",
+      "Shift+Enter adds a line · Ctrl+X Enter queues a separate task",
+      "Ctrl+R finds an earlier prompt · Ctrl+Z undoes",
+      "Shift+Tab switches between Ask and Approve for me",
+      attached
+        ? "![--unrestricted] COMMAND runs on the host under its approvals · @file attaches local files"
+        : "![--unrestricted] COMMAND runs a shell command under the current permissions · @file attaches",
+      "click [Image #N] to preview",
+      attached
+        ? "Ctrl+D detaches when the composer is empty"
+        : "Ctrl+D exits when the composer is empty",
+    ],
+    [
+      "Menus",
+      "Ctrl+P actions · Ctrl+O sessions",
+      "↑↓ choose · Enter confirms · Esc closes",
+    ],
+    [
+      "Approvals",
+      "y allows once · a allows for this session · n or Esc denies",
+      "Enter confirms the selected choice; the first keys within half a second are ignored",
+    ],
+  ]
+    .map(
+      ([title, ...lines]) =>
+        `${title}\n${lines.map((line) => `  ${line}`).join("\n")}`,
+    )
+    .join("\n");
+}
 
 /** /help text for a mode, grouped, generated from the same list as completion. */
 export function commandHelp(mode: CommandMode) {
@@ -372,6 +440,6 @@ export function commandHelp(mode: CommandMode) {
   }
   return [
     ...[...groups].map(([group, lines]) => `${group}\n${lines.join("\n")}`),
-    `Keys\n${shortcuts[mode]}`,
+    `Keys\n${shortcuts(mode)}`,
   ].join("\n\n");
 }

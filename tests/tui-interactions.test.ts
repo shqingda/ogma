@@ -83,6 +83,7 @@ function interactionView(
   ) => Promise<{ text: string }>,
   cwd = "/tmp",
   detachOnCtrlD = false,
+  extra: Partial<ConstructorParameters<typeof OgmaView>[1]> = {},
 ) {
   const tui = new TuiAltScreen({ ...terminalStub });
   vi.spyOn(tui, "requestRender").mockImplementation(() => {});
@@ -102,6 +103,7 @@ function interactionView(
     preparePrompt,
     onCommand: async () => {},
     onExit: exit,
+    ...extra,
   });
   const event = (type: string, data: Record<string, unknown> = {}) =>
     view.event({
@@ -133,6 +135,16 @@ it.each([false, true])(
       expect(input("\x04")).toBeUndefined();
       expect(exit).not.toHaveBeenCalled();
       panel.close();
+      // Before the end of a draft, Ctrl+D is the editor's delete-forward.
+      view.editor.handleInput("\x1b[H");
+      expect(input("\x04")).toBeUndefined();
+      expect(exit).not.toHaveBeenCalled();
+      // At the end it exits on a second press and keeps the draft.
+      view.editor.handleInput("\x1b[F");
+      view.editor.setText(text);
+      expect(input("\x04")).toEqual({ consume: true });
+      expect(exit).not.toHaveBeenCalled();
+      expect(view.editor.getHint()).toContain("Draft is kept");
       expect(input("\x04")).toEqual({ consume: true });
       expect(exit).toHaveBeenCalledTimes(1);
       expect(view.editor.getExpandedText()).toBe(text);
@@ -715,6 +727,8 @@ it("yields execution management to a real approval without denying it or losing 
     expect(await waiting).toBe("AbortError");
     expect(decided).toBe(false);
     expect(view.editor.getText()).toBe("saved draft");
+    // Esc in the first 500 ms is ignored unless the user has navigated.
+    input("\x1b[B");
     input("\x1b");
     expect(await approval).toBe(false);
   } finally {
@@ -1001,4 +1015,470 @@ it("releases a hidden transcript but keeps the draft", () => {
   } finally {
     view.dispose();
   }
+});
+
+describe("exit and stop guards", () => {
+  it("clears a draft on Ctrl+C, then exits only on a second press", () => {
+    vi.useFakeTimers();
+    const { view, input, exit } = interactionView();
+    try {
+      view.editor.setText("keep me");
+      expect(input("\x03")).toEqual({ consume: true });
+      expect(view.editor.getText()).toBe("");
+      expect(exit).not.toHaveBeenCalled();
+      // The clear is undoable.
+      view.editor.handleInput("\x1a");
+      expect(view.editor.getText()).toBe("keep me");
+      view.editor.setText("");
+      input("\x03");
+      expect(exit).not.toHaveBeenCalled();
+      expect(view.editor.getHint()).toContain("Ctrl+C again to exit");
+      input("\x03");
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      view.dispose();
+    }
+  });
+
+  it("forgets the first Ctrl+C after two seconds or another key", () => {
+    vi.useFakeTimers();
+    const { view, input, exit } = interactionView();
+    try {
+      input("\x03");
+      vi.advanceTimersByTime(2100);
+      expect(view.editor.getHint()).not.toContain("again to exit");
+      input("\x03");
+      input("x");
+      input("\x03");
+      expect(exit).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      view.dispose();
+    }
+  });
+
+  it("asks for a second Ctrl+D when exiting would stop running tasks", () => {
+    vi.useFakeTimers();
+    const { view, input, exit } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      { exitWarning: () => "Exiting stops 2 running tasks" },
+    );
+    try {
+      input("\x04");
+      expect(exit).not.toHaveBeenCalled();
+      expect(view.editor.getHint()).toContain("Exiting stops 2 running tasks");
+      input("\x04");
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      view.dispose();
+    }
+  });
+
+  it("stops the run on Esc in the conversation", async () => {
+    const cancel = vi.fn(async () => {});
+    const { view, input, event } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      { onCancelRun: cancel },
+    );
+    try {
+      event("run.start", { runId: "run-1" });
+      expect(input("\x1b")).toEqual({ consume: true });
+      await vi.waitFor(() => expect(cancel).toHaveBeenCalledWith("run-1"));
+    } finally {
+      view.dispose();
+    }
+  });
+});
+
+describe("unknown slash commands", () => {
+  it("keeps the draft, suggests a command and sends it on a second Enter", async () => {
+    const prompt = vi.fn(async (_text: string) => {});
+    const command = vi.fn(async () => {});
+    const { view } = interactionView(
+      prompt,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      {
+        onCommand: command,
+      },
+    );
+    try {
+      const notice = vi.spyOn(view, "notice");
+      view.editor.onSubmit?.("/modle");
+      expect(command).not.toHaveBeenCalled();
+      expect(view.editor.getText()).toBe("/modle");
+      expect(notice.mock.calls.at(-1)?.[0]).toContain("did you mean /model?");
+      const path = "/Users/me/a.ts what is this";
+      view.editor.setText(path);
+      view.editor.onSubmit?.(path);
+      expect(view.editor.getText()).toBe(path);
+      view.editor.onSubmit?.(path);
+      await vi.waitFor(() => expect(prompt).toHaveBeenCalled());
+      expect(prompt.mock.calls[0]![0]).toBe(path);
+      expect(command).not.toHaveBeenCalled();
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("shows a usage hint plainly and gives the command back", async () => {
+    const { view } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      {
+        onCommand: async () => {
+          throw Error("Use /rename TITLE");
+        },
+      },
+    );
+    try {
+      const notice = vi.spyOn(view, "notice");
+      view.editor.onSubmit?.("/rename");
+      await vi.waitFor(() => expect(view.editor.getText()).toBe("/rename"));
+      expect(notice).toHaveBeenCalledWith("Use /rename TITLE");
+      expect(view.editor.getHint()).not.toContain("Failed");
+    } finally {
+      view.dispose();
+    }
+  });
+});
+
+describe("keys a Mac keyboard can reach", () => {
+  it("adds Shift+PgUp/PgDn, Shift+↑/↓ and Alt+↑/↓ unless the user rebound them", async () => {
+    const { getKeybindings } =
+      await import("../packages/tui/src/input/keybindings.ts");
+    const { view } = interactionView();
+    try {
+      const keys = getKeybindings();
+      expect(keys.matches("\x1b[5;2~", "tui.altScreen.pageUp")).toBe(true);
+      expect(keys.matches("\x1b[6;2~", "tui.altScreen.pageDown")).toBe(true);
+      expect(keys.matches("\x1b[1;2A", "tui.altScreen.lineUp")).toBe(true);
+      expect(keys.matches("\x1b[1;3A", "tui.altScreen.previousPrompt")).toBe(
+        true,
+      );
+      expect(keys.matches("\x1b[5~", "tui.altScreen.pageUp")).toBe(true);
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("searches the conversation with Ctrl+F only when the composer is empty", () => {
+    const { view, input } = interactionView();
+    try {
+      const search = vi
+        .spyOn(view.tui, "openSearch")
+        .mockImplementation(() => {});
+      view.editor.setText("text");
+      expect(input("\x06")).toBeUndefined();
+      expect(search).not.toHaveBeenCalled();
+      view.editor.setText("");
+      expect(input("\x06")).toEqual({ consume: true });
+      expect(search).toHaveBeenCalledTimes(1);
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("moves focus with Ctrl+T like F6", () => {
+    const { view, input, focus } = interactionView();
+    try {
+      expect(input("\x14")).toEqual({ consume: true });
+      expect(focus).toHaveBeenLastCalledWith(view.frame.tabBar);
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("picks an earlier prompt with Ctrl+R and puts it in the composer", async () => {
+    const { view, input } = interactionView();
+    try {
+      view.editor.addToHistory("first prompt");
+      view.editor.addToHistory("second prompt");
+      input("\x12");
+      await vi.waitFor(() =>
+        expect(
+          stripVTControlCharacters(view.approvalSlot.render(80).join("\n")) +
+            stripVTControlCharacters(
+              (
+                view as unknown as {
+                  modelPanel: { render(w: number): string[] };
+                }
+              ).modelPanel
+                .render(80)
+                .join("\n"),
+            ),
+        ).toContain("first prompt"),
+      );
+      // The test's input hook stands in for the app; the open panel gets keys.
+      const panel = (
+        view as unknown as { modelPanel: { handleInput(data: string): void } }
+      ).modelPanel;
+      panel.handleInput("\x1b[B");
+      panel.handleInput("\r");
+      await vi.waitFor(() =>
+        expect(view.editor.getText()).toBe("first prompt"),
+      );
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("switches between Ask and Approve for me with Shift+Tab, never into Full Access", async () => {
+    const command = vi.fn(async (_text: string) => {});
+    const { view, input } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      {
+        onCommand: command,
+      },
+    );
+    try {
+      view.setPermissionLabel("Ask for approval");
+      input("\x1b[Z");
+      await vi.waitFor(() =>
+        expect(command).toHaveBeenLastCalledWith("/permissions auto"),
+      );
+      view.setPermissionLabel("Approve for me");
+      input("\x1b[Z");
+      await vi.waitFor(() =>
+        expect(command).toHaveBeenLastCalledWith("/permissions ask"),
+      );
+      view.setPermissionLabel("Full Access");
+      input("\x1b[Z");
+      await Promise.resolve();
+      expect(command).toHaveBeenCalledTimes(2);
+    } finally {
+      view.dispose();
+    }
+  });
+});
+
+describe("selection copy", () => {
+  it("copies through pbcopy on a local Mac so a failed copy is reported", async () => {
+    const { createTerminal } = await import("../packages/tui/src/index.ts");
+    const ssh = {
+      tty: process.env.SSH_TTY,
+      connection: process.env.SSH_CONNECTION,
+    };
+    delete process.env.SSH_TTY;
+    delete process.env.SSH_CONNECTION;
+    try {
+      const local = createTerminal() as unknown as {
+        copySelection?: (text: string) => Promise<boolean | string>;
+      };
+      expect(!!local.copySelection).toBe(process.platform === "darwin");
+      process.env.SSH_TTY = "/dev/ttys001";
+      const remote = createTerminal() as unknown as { copySelection?: unknown };
+      expect(remote.copySelection).toBeUndefined();
+    } finally {
+      if (ssh.tty === undefined) delete process.env.SSH_TTY;
+      else process.env.SSH_TTY = ssh.tty;
+      if (ssh.connection !== undefined)
+        process.env.SSH_CONNECTION = ssh.connection;
+    }
+  });
+});
+
+describe("feedback while working", () => {
+  it("says Sending… without attachments and counts seconds while working", async () => {
+    vi.useFakeTimers();
+    let finish!: () => void;
+    const { view, event } = interactionView(
+      () => new Promise<void>((done) => (finish = done)),
+    );
+    try {
+      view.editor.onSubmit?.("hello");
+      expect(view.editor.render(80).join("\n")).toContain("Sending…");
+      await vi.advanceTimersByTimeAsync(0);
+      event("run.start", { runId: "r" });
+      expect(view.editor.render(80)[0]).not.toMatch(/\d+s/);
+      vi.advanceTimersByTime(3100);
+      expect(stripVTControlCharacters(view.editor.render(80)[0]!)).toContain(
+        "Working · 3s",
+      );
+      event("run.end", { status: "completed" });
+      finish();
+      expect(view.editor.render(80)[0]).not.toContain("3s");
+    } finally {
+      vi.useRealTimers();
+      view.dispose();
+    }
+  });
+});
+
+it("tells the user what to do after a failed run", async () => {
+  const { withNextStep } = await import("../packages/tui/src/index.ts");
+  expect(withNextStep("Provider error (401): invalid api key")).toContain(
+    "/model → Providers to sign in again",
+  );
+  expect(withNextStep("Provider error (529): overloaded")).toContain(
+    "↑ then Enter retries",
+  );
+});
+
+describe("work while a run is going", () => {
+  const user = (text: string) => ({
+    role: "user" as const,
+    text,
+    timestamp: 1,
+  });
+  const reply = (text: string) => ({
+    role: "assistant" as const,
+    text,
+    timestamp: 1,
+  });
+  const shown = (view: OgmaView) =>
+    stripVTControlCharacters(view.content.render(100).join("\n"));
+
+  it("keeps the recent prompts in reach however many tool rows follow", () => {
+    const { view, event } = interactionView();
+    try {
+      view.showMessages([user("prompt-one"), reply("a"), user("prompt-two")]);
+      event("run.start", { runId: "r" });
+      for (let i = 0; i < 120; i++) {
+        event("tool.start", { callId: `t${i}`, name: "shell" });
+        event("tool.end", { callId: `t${i}`, name: "shell" });
+        event("message", { message: reply(`step-${i}`) });
+      }
+      const text = shown(view);
+      expect(text).toContain("prompt-one");
+      expect(text).toContain("prompt-two");
+      expect(text).toContain("step-119");
+      // The oldest rows went; the transcript stays bounded.
+      expect(text).not.toMatch(/step-0\b/);
+      expect(view.content.children.length).toBeLessThanOrEqual(43);
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("reads earlier history while a run is going, dropping nothing newer", async () => {
+    const onHistory = vi.fn(async () => ({
+      messages: [user("earlier-prompt"), reply("earlier-reply")],
+      hasOlder: false,
+      hasNewer: false,
+    }));
+    const { view, event } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      { onHistory },
+    );
+    try {
+      view.showMessages([user("now")], { hasOlder: true });
+      event("run.start", { runId: "r" });
+      event("text.delta", { text: "streaming" });
+      await (
+        view as unknown as { loadOlderAbove(): Promise<void> }
+      ).loadOlderAbove();
+      expect(onHistory).toHaveBeenCalledWith("older");
+      const text = shown(view);
+      expect(text).toContain("earlier-prompt");
+      expect(text).toContain("now");
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("shows a not-while-running block as a notice and keeps the command", async () => {
+    const { view } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      {
+        onCommand: async () => {
+          throw Error("Finish or cancel the run before reviewing changes.");
+        },
+      },
+    );
+    try {
+      const notice = vi.spyOn(view, "notice");
+      const setError = vi.spyOn(view, "setError");
+      view.editor.onSubmit?.("/changes");
+      await vi.waitFor(() => expect(notice).toHaveBeenCalled());
+      // Submitting clears an earlier error; no new one is shown.
+      expect(setError.mock.calls.filter(([text]) => text)).toEqual([]);
+      expect(view.editor.getText()).toBe("/changes");
+    } finally {
+      view.dispose();
+    }
+  });
+});
+
+describe("finding commands", () => {
+  type Panel = { render(w: number): string[]; handleInput(data: string): void };
+  const panelOf = (view: OgmaView) =>
+    (view as unknown as { modelPanel?: Panel }).modelPanel;
+
+  it("lists slash commands in Ctrl+P and puts one that needs an argument in the composer", async () => {
+    const onCommand = vi.fn(async () => {});
+    const { view } = interactionView(
+      undefined,
+      undefined,
+      undefined,
+      "/tmp",
+      false,
+      { onCommand },
+    );
+    try {
+      void view.openActions();
+      await vi.waitFor(() => expect(panelOf(view)).toBeDefined());
+      for (const key of "/rename") panelOf(view)!.handleInput(key);
+      await vi.waitFor(() =>
+        expect(
+          stripVTControlCharacters(panelOf(view)!.render(100).join("\n")),
+        ).toContain("/rename"),
+      );
+      panelOf(view)!.handleInput("\r");
+      await vi.waitFor(() => expect(view.editor.getText()).toBe("/rename "));
+      expect(onCommand).not.toHaveBeenCalled();
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("completes everyday commands that were hidden and groups /help keys", async () => {
+    const { commandCompletions, commandHelp } =
+      await import("../packages/tui/src/commands.ts");
+    const names = commandCompletions("native").map((entry) => entry.name);
+    for (const name of [
+      "resume",
+      "rename",
+      "attach",
+      "paste-image",
+      "thinking",
+    ])
+      expect(names).toContain(name);
+    for (const name of ["exit", "login", "logout"])
+      expect(names).not.toContain(name);
+    for (const mode of ["native", "attached"] as const) {
+      const keys = commandHelp(mode).split("Keys\n")[1]!;
+      for (const group of ["Conversation", "Composer", "Menus", "Approvals"])
+        expect(keys).toMatch(new RegExp(`^${group}$`, "m"));
+      expect(keys).toContain("Shift+Enter adds a line");
+    }
+    expect(commandHelp("attached")).toContain("Ctrl+D detaches");
+  });
 });

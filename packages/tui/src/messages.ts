@@ -125,6 +125,11 @@ let textShapingWarm = false;
 export function warmTextShaping() {
   if (textShapingWarm) return false;
   textShapingWarm = true;
+  return warmTextShapingNow();
+}
+/** Whether the warmup has yet to run. */
+warmTextShaping.pending = () => !textShapingWarm;
+function warmTextShapingNow() {
   createMarkdown(
     sanitize(
       "## 中文 🙂\n\n**粗体** `code` 👍🏽 text, 한국어 かな.\n\n- 项目 🎉",

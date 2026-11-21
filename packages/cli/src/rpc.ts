@@ -84,7 +84,7 @@ export async function serveRpc(
     {
       request: PermissionRequest;
       scope: string;
-      finish: (allow: boolean) => void;
+      finish: (allow: boolean, remember?: "session") => void;
     }
   >();
   const scopes = new Map<string, ScopeState>();
@@ -157,7 +157,7 @@ export async function serveRpc(
           const scope =
             request.scope ?? owners.get(request.sessionId) ?? "default";
           const abort = () => finish(false);
-          const finish = (allow: boolean) => {
+          const finish = (allow: boolean, remember?: "session") => {
             signal.removeEventListener("abort", abort);
             approvals.delete(request.id);
             for (const [recipient] of approvalRecipients(
@@ -170,7 +170,7 @@ export async function serveRpc(
                 id: request.id,
                 allow,
               });
-            resolve(allow);
+            resolve(allow && remember === "session" ? "session" : allow);
           };
           approvals.set(request.id, { request, scope, finish });
           signal.addEventListener("abort", abort, { once: true });
@@ -692,6 +692,21 @@ export async function serveRpc(
           result = await configurationRequest(runtime, command.method, p);
           break;
         }
+        case "permissions.grants":
+        case "permissions.revoke": {
+          const session = await selected();
+          requireUncancelled();
+          result =
+            command.method === "permissions.grants"
+              ? { items: runtime.sessionGrants(session.id) }
+              : {
+                  revoked: runtime.revokeSessionGrants(
+                    session.id,
+                    z.optional(z.string().max(2000)).parse(p.key),
+                  ),
+                };
+          break;
+        }
         case "storage.preview":
         case "storage.cleanup": {
           const session = await selected();
@@ -1067,7 +1082,10 @@ export async function serveRpc(
               throw Error("Approval expired or session control denied");
           } else if (approval.scope !== scope)
             throw Error("Approval expired or belongs to another client");
-          approval.finish(z.boolean().parse(p.allow));
+          approval.finish(
+            z.boolean().parse(p.allow),
+            z.optional(z.literal("session")).parse(p.remember),
+          );
           result = {};
           break;
         }

@@ -1,0 +1,47 @@
+{
+  "frozenAt": "2026-11-21T08:05:02.729Z",
+  "environment": {
+    "runtime": "v26.13.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M3 Pro",
+    "logicalCpus": 11,
+    "loadAverage": [
+      3.775390625,
+      3.4873046875,
+      3.16796875
+    ],
+    "freeMemoryMiB": 561.796875,
+    "revision": "7e23ee679d382bbc45b20938c87fce4884fc5658",
+    "dirty": true
+  },
+  "bundleSha256": "1d88034217d60f922ddb6fa49f731dac68b85ef533913165216087c15825f1a0",
+  "runs": 10,
+  "metrics": {
+    "standalone.enterFeedback.P50Ms": 62.89170899999954,
+    "standalone.enterFeedback.P95Ms": 67.91337499999827,
+    "standalone.replyComplete.P50Ms": 227.68816700000025,
+    "standalone.replyComplete.P95Ms": 234.45004099999824,
+    "standalone.sessionPicker.P50Ms": 10.927749999999833,
+    "standalone.sessionPicker.P95Ms": 14.044709000001603,
+    "standalone.sessionSwitch.P50Ms": 4.334708000000319,
+    "standalone.sessionSwitch.P95Ms": 5.522208999999748,
+    "standalone.modelPanel.P50Ms": 19.81999999999971,
+    "standalone.modelPanel.P95Ms": 21.299458999999842,
+    "standalone.resize.P50Ms": 4.404084000001603,
+    "standalone.resize.P95Ms": 5.320374999999331,
+    "attached.enterFeedback.P50Ms": 2.2078330000003916,
+    "attached.enterFeedback.P95Ms": 2.6400829999984126,
+    "attached.replyComplete.P50Ms": 166.9569589999992,
+    "attached.replyComplete.P95Ms": 180.52691700000287,
+    "attached.sessionPicker.P50Ms": 27.926500000001397,
+    "attached.sessionPicker.P95Ms": 31.123791999998502,
+    "attached.sessionSwitch.P50Ms": 13.342375000000175,
+    "attached.sessionSwitch.P95Ms": 15.90129199999501,
+    "attached.modelPanel.P50Ms": 71.35666700000002,
+    "attached.modelPanel.P95Ms": 74.95154100000218,
+    "attached.resize.P50Ms": 4.8975829999981215,
+    "attached.resize.P95Ms": 6.626540999997815
+  }
+}

@@ -4,6 +4,7 @@ import { attachedBackgroundSettled } from "./session-monitor.ts";
 import { parseManualCommand } from "../../../packages/tui/src/manual-command.ts";
 import type { AttachedWorkflows } from "./attached-workflows.ts";
 import { openPluginExecution } from "../../../packages/tui/src/plugin-execution.ts";
+import { commandNames } from "../../../packages/tui/src/commands.ts";
 import { SharedHostClient } from "../../../packages/host/src/client.ts";
 import { ClientFiles } from "../../../packages/host/src/client-files.ts";
 import { ClientConnection } from "../../../packages/client-core/src/connection.ts";
@@ -337,6 +338,7 @@ async function createAttachedSession(
     await transport.close();
     throw e;
   });
+  const builtInCommands = new Set(commandNames("attached"));
   const client = new ClientConnection(transport.scope, transport, {
     id: randomUUID,
     intents: files,
@@ -500,10 +502,15 @@ async function createAttachedSession(
     const request = live[0]!;
     const controller = new AbortController();
     approvals.set(request.id, controller);
-    void view.approve(request, controller.signal).then(async (allow) => {
+    void view.approve(request, controller.signal).then(async (answer) => {
       if (controller.signal.aborted) return;
       try {
-        await client.request("approval.respond", { id: request.id, allow });
+        await client.request("approval.respond", {
+          id: request.id,
+          allow: answer !== false,
+          // Hosts older than session grants ignore this and allow once.
+          ...(answer === "session" ? { remember: "session" } : {}),
+        });
       } catch (e) {
         fail(e);
       } finally {
@@ -735,6 +742,14 @@ async function createAttachedSession(
     },
     detachOnCtrlD: true,
     commandMode: "attached",
+    // Anything else runs as a host plugin; ask the host which it has.
+    isCommand: async (name) => {
+      if (builtInCommands.has(name)) return true;
+      const result = (await client.request("plugins.list")) as {
+        items?: Array<{ name: string }>;
+      };
+      return (result.items ?? []).some((item) => item.name === name);
+    },
     onDraftChange: (text) => {
       if (sessionId) drafts.update(sessionId, text);
     },
@@ -762,17 +777,19 @@ async function createAttachedSession(
         signal,
         supportsImages: true,
         approve: (file) =>
-          view.approve(
-            {
-              id: randomUUID(),
-              sessionId: sessionId!,
-              tool: "attach_file",
-              arguments: { path: file.path },
-              reason: `Send ${file.path} to the selected host model`,
-              capability: { kind: "file", path: file.path, write: false },
-            },
-            signal,
-          ),
+          view
+            .approve(
+              {
+                id: randomUUID(),
+                sessionId: sessionId!,
+                tool: "attach_file",
+                arguments: { path: file.path },
+                reason: `Send ${file.path} to the selected host model`,
+                capability: { kind: "file", path: file.path, write: false },
+              },
+              signal,
+            )
+            .then((answer) => answer !== false),
       });
     },
     onPrompt: async (text, images, files) => {
@@ -1020,6 +1037,14 @@ async function createAttachedSession(
         }
       }
     },
+  });
+  // The first /model otherwise loads these modules while the user waits.
+  view.warmWhenIdle(() => {
+    void Promise.all([
+      import("./attached-navigation.ts"),
+      import("../../../packages/provider/src/catalog.ts"),
+      import("../../../packages/provider/src/credentials.ts"),
+    ]).catch(() => {});
   });
   view.setActive(false);
   workflows = new AttachedWorkflows(client, view, transport.endpoint.cwd, {

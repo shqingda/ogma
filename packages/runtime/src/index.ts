@@ -27,6 +27,7 @@ import {
   ToolRegistry,
   PluginHost,
   type PermissionRequest,
+  type ApprovalAnswer,
   type ProviderAdapter,
   type Session,
   type RunBudget,
@@ -67,6 +68,7 @@ import { JobScheduler } from "../../core/src/jobs.ts";
 import { randomUUID } from "node:crypto";
 import {
   canAutoApprove,
+  sessionGrantKey,
   permissionModeSchema,
   savePermissionMode,
   type PermissionMode,
@@ -90,8 +92,25 @@ export type RuntimeOptions = {
     sessionId: string,
     scope?: string,
   ) => Promise<Record<string, string> | undefined>;
-  approve: (r: PermissionRequest, signal: AbortSignal) => Promise<boolean>;
+  approve: (
+    r: PermissionRequest,
+    signal: AbortSignal,
+  ) => Promise<ApprovalAnswer>;
 };
+/** A one-line description of a remembered operation for /permissions. */
+function grantLabel(request: PermissionRequest) {
+  const args = request.arguments;
+  const target =
+    request.capability?.path ??
+    (typeof args.command === "string"
+      ? args.command
+      : typeof args.path === "string"
+        ? args.path
+        : typeof args.url === "string"
+          ? args.url
+          : "");
+  return (target ? `${request.tool}: ${target}` : request.tool).slice(0, 300);
+}
 function sameModel(
   a: Pick<ModelSelection, "provider" | "model" | "baseUrl">,
   b: Pick<ModelSelection, "provider" | "model" | "baseUrl">,
@@ -448,6 +467,19 @@ export class Runtime {
       ? (this.options.trusted ?? false)
       : this.options.permissionMode !== "auto";
   }
+  /** Operations allowed for the rest of a session, by approval authority. In memory only. */
+  private readonly grants = new Map<string, Map<string, string>>();
+  /** What "Allow for this session" has allowed in a session, newest last. */
+  sessionGrants(sessionId: string) {
+    const grants = this.grants.get(this.approvalAuthority(sessionId));
+    return [...(grants ?? [])].map(([key, label]) => ({ key, label }));
+  }
+  /** Forget one remembered operation, or all of a session's when `key` is omitted. */
+  revokeSessionGrants(sessionId: string, key?: string) {
+    const authority = this.approvalAuthority(sessionId);
+    if (key === undefined) return this.grants.delete(authority);
+    return this.grants.get(authority)?.delete(key) ?? false;
+  }
   private async approve(request: PermissionRequest, signal: AbortSignal) {
     signal.throwIfAborted();
     if (this.options.permissionMode === "full") return true;
@@ -458,7 +490,23 @@ export class Runtime {
       signal.throwIfAborted();
       if (allowed) return true;
     }
-    return this.options.approve(request, signal);
+    const key = await sessionGrantKey(request, this.options.cwd).catch(
+      () => undefined,
+    );
+    signal.throwIfAborted();
+    const authority = this.approvalAuthority(request.sessionId);
+    const grants = this.grants.get(authority);
+    if (key && grants?.has(key)) return true;
+    const answer = await this.options.approve(
+      key ? { ...request, grantable: true } : request,
+      signal,
+    );
+    if (answer === "session" && key) {
+      const next = grants ?? new Map<string, string>();
+      next.set(key, grantLabel(request));
+      this.grants.set(authority, next);
+    }
+    return answer === true || answer === "session";
   }
   async preparePrompt(session: Session, text: string, signal?: AbortSignal) {
     const activeSignal = signal
@@ -483,7 +531,9 @@ export class Runtime {
         // A harmless canonical target does not erase a sensitive user-facing
         // alias (for example .env -> config). Auto approval must review it.
         return file.sensitive && this.permissionMode !== "full"
-          ? this.options.approve(request, activeSignal)
+          ? this.options
+              .approve(request, activeSignal)
+              .then((answer) => answer === true || answer === "session")
           : this.approve(request, activeSignal);
       },
     });

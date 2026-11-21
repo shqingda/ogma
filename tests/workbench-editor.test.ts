@@ -223,6 +223,23 @@ it("uses readable light emphasis and honors NO_COLOR for every presentation help
   expect(muted("Ogma")).not.toBe(dark);
   expect(stripVTControlCharacters(selected("Choice"))).toBe("Choice");
   process.env.NO_COLOR = "1";
-  for (const format of [accent, bold, composerSurface, error, muted, selected])
+  for (const format of [accent, bold, composerSurface, error, muted])
     expect(format("Readable")).toBe("Readable");
+  // Focus stays visible without color: reverse video only, same width.
+  expect(selected("Readable")).toBe("\x1b[7mReadable\x1b[27m");
+});
+
+it("falls back to the nearest 256-color entry without truecolor", async () => {
+  const { rgb, setTrueColor } = await import("../packages/tui/src/theme.ts");
+  expect(rgb("122;168;234")).toBe("38;2;122;168;234");
+  setTrueColor(false);
+  try {
+    expect(rgb("122;168;234")).toBe("38;5;110");
+    expect(rgb("43;95;166", "bg")).toBe("48;5;25");
+    // Near-grays use the grayscale ramp, not the color cube.
+    expect(rgb("167;167;156")).toBe("38;5;248");
+    expect(rgb("255;255;255")).toBe("38;5;231");
+  } finally {
+    setTrueColor(true);
+  }
 });

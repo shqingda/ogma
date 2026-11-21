@@ -415,6 +415,11 @@ export class TuiAltScreen extends TuiBase {
     }
   }
 
+  /** Opens transcript search, as its key binding does; no-op when open. */
+  openSearch() {
+    if (!this.activeSearch) this.toggleSearch();
+  }
+
   private toggleSearch() {
     if (this.activeSearch) {
       this.closeSearch();

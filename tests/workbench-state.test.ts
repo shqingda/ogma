@@ -107,6 +107,8 @@ describe("workbench session ownership", () => {
     view.setActive(true);
     expect(view.editor.getExpandedText()).toBe("saved draft");
     expect(tui.getFocusedComponent()).not.toBe(other);
+    // Esc in the approval's first 500 ms is ignored unless the user navigated.
+    key("\x1b[B");
     key("\x1b");
     await work;
     expect(decided).toHaveBeenCalledExactlyOnceWith(false);

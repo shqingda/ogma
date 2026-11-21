@@ -94,9 +94,16 @@ export function renderStatus(
   const tip = single(hint);
   // Most to least complete: usage and the model go before the key hints, and the
   // state word before the hints too (the horizon above already shows activity).
+  // The model outlasts all but the first key hint; a long ID keeps its
+  // beginning and end.
+  const short =
+    model.length > 28 ? `${model.slice(0, 14)}…${model.slice(-12)}` : model;
+  const first = tip ? ` · ${tip.split(" · ")[0]!}` : "";
   const layouts: [string, string][] = [
     [`${state}${tip ? ` · ${tip}` : ""}`, join(model, permission, extra)],
     [`${state}${tip ? ` · ${tip}` : ""}`, join(model, permission)],
+    [`${state}${first}`, join(model, permission)],
+    [`${state}${first}`, join(short, permission)],
     [`${state}${tip ? ` · ${tip}` : ""}`, permission],
     // Only routine states yield to hints; connection, failure, approval and
     // stop states stay visible however narrow the terminal is.

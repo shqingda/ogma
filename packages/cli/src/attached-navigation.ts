@@ -381,7 +381,28 @@ export class AttachedNavigation {
         this.view.notice(`Host workspace permissions saved: ${mode}.`);
       };
       if (arg) await apply(permissionModeSchema.parse(arg));
-      else await openPermissions(this.view, state.permissionMode, apply);
+      else
+        await openPermissions(
+          this.view,
+          state.permissionMode,
+          apply,
+          this.client.supports("permissions.grants")
+            ? {
+                list: async () =>
+                  (
+                    await this.request<{
+                      items: Array<{ key: string; label: string }>;
+                    }>("permissions.grants", { sessionId: id })
+                  ).items,
+                revoke: async (key) => {
+                  await this.request("permissions.revoke", {
+                    sessionId: id,
+                    ...(key === undefined ? {} : { key }),
+                  });
+                },
+              }
+            : undefined,
+        );
       return;
     }
     if (command === "/model" || command === "/login" || command === "/logout") {
@@ -402,7 +423,9 @@ export class AttachedNavigation {
       if (command === "/model" && arg) {
         const slash = arg.indexOf("/");
         if (slash < 1) throw Error("Use /model provider/model");
-        await select(arg.slice(0, slash), arg.slice(slash + 1), true);
+        // Typing a model applies it here only, like Enter in /model.
+        await select(arg.slice(0, slash), arg.slice(slash + 1), false);
+        this.view.notice("Ctrl+S in /model also saves it as the default.");
         return;
       }
       const local = await this.catalog();

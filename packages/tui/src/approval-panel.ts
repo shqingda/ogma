@@ -5,7 +5,10 @@ import {
   isKeyRelease,
   type Component,
 } from "./primitives.ts";
-import type { PermissionRequest } from "../../core/src/types.ts";
+import type {
+  ApprovalAnswer,
+  PermissionRequest,
+} from "../../core/src/types.ts";
 import { sanitize } from "./text.ts";
 
 import { bold, muted, neutralSelected as selected } from "./theme.ts";
@@ -13,7 +16,14 @@ import { bold, muted, neutralSelected as selected } from "./theme.ts";
 /** A pending operation owns focus; typing never changes the saved composer. */
 export class ApprovalPanel implements Component {
   focused = false;
-  private allow = false;
+  /** PgUp/PgDn scroll the details here, not the conversation behind. */
+  readonly capturesViewportInput = true;
+  private readonly choices: Array<{
+    answer: ApprovalAnswer;
+    label: string;
+    key: string;
+  }>;
+  private selected: number;
   private offset = 0;
   private pageSize = 1;
   private detailRows = 0;
@@ -25,7 +35,7 @@ export class ApprovalPanel implements Component {
   constructor(
     request: PermissionRequest,
     cwd: string,
-    private answer: (allowed: boolean) => void,
+    private answer: (answer: ApprovalAnswer) => void,
     private refresh: () => void,
     private maxRows: (width: number) => number,
   ) {
@@ -39,16 +49,55 @@ export class ApprovalPanel implements Component {
     this.details = sanitize(
       `Tool: ${request.tool}\n${target}\nReason: ${request.reason}`,
     );
+    this.choices = [
+      // The session grant sits farthest from the default, so one ↑ from Deny
+      // is still Allow once, as before session grants existed.
+      ...(request.grantable
+        ? [
+            {
+              answer: "session" as const,
+              label: "Allow for this session",
+              key: "a",
+            },
+          ]
+        : []),
+      { answer: true, label: "Allow once", key: "y" },
+      { answer: false, label: "Deny", key: "n" },
+    ];
+    this.selected = this.choices.length - 1;
+  }
+
+  /** Keys arriving in the first 500 ms were meant for what was there before. */
+  private get settled() {
+    return this.navigated || Date.now() >= this.readyAt;
+  }
+
+  private choose(answer: ApprovalAnswer) {
+    if (!this.settled) return;
+    if (answer !== false && !this.readable) return;
+    this.answer(answer);
   }
 
   handleInput(data: string) {
     if (isKeyRelease(data)) return;
-    if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) {
-      this.answer(false);
+    if (
+      matchesKey(data, "escape") ||
+      matchesKey(data, "ctrl+c") ||
+      data === "n" ||
+      data === "N"
+    ) {
+      this.choose(false);
       return;
     }
+    if (data === "y" || data === "Y") return this.choose(true);
+    if ((data === "a" || data === "A") && this.choices.length === 3)
+      return this.choose("session");
     if (matchesKey(data, "up") || matchesKey(data, "down")) {
-      this.allow = matchesKey(data, "up");
+      const step = matchesKey(data, "up") ? -1 : 1;
+      this.selected = Math.min(
+        this.choices.length - 1,
+        Math.max(0, this.selected + step),
+      );
       this.navigated = true;
     } else if (matchesKey(data, "pageUp"))
       this.offset = Math.max(0, this.offset - this.pageSize);
@@ -59,11 +108,7 @@ export class ApprovalPanel implements Component {
       );
     else if (matchesKey(data, "enter")) {
       // Ignore Enter already in flight when the operation took focus.
-      if (
-        (this.navigated || Date.now() >= this.readyAt) &&
-        (!this.allow || this.readable)
-      )
-        this.answer(this.allow);
+      this.choose(this.choices[this.selected]!.answer);
       return;
     }
     this.refresh();
@@ -79,10 +124,13 @@ export class ApprovalPanel implements Component {
     const budget = Math.max(1, Math.floor(this.maxRows(width)) - 2);
     const text = (value: string) => new Text(value, 1, 0).render(width);
     const title = text(bold("Permission required"));
-    const choices = [
-      ...text(this.allow ? selected("→ Allow once") : "  Allow once"),
-      ...text(!this.allow ? selected("→ Deny") : "  Deny"),
-    ];
+    const choices = this.choices.flatMap((choice, index) =>
+      text(
+        index === this.selected
+          ? selected(`→ ${choice.label}`) + muted(` ${choice.key}`)
+          : `  ${choice.label}${muted(` ${choice.key}`)}`,
+      ),
+    );
     const help = text(muted("↑↓ choose · Enter confirm · Esc deny"));
     const rows = text(this.details);
     this.detailRows = rows.length;

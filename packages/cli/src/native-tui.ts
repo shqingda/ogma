@@ -185,7 +185,9 @@ export async function nativeTui(
         ),
       );
     }
-    console.log("\nContinue: pnpm start · New session: pnpm start --new");
+    console.log(
+      `\nContinue: ${commandName()} · New session: ${commandName()} --new`,
+    );
   };
   const exit = () => {
     void shutdown().catch((error) => {
@@ -387,6 +389,9 @@ export async function nativeTui(
           name,
           description: "Plugin command",
         })),
+        ...[...runtime.plugins.views.keys()]
+          .filter((name) => !runtime.plugins.commands.has(name))
+          .map((name) => ({ name, description: "Plugin view" })),
       ],
       preparePrompt: (text, signal) =>
         text.startsWith("!")
@@ -423,6 +428,14 @@ export async function nativeTui(
         if (!exiting && !disposed) await reviewCurrentPlan();
       },
       onExit: exit,
+      exitWarning: () => {
+        const running = workspace
+          .values()
+          .filter((handle) => handle.view.isBusy).length;
+        return running
+          ? `Exiting stops ${running} running task${running === 1 ? "" : "s"}`
+          : undefined;
+      },
       onSelectSession: async (id) => {
         await workspace.open(id);
       },
@@ -702,12 +715,17 @@ export async function nativeTui(
               );
             };
             if (arg) await apply(permissionModeSchema.parse(arg));
-            else await openPermissions(view, runtime.permissionMode, apply);
+            else
+              await openPermissions(view, runtime.permissionMode, apply, {
+                list: async () => runtime.sessionGrants(session.id),
+                revoke: async (key) => {
+                  runtime.revokeSessionGrants(session.id, key);
+                },
+              });
             return;
           }
           case "settings":
-            if (agent.busy)
-              throw Error("Finish or cancel the run before changing settings.");
+            // Display preferences do not touch the run, so they stay open.
             if (arg)
               throw Error(
                 "Use /context-window [default], /thinking [default], or /speed [default] for model settings.",
@@ -915,8 +933,8 @@ export async function nativeTui(
               arg.slice(slash + 1),
             );
             await bind(updated);
-            await runtime.saveDefaultSelection(updated.modelSelection!);
-            return;
+            // Typing a model applies it here only, like Enter in /model.
+            return `Active model for this session: ${arg} · Ctrl+S in /model also saves it as the default`;
           }
           default:
             if (command?.startsWith("skill:")) {
@@ -964,6 +982,7 @@ export async function nativeTui(
         }
       },
     });
+    view.warmWhenIdle();
     removeStatus = agent.subscribe((event) => {
       if (event.type === "run.end") updateStatus();
     });
@@ -1082,4 +1101,15 @@ export async function nativeTui(
       throw error;
     }
   }
+}
+
+/** How the user started Ogma, for the exit hint: `pnpm start`, `og` or `ogma`. */
+function commandName() {
+  const script = process.env.npm_lifecycle_event;
+  if (script === "start" || script === "dev") return `pnpm ${script}`;
+  const name = (process.argv[1] ?? "")
+    .split("/")
+    .pop()
+    ?.replace(/\.m?js$/, "");
+  return name === "og" ? "og" : "ogma";
 }

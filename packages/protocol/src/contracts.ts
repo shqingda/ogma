@@ -14,6 +14,8 @@ export const rpcMethods = [
   "context.checkpoint",
   "providers.reload",
   "permissions.set",
+  "permissions.grants",
+  "permissions.revoke",
   "resources.list",
   "resources.reload",
   "resources.install",
@@ -75,6 +77,7 @@ export const rpcMethods = [
 export type RpcMethod = (typeof rpcMethods)[number];
 export const rpcReadMethods: ReadonlySet<string> = new Set([
   "storage.preview",
+  "permissions.grants",
   "plugins.list",
   "model.capabilities",
   "context.usage",
@@ -205,6 +208,7 @@ export const Permission = z.object({
   reason: z.string().check(z.maxLength(100000)),
   arguments: z.record(z.string(), z.unknown()),
   scope: z.optional(z.string().check(z.maxLength(80))),
+  grantable: z.optional(z.boolean()),
   capability: z.optional(
     z.object({
       kind: z.literal("file"),

@@ -1,4 +1,4 @@
-import { isLightScheme, muted } from "./theme.ts";
+import { isLightScheme, muted, rgb } from "./theme.ts";
 
 const families = {
   c: new Set(
@@ -36,7 +36,7 @@ function family(lang = ""): Family {
 
 const paint = (text: string, dark: string, light: string) =>
   process.env.NO_COLOR === undefined
-    ? `\x1b[38;2;${isLightScheme() ? light : dark}m${text}\x1b[39m`
+    ? `\x1b[${rgb(isLightScheme() ? light : dark)}m${text}\x1b[39m`
     : text;
 
 const keyword = (text: string) => paint(text, "130;177;255", "0;80;168");

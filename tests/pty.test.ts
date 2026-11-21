@@ -41,7 +41,8 @@ it("enters fullscreen, handles Unicode and restores terminal on exit", async () 
         if (phase === 1 && output.includes("You wrote:")) {
           phase = 2;
           child.resize(60, 18);
-          child.write("\x04");
+          // The reply may still be finishing; a second Ctrl+D confirms.
+          child.write("\x04\x04");
         }
       });
       child.onExit(({ exitCode }) => {
@@ -530,7 +531,8 @@ describe("permissions and execution status", () => {
       await tui.wait("Full Access", tui.send("\r"));
       const after = tui.send("activity-check\r");
       const request = await tui.nextRequest();
-      await tui.wait("Enter interjects", after);
+      // The whole frame, through the status bar: a frame can arrive in chunks.
+      await tui.wait(/Enter interjects[\s\S]*Full Access/, after);
       const quiet = tui.send("");
       await new Promise<void>((done) => setTimeout(done, 240));
       // Only the composer spinner may repaint while the run waits.

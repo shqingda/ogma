@@ -206,6 +206,8 @@ it("navigates sessions, model/defaults, settings, resources and login from the a
       "Permission required",
       send("! --unrestricted touch rejected-ui-proof\r"),
     );
+    // Esc in the approval's first 500 ms is ignored unless the user navigated.
+    send("\x1b[B");
     await wait("Manual command failed", send("\x1b"));
     await expect(readFile(join(cwd, "rejected-ui-proof"))).rejects.toThrow();
     await wait("Permission required", send("! --unrestricted sleep 30\r"));

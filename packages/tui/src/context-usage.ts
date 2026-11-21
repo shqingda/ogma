@@ -1,5 +1,5 @@
 import { truncateToWidth, type Component } from "./primitives.ts";
-import { bold, isLightScheme, muted } from "./theme.ts";
+import { bold, isLightScheme, muted, rgb } from "./theme.ts";
 
 /** What the next request would put in the context window (Agent.contextUsage). */
 export type ContextUsage = {
@@ -32,7 +32,7 @@ export function formatTokens(tokens: number) {
 
 const paint = (text: string, dark: string, light: string) =>
   process.env.NO_COLOR === undefined
-    ? `\x1b[38;2;${isLightScheme() ? light : dark}m${text}\x1b[39m`
+    ? `\x1b[${rgb(isLightScheme() ? light : dark)}m${text}\x1b[39m`
     : text;
 const plain = (text: string) => text;
 

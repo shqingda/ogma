@@ -636,3 +636,43 @@ it("bounds waiting control intents while reserving cancellation capacity", async
     await setImmediate();
   }
 });
+
+it("passes Allow for this session through to the runtime, and only with allow", async () => {
+  const rpc = await connection();
+  const session = await rpc.request("session.create");
+  const ask = (id: string) =>
+    rpc.approve(
+      {
+        id,
+        scope: "a",
+        sessionId: session.id,
+        tool: "shell",
+        reason: "test",
+        arguments: { command: "npm test" },
+        grantable: true,
+      },
+      new AbortController().signal,
+    );
+  const remembered = ask("remember");
+  const offered = rpc.messages.find(
+    (frame) => frame.type === "approval" && frame.request.id === "remember",
+  );
+  expect(offered.request.grantable).toBe(true);
+  await rpc.request("approval.respond", "a", {
+    id: "remember",
+    allow: true,
+    remember: "session",
+  });
+  expect(await remembered).toBe("session");
+  // A denial never becomes a grant, and older clients still allow once.
+  const denied = ask("deny");
+  await rpc.request("approval.respond", "a", {
+    id: "deny",
+    allow: false,
+    remember: "session",
+  });
+  expect(await denied).toBe(false);
+  const once = ask("once");
+  await rpc.request("approval.respond", "a", { id: "once", allow: true });
+  expect(await once).toBe(true);
+});

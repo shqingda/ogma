@@ -173,3 +173,78 @@ describe("TUI approval panel", () => {
     }
   });
 });
+
+describe("approval shortcuts and session grants", () => {
+  const grantable = { ...request, grantable: true };
+
+  it("offers Allow for this session and answers with y, a or n", async () => {
+    vi.useFakeTimers();
+    for (const [key, expected] of [
+      ["y", true],
+      ["a", "session"],
+      ["n", false],
+    ] as const) {
+      const { view, input, screen } = fixture();
+      try {
+        const result = view.approve(grantable, new AbortController().signal);
+        expect(screen()).toContain("Allow for this session");
+        expect(screen()).toContain("Allow for this session a");
+        vi.advanceTimersByTime(501);
+        input(key);
+        expect(await result).toBe(expected);
+      } finally {
+        view.dispose();
+      }
+    }
+  });
+
+  it("only offers Allow once and Deny when the runtime cannot remember it", async () => {
+    vi.useFakeTimers();
+    const { view, input, screen } = fixture();
+    try {
+      const decided = vi.fn();
+      void view.approve(request, new AbortController().signal).then(decided);
+      expect(screen()).not.toContain("Allow for this session");
+      vi.advanceTimersByTime(501);
+      input("a");
+      await Promise.resolve();
+      expect(decided).not.toHaveBeenCalled();
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("ignores Esc and shortcut keys in the first 500 ms", async () => {
+    vi.useFakeTimers();
+    const { view, input } = fixture();
+    try {
+      const decided = vi.fn();
+      const result = view
+        .approve(grantable, new AbortController().signal)
+        .then(decided);
+      input("\x1b");
+      input("y");
+      await Promise.resolve();
+      expect(decided).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(501);
+      input("\x1b");
+      await result;
+      expect(decided).toHaveBeenCalledExactlyOnceWith(false);
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("takes the scroll keys so PgUp/PgDn move the details", () => {
+    const { view } = fixture();
+    try {
+      void view.approve(request, new AbortController().signal);
+      expect(
+        (view.approvalSlot.children[0] as { capturesViewportInput?: boolean })
+          .capturesViewportInput,
+      ).toBe(true);
+    } finally {
+      view.dispose();
+    }
+  });
+});
