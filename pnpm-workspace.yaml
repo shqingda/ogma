@@ -6,10 +6,6 @@ overrides:
   "node-forge": "1.4.2"
   # sandbox-runtime explicitly imports zod/v3, which is also shipped by Zod 4.
   "@anthropic-ai/sandbox-runtime>zod": "4.6.7"
-  # October 2026 undici advisories. Stay on the patched release of each major.
-  "undici@>=6.0.0 <6.29.1": "6.29.1"
-  "undici@>=7.0.0 <7.30.1": "7.30.1"
-  "undici@>=8.0.0 <8.12.2": "8.12.2"
 allowBuilds:
   esbuild: true
   node-pty: true
