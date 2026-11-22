@@ -9,6 +9,7 @@ import {
   type TuiMouseEvent,
 } from "./primitives.ts";
 import { Markdown } from "./text/markdown.ts";
+import { OSC133_PROMPT_START_MARK } from "./render/layout.ts";
 
 const createMarkdown = (...args: ConstructorParameters<typeof Markdown>) =>
   new Markdown(...args);
@@ -343,11 +344,12 @@ export class MessageComponent implements Component {
     const body = ["", ...rendered.slice(first, last)];
     const gutter = " ".repeat(MARGIN);
     // The speaker's mark sits in the margin beside the first line of text.
+    // That line also carries the prompt mark Alt+↑/↓ jumps to; it is never painted.
     let marked = this.role !== "user";
     const lines = body.map((line) => {
       if (!marked && !isBlank(line)) {
         marked = true;
-        return ` ${accent("›")} ${line}`;
+        return `${OSC133_PROMPT_START_MARK} ${accent("›")} ${line}`;
       }
       return gutter + line;
     });

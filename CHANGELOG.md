@@ -10,6 +10,8 @@
 - Slash commands with predefined choices (`/plan`, `/tasks`, `/context-window`, `/thinking`, `/speed`, `/permissions`, `/market`) now provide argument option completions, triggered automatically after completing a command or typing a space after it.
 - Removed `/follow`: use `/settings` to toggle whether Enter steers or queues while a run is active; the status bar now shows `Enter: steer` or `Enter: queue`.
 - Documentation: `--models` lists the built-in model table, approvals describe all three choices, and manual terminal acceptance is recorded as done.
+- Fixed: `Alt+↑`/`↓` and `Ctrl+↑`/`↓` jump between your prompts again. The jump looks for a prompt mark that no message carried, so the keys did nothing in any terminal; each of your messages now carries the mark, which is never written to the terminal.
+- Documentation: Mac keyboards reach PgUp/PgDn as `Fn+↑`/`↓` and Alt as Option. Terminal.app sends no Shift or Option combination of ↑/↓ until you add them under Settings → Profiles → Keyboard; README lists the four sequences. The command sandbox limits reads and writes, not which programs start: a binary under `$HOME` runs without an entry, but its directory and data need `sandbox.allowRead`.
 
 - `/market`: find and install skills and MCP servers from JSON indexes you list in `market.indexes` (https or local files). Skills are cloned from git at the version the index pins (a dropped connection is retried twice) and registered in place; MCP servers are written to `mcpServers` and load at the next host start. Installing needs `--trusted`; `/market remove NAME` undoes it.
 - Long sessions load lazily: scrolling to the top of the conversation reads the earlier page in place, keeping your position. Ctrl+P → Read earlier still works.

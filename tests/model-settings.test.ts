@@ -237,6 +237,16 @@ it("marks user turns in the margin without role headings", () => {
     else process.env.NO_COLOR = previous;
   }
 });
+it("marks where each user turn starts so Alt+↑/↓ can jump to it", () => {
+  const mark = "\x1b]133;A\x07";
+  const user = new MessageComponent(1, "user", "first line\nsecond line");
+  const assistant = new MessageComponent(2, "assistant", "reply");
+  const marked = user.render(60).filter((line) => line.startsWith(mark));
+  expect(marked).toHaveLength(1);
+  expect(marked[0]).toContain("›");
+  expect(marked[0]).toContain("first line");
+  expect(assistant.render(60).join("\n")).not.toContain("\x1b]133;");
+});
 
 it("folds all history pages during compaction instead of dropping early goals", async () => {
   const { summarizeHistory } = await import("../packages/core/src/context.ts");

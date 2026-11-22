@@ -14,6 +14,8 @@ import { cropKittyImageLine, getKittyImageMetadata, getMaxKittyImageRows, isImag
 import { type Component, CURSOR_MARKER } from "./component.ts";
 
 export const OSC133_ZONE_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
+/** Marks a line as a prompt start for Alt+↑/↓; layout strips it before painting. */
+export const OSC133_PROMPT_START_MARK = "\x1b]133;A\x07";
 
 type LayoutNode =
   | { type: "scroll"; component: Component; state: ScrollView }
