@@ -3,6 +3,10 @@ import { stripVTControlCharacters } from "node:util";
 import { TuiAltScreen, type Terminal } from "../packages/tui/src/kernel.ts";
 import { FileAutocompleteProvider } from "../packages/tui/src/file-autocomplete.ts";
 import { OgmaView } from "../packages/tui/src/index.ts";
+import {
+  commandCompletions,
+  commandHelp,
+} from "../packages/tui/src/commands.ts";
 
 it("shows one command and uses the overriding definition for argument completion", async () => {
   const override = vi.fn(async () => [{ value: "control", label: "Control" }]);
@@ -35,6 +39,35 @@ it("shows one command and uses the overriding definition for argument completion
     (await provider.getSuggestions(["/permissions c"], 0, 14, options))?.items,
   ).toEqual([{ value: "control", label: "Control" }]);
   expect(override).toHaveBeenCalledWith("c");
+});
+
+it("lists everyday commands on a bare slash and low-frequency ones once a prefix is typed", async () => {
+  const provider = new FileAutocompleteProvider(
+    [
+      ...commandCompletions("native"),
+      { name: "skill:review", description: "Review a change" },
+    ],
+    process.cwd(),
+  );
+  const options = { signal: new AbortController().signal };
+  const names = async (text: string) =>
+    (await provider.getSuggestions([text], 0, text.length, options))?.items.map(
+      (item) => item.value,
+    ) ?? [];
+  const bare = await names("/");
+  for (const name of ["help", "model", "sessions", "settings", "skill:review"])
+    expect(bare).toContain(name);
+  for (const name of ["thinking", "resume", "rename", "paste-image", "older"])
+    expect(bare).not.toContain(name);
+  // Leading spaces still count as a bare slash.
+  expect(await names("  /")).toEqual(bare);
+  expect(await names("/th")).toContain("thinking");
+  expect(await names("/resu")).toContain("resume");
+  expect(await names("/old")).toContain("older");
+  // /help still lists every low-frequency command.
+  const help = commandHelp("native");
+  for (const { name, typedOnly } of commandCompletions("native"))
+    if (typedOnly) expect(help).toContain(`/${name}`);
 });
 
 it("uses the registered permissions command in attached views and keeps completion from submitting", async () => {

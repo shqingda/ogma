@@ -14,7 +14,7 @@ Developers working in real repositories from a terminal, on macOS first. They ru
 
 ## Product Purpose
 
-Ogma is an independent TypeScript coding agent. It opens a real project, reads code, edits files, runs checks, and recovers from failures inside a fullscreen terminal UI. It talks to model providers through its own transports and uses the `pi-tui` library for terminal rendering; it does not launch, embed or talk to the Pi coding agent. Success means a developer can hand over a real coding loop without losing sight of what changed or who approved it.
+Ogma is an independent TypeScript coding agent. It opens a real project, reads code, edits files, runs checks, and recovers from failures inside a fullscreen terminal UI. It talks to model providers through its own transports and renders with its own terminal kernel and editor, ported from `pi-tui` 1.5.2; it does not launch, embed or talk to the Pi coding agent. Success means a developer can hand over a real coding loop without losing sight of what changed or who approved it.
 
 ## Positioning
 

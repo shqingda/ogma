@@ -24,7 +24,7 @@ export async function openGeneralSettings(
     },
     { key: "showThinking", label: "Thinking output", on: "Show", off: "Hide" },
     { key: "showUsage", label: "Usage footer", on: "Show", off: "Hide" },
-    { key: "completionBell", label: "Completion bell", on: "On", off: "Off" },
+    { key: "completionBell", label: "Attention bell", on: "On", off: "Off" },
     {
       key: "resumeOnStart",
       label: "Startup",

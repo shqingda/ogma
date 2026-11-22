@@ -1,5 +1,5 @@
 import { realpath, readdir } from "node:fs/promises";
-import { relative, isAbsolute, join, basename } from "node:path";
+import { relative, isAbsolute, join, basename, dirname } from "node:path";
 import { homedir } from "node:os";
 import * as z from "zod";
 import type { ChangeJournal } from "./changes.ts";
@@ -11,13 +11,18 @@ import {
   readFileBytesBatch,
 } from "./secure-files.ts";
 import { runProcess, runWorkspaceCommand, cleanProcessEnv } from "./process.ts";
+import { findRepositoryRoot } from "./repository.ts";
+import type { SandboxPolicy } from "./sandbox-policy.ts";
 export { resolvePath } from "./workspace.ts";
+export { findRepositoryRoot, readGitBranch } from "./repository.ts";
 export { runProcess } from "./process.ts";
 export function codingPlugin(options: {
   trusted: boolean | (() => boolean);
   fullAccess?: () => boolean;
   reviewReads?: () => boolean;
   changes?: ChangeJournal;
+  /** Explicit sandbox additions from config.json, read at each command. */
+  sandbox?: () => SandboxPolicy | undefined;
 }): Plugin {
   const trusted = () =>
     typeof options.trusted === "function" ? options.trusted() : options.trusted;
@@ -260,7 +265,7 @@ export function codingPlugin(options: {
       host.registerTool({
         name: "shell",
         description:
-          "Run a workspace sandboxed shell command without network. Set unrestricted when expanded access is necessary; approval depends on the selected permission mode. Full Access runs host commands without the sandbox.",
+          "Run a workspace sandboxed shell command. The sandbox has no network unless domains are allowed, keeps .git read-only and hides files outside the workspace; the system prompt lists its limits. Set unrestricted when expanded access is necessary; approval depends on the selected permission mode. Full Access runs host commands without the sandbox.",
         schema: z.object({
           command: z.string().min(1).max(16000),
           timeoutMs: z.number().int().min(100).max(300000).default(60000),
@@ -280,6 +285,7 @@ export function codingPlugin(options: {
             unrestricted,
             timeout: timeoutMs,
             observe: true,
+            sandbox: options.sandbox?.(),
           });
         },
       });
@@ -324,31 +330,109 @@ export function codingPlugin(options: {
 }
 type SkillResource = { name: string; description: string; path: string };
 export type Resources = { skills: SkillResource[]; instructions: string[] };
+/** Combined character budget shared by every instruction file. */
+const INSTRUCTION_BUDGET = 32000;
+type InstructionFile = { label: string; path: string; text: string };
+/**
+ * Read one optional instruction file that must stay inside `directory`.
+ * Absent files skip the secure reader; existing files still pass
+ * canonical-root checks and descriptor-safe reads.
+ */
+async function readInstructionFile(directory: string, file: string) {
+  try {
+    const target = await resolvePath(
+      directory,
+      await realpath(join(directory, file)),
+    );
+    if (!target.inside) return undefined;
+    const text = await readTextFile(
+      target.path,
+      AbortSignal.timeout(10000),
+      16 * 1024 * 1024,
+    );
+    return { path: target.path, text };
+  } catch {
+    return undefined;
+  }
+}
+/**
+ * Instruction files from general to specific: the user's file in the Ogma
+ * home, then `AGENTS.md` (or `CLAUDE.md` when absent) in each directory from
+ * the repository root down to the workspace, then `.ogma/AGENTS.md`. Outside
+ * a repository only the workspace directory is read.
+ */
+async function instructionFiles(cwd: string, home?: string) {
+  const workspace = await realpath(cwd).catch(() => cwd);
+  const root = await findRepositoryRoot(workspace);
+  const directories = [workspace];
+  if (root)
+    for (let directory = workspace; directory !== root;) {
+      directory = dirname(directory);
+      directories.unshift(directory);
+    }
+  const files: InstructionFile[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, found?: { path: string; text: string }) => {
+    if (!found || seen.has(found.path)) return false;
+    seen.add(found.path);
+    files.push({ label, ...found });
+    return true;
+  };
+  if (home) {
+    const found = await readInstructionFile(home, "AGENTS.md");
+    const shown = relative(homedir(), found?.path ?? "");
+    add(
+      `User instructions (${
+        found && !shown.startsWith("..") && !isAbsolute(shown)
+          ? join("~", shown)
+          : found?.path
+      })`,
+      found,
+    );
+  }
+  for (const directory of directories) {
+    const inWorkspace = directory === workspace;
+    for (const file of ["AGENTS.md", "CLAUDE.md"]) {
+      const found = await readInstructionFile(directory, file);
+      const label = inWorkspace
+        ? `Workspace instructions (${file})`
+        : `Repository instructions (${relative(root!, join(directory, file))})`;
+      if (add(label, found)) break;
+    }
+  }
+  add(
+    "Workspace instructions (.ogma/AGENTS.md)",
+    await readInstructionFile(workspace, ".ogma/AGENTS.md"),
+  );
+  return files;
+}
 export async function loadInstructions(
   cwd: string,
   report?: (resources: Resources) => void,
   installedSkills: readonly string[] = [],
+  home?: string,
 ) {
   const sections: string[] = [];
   const resources: Resources = { skills: [], instructions: [] };
-  let budget = 32000;
-  for (const file of ["AGENTS.md", ".ogma/AGENTS.md"]) {
-    try {
-      // Avoid starting a secure reader for absent optional instruction files.
-      // Existing files still pass canonical-root checks and descriptor-safe reads.
-      const target = await resolvePath(cwd, await realpath(join(cwd, file)));
-      if (!target.inside) continue;
-      const text = (
-        await readTextFile(
-          target.path,
-          AbortSignal.timeout(10000),
-          16 * 1024 * 1024,
-        )
-      ).slice(0, budget);
-      sections.push(`Workspace instructions (${file}):\n${text}`);
-      resources.instructions.push(target.path);
-      budget -= text.length;
-    } catch {}
+  const files = await instructionFiles(cwd, home);
+  // The most specific files are kept whole first; general ones are cut.
+  let budget = INSTRUCTION_BUDGET;
+  const workspaceFiles = files.filter((f) =>
+    f.label.startsWith("Workspace instructions"),
+  );
+  const specificFirst = [
+    ...workspaceFiles,
+    ...files.filter((f) => !workspaceFiles.includes(f)).reverse(),
+  ];
+  const kept = new Map<InstructionFile, string>();
+  for (const file of specificFirst) {
+    const text = file.text.slice(0, budget);
+    kept.set(file, text);
+    budget -= text.length;
+  }
+  for (const file of files) {
+    sections.push(`${file.label}:\n${kept.get(file)}`);
+    resources.instructions.push(file.path);
   }
   const seen = new Set<string>();
   const folders = [

@@ -5,6 +5,7 @@ import {
   readFile,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
@@ -147,4 +148,90 @@ it("refuses resource reload while messages are queued and rechecks before publis
   expect(agent.options.system).toBe(original);
   agent.cancel(true);
   releaseNext();
+});
+
+async function folder() {
+  const path = await realpath(
+    await mkdtemp(join(tmpdir(), "ogma-instructions-")),
+  );
+  folders.push(path);
+  return path;
+}
+
+it("layers user, repository and workspace instructions from general to specific", async () => {
+  const base = await folder();
+  const home = join(base, "home"),
+    repo = join(base, "repo"),
+    cwd = join(repo, "packages", "app");
+  await mkdir(home);
+  await mkdir(join(repo, ".git"), { recursive: true });
+  await mkdir(join(cwd, ".ogma"), { recursive: true });
+  await writeFile(join(base, "AGENTS.md"), "ABOVE-ROOT");
+  await writeFile(join(home, "AGENTS.md"), "USER-FILE");
+  await writeFile(join(repo, "AGENTS.md"), "ROOT-AGENTS");
+  await writeFile(join(repo, "CLAUDE.md"), "ROOT-CLAUDE-IGNORED");
+  await writeFile(join(repo, "packages", "CLAUDE.md"), "PACKAGES-CLAUDE");
+  await writeFile(join(cwd, "AGENTS.md"), "WORKSPACE-AGENTS");
+  await writeFile(join(cwd, ".ogma", "AGENTS.md"), "WORKSPACE-OGMA");
+  let reported!: tools.Resources;
+  const text = await tools.loadInstructions(
+    cwd,
+    (resources) => {
+      reported = resources;
+    },
+    [],
+    home,
+  );
+  const order = [
+    "USER-FILE",
+    "ROOT-AGENTS",
+    "PACKAGES-CLAUDE",
+    "WORKSPACE-AGENTS",
+    "WORKSPACE-OGMA",
+  ].map((marker) => text.indexOf(marker));
+  expect(order.every((index) => index >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  expect(text).not.toContain("ABOVE-ROOT");
+  expect(text).not.toContain("ROOT-CLAUDE-IGNORED");
+  expect(text).toContain("Repository instructions (packages/CLAUDE.md):");
+  expect(text).toContain("Workspace instructions (AGENTS.md):");
+  expect(reported.instructions).toEqual([
+    join(home, "AGENTS.md"),
+    join(repo, "AGENTS.md"),
+    join(repo, "packages", "CLAUDE.md"),
+    join(cwd, "AGENTS.md"),
+    join(cwd, ".ogma", "AGENTS.md"),
+  ]);
+});
+
+it("reads only the workspace outside a repository and keeps specific instructions whole", async () => {
+  const base = await folder();
+  const home = join(base, "home"),
+    cwd = join(base, "plain", "work");
+  await mkdir(home);
+  await mkdir(cwd, { recursive: true });
+  await writeFile(join(base, "plain", "AGENTS.md"), "PARENT-OUTSIDE-REPO");
+  await writeFile(join(home, "AGENTS.md"), "U".repeat(30000));
+  await writeFile(join(cwd, "CLAUDE.md"), "W".repeat(20000));
+  const text = await tools.loadInstructions(cwd, undefined, [], home);
+  expect(text).not.toContain("PARENT-OUTSIDE-REPO");
+  expect(text).toContain("W".repeat(20000));
+  expect(text.match(/U{100,}/)?.[0].length).toBe(12000);
+  expect(text.indexOf("User instructions")).toBeLessThan(
+    text.indexOf("Workspace instructions (CLAUDE.md)"),
+  );
+});
+
+it("rejects a repository instruction file that links outside its directory", async () => {
+  const base = await folder();
+  const outside = join(base, "outside"),
+    repo = join(base, "repo"),
+    cwd = join(repo, "work");
+  await mkdir(outside);
+  await mkdir(join(repo, ".git"), { recursive: true });
+  await mkdir(cwd);
+  await writeFile(join(outside, "secret.md"), "LINKED-SECRET");
+  await symlink(join(outside, "secret.md"), join(repo, "AGENTS.md"));
+  const text = await tools.loadInstructions(cwd);
+  expect(text).not.toContain("LINKED-SECRET");
 });

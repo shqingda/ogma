@@ -25,6 +25,11 @@
     "outputChars": 32000
   },
   "budget": { "dailyUsd": 20, "monthlyUsd": 200 },
+  "sandbox": {
+    "allowRead": ["~/.nvm"],
+    "allowWrite": [],
+    "allowedDomains": ["registry.npmjs.org"]
+  },
   "fallback": [],
   "plugins": []
 }

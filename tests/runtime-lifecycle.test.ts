@@ -76,6 +76,42 @@ it.each(["workspace", 'quoted "files"\nnot-an-instruction'])(
   },
 );
 
+it("states the date, platform, sandbox and Git branch in the system prompt", async () => {
+  const capture = async (prepare: (cwd: string) => Promise<void>) => {
+    const { runtime, provider } = await fixture("project");
+    const session = await runtime.session();
+    await prepare(session.cwd);
+    await runtime.reloadResources();
+    let system = "";
+    const original = provider.stream;
+    provider.stream = async function* (input) {
+      system = input.system;
+      yield* original(input);
+    };
+    await (await runtime.agent(session)).prompt("Where am I?");
+    return system;
+  };
+  const plain = await capture(async () => {});
+  expect(plain).toMatch(
+    /\nEnvironment:\n- Date: \d{4}-\d{2}-\d{2} \(local time\)\n/,
+  );
+  expect(plain).toMatch(
+    /- Platform: \S+ \(.+, .+\); shell commands use \/bin\/zsh/,
+  );
+  expect(plain).toContain(
+    "- Sandbox: Unless Full Access is selected, shell and terminal commands run in a macOS sandbox: there is no network access;",
+  );
+  expect(plain).not.toContain("Git branch");
+  const repository = await capture(async (cwd) => {
+    const { writeFile } = await import("node:fs/promises");
+    await mkdir(join(cwd, ".git"));
+    await writeFile(join(cwd, ".git", "HEAD"), "ref: refs/heads/feature-x\n");
+  });
+  expect(repository).toContain(
+    "- Git branch (read at startup; use git_status for the current state): feature-x",
+  );
+});
+
 it("does not start a child cancelled while its provider initializes", async () => {
   const { runtime, provider, calls } = await fixture();
   const parent = await runtime.agent(await runtime.session());

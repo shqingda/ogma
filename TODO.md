@@ -127,10 +127,55 @@ codemode
 - [x] U3 macOS 键位：Shift+PgUp/PgDn、Shift+↑/↓、Alt+↑/↓、Ctrl+F、Ctrl+T、Ctrl+R、Ctrl+L、Shift+Tab 作为额外默认键（用户改过的键不覆盖；pi-tui 键位表对比测试不变）；本机 macOS 选中复制走 pbcopy，失败显示 Copy failed。
 - [x] U4 反馈：Enter 先渲染「Sending…」再做一次性文字排版预热（普通模式首个提示 Enter 反馈 p50 63 → 1.6 ms），命令提交仍先预热；启动后空闲 1 秒预热；运行中显示已用秒数；失败的运行写出下一步；状态栏窄时保留模型名；`/model provider/model` 只改本会话。错误行随历史读回（2026-11-22）：`messagePage` 把落在两条消息之间的失败 `run.end` 附到前一条消息（`runError`），视图在该消息后画出错误行；模型上下文走 `contextHistory`，不含这些行。
 - [x] U5 运行中不阻塞：`/settings` 可打开；顶部可加载更早历史，运行中不丢较新的条目；最近 3 条用户提示不被裁掉，其余最旧的先裁，转录有上限；「Finish or cancel…」类阻塞显示为普通提示并退回命令。运行中 `/changes` 只读查看（2026-11-22）：列表和差异照常，回滚与重做按钮隐藏，并写明原因；运行结束后同一界面恢复回滚。普通与附着模式都支持；Runtime 自身仍拒绝运行中回滚。
-- [x] U6 可发现性：Ctrl+P 列出全部斜杠命令（需要参数的放进输入框）；补全只隐藏 exit、login、logout；`/help` 按键分 Conversation、Composer、Menus、Approvals 多行列出（附着模式含 Shift+Enter）；Ctrl+P → Preview an attached image 用键盘打开 `[Image #N]`（计划写的是附件栏 Enter；附件栏只列文件引用，所以改放在 Ctrl+P）。跳过：对话视图常驻一行标签栏——会改变每一帧的布局，影响无法重录的对照录音和大量 PTY 断言。
+- [x] U6 可发现性：Ctrl+P 列出全部斜杠命令（需要参数的放进输入框）；补全只隐藏 exit、login、logout（2026-11-22 用户决定：只输入 `/` 时不列 17 个低频命令，输入前缀后仍可补全，见 `packages/tui/src/commands.ts` 的 `typedOnly`）；`/help` 按键分 Conversation、Composer、Menus、Approvals 多行列出（附着模式含 Shift+Enter）；Ctrl+P → Preview an attached image 用键盘打开 `[Image #N]`（计划写的是附件栏 Enter；附件栏只列文件引用，所以改放在 Ctrl+P）。跳过：对话视图常驻一行标签栏——会改变每一帧的布局，影响无法重录的对照录音和大量 PTY 断言。
 - [x] U7 性能：附着模式空闲时预加载模型中心模块，首次 `/model` 约 130 → 52 ms；`bench:ux:check` 全部通过。试过 Ctrl+O 先读第一页再开面板：慢的样本变快，但常见情况从 3 ms 变成 15 ms，已撤回。剩余主要等待是 16 ms 帧间隔（面板先画外框、数据后到时多一帧），未改渲染循环。
 - [x] U8 低色彩：NO_COLOR 下选中项用反显（同宽，不含颜色）；不支持真彩色的终端改用最接近的 256 色（`OGMA_TRUE_COLOR` 可覆盖；真彩色输出不变）。图片半块预览仍用真彩色。
 - [ ] 人工验收（用户在 Terminal.app 与 iTerm2）：新键位能到达；选中复制后能在其他应用粘贴；两次 Ctrl+C 退出、Esc 停止运行；`NO_COLOR=1` 下能看出焦点；Terminal.app 下 256 色主题可读。
+
+## 对比主流 agent 的缺口（2026-11-22 起）
+
+来源：2026-11-22 对照 pi、omp、opencode、Claude Code、Codex CLI、Grok Build 的盘点。用户决定：第一批做 G1–G5；网页只做 `web_fetch`，不接 provider 原生搜索；持久前缀授权不做，保持 2026-11-21 决定；提醒扩展现有响铃开关，默认仍关。决定记入 [PLAN](PLAN.md)。
+
+第一批
+
+- [x] G1 系统提示词写出运行环境：本地日期、平台与架构、会话开始时的 Git 分支、沙箱限制（无网络或允许的域名、只写工作区与临时目录、`.git` 只读、工作区外只读系统工具路径与已配置路径）。Agent 创建或资源重载时生成，不逐轮变化。实现：`Runtime.environmentInstructions`（`packages/runtime/src/index.ts`），分支由 `packages/tools/src/repository.ts` 只读 HEAD 文件得到，不启动 git；文字不随权限模式变化。
+- [x] G2 指令文件分层：`~/.ogma/AGENTS.md`（随 `--home`）、Git 根到 cwd 各级 `AGENTS.md`、cwd 的 `.ogma/AGENTS.md`；同一目录没有 `AGENTS.md` 时读 `CLAUDE.md`。越具体的文件越先分配 32000 字符预算；`/resources` 列出全部来源。实现：`loadInstructions` 加 `home` 参数（`packages/tools/src/index.ts`）；每个文件必须留在所在目录内，指向外部的符号链接被拒绝；不越过 Git 根，仓库外只读 cwd。
+- [x] G3 沙箱例外：`config.json` 的 `sandbox.allowRead`、`allowWrite`、`allowedDomains`。敏感目录（`~/.ssh`、`~/.aws`、`~/.gnupg`、`~/.netrc`、`~/.npmrc`、`~/.config/gh`、`~/.docker`、`~/.kube`、`~/Library/Keychains`、Ogma 数据目录）始终拒绝读写；`.git` 仍禁写；`/status` 显示生效的例外。实现：`packages/tools/src/sandbox-policy.ts` 校验与展开，经 `OGMA_SANDBOX_POLICY` 传给 `sandbox-runner.mjs`（shell 与 PTY）；不存在的拒绝路径跳过；允许域名时另开 `/etc` 符号链接与 `/private/etc/ssl`，否则 `curl` 读不到证书。`git_status`、`git_diff` 不传例外（它们关闭了 Git 配置，不需要更多路径）。未做：附着模式 `/status` 不显示例外——它只显示连接快照，没有 Runtime 配置字段，加字段要改协议。
+- [x] G4 提醒：设置里的响铃开关同时覆盖运行完成、需要审批（含后台会话）、模型提问、运行失败；用户取消不响；默认仍关。设置项改名 Attention bell，键名仍为 `completionBell`；后台审批移到前台时不再响。
+- [x] G5 过期文档：README 中 `--models` 的 Pi AI 说法、审批面板只写两个选项、IME 验收状态；PRODUCT.md 中渲染用 pi-tui 的说法。
+
+第一批验证（2026-11-22，未提交的工作区）：类型检查、构建、165 个文件 1094 项测试、26 项脚本检查全部通过。首轮全量有 1 项失败（`tests/pty.test.ts` 审批面板：`--home` 是工作区的上级目录，数据目录的禁写把工作区也关了），已修正为跳过包含工作区的拒绝路径，并加测试；重跑全量通过。网络白名单本机手动检查：允许 `registry.npmjs.org` 时 `curl` 返回 200，`example.com` 被代理拒绝（403），`/etc/hosts` 仍不可读。`bench:check` 与 HEAD 交替两轮：启动 p50 203.3/210.3 ms（HEAD）对 204.2/209.6 ms（改动后），无退化；p95 两边都高于 200 ms 参考线。`bench:ux:check` 失败项是 `standalone.sessionPicker.P95Ms`（约 25 ms，上限 19 ms），HEAD 同样失败（见 V3）；`standalone.resize.P95Ms` 首轮 16.3 ms 超限，之后 4 轮都通过。未验证：Terminal.app 与 iTerm2 中实际听到响铃、真实模型读到环境块后的行为。
+
+后续（未排期，按影响排序）
+
+- [ ] G6 `web_fetch`：抓取指定 http(s) URL，HTML 转文本，有大小与超时上限，按权限模式审批；不接搜索服务。
+- [ ] G7 编辑工具：`edit_file` 一次多处替换与 `replaceAll`；`write_file` 覆盖已有文件时改为校验本会话读过或写过的版本，不再要求传完整旧内容。
+- [ ] G8 `read_file` 读图片（按 provider 图片能力）和 PDF 文本。
+- [ ] G9 配置了 `lspServers` 时，编辑后自动返回该文件的诊断。
+- [ ] G10 `/init` 生成 AGENTS.md 草稿；`/review` 审查未提交改动或与指定分支的差异。
+- [ ] G11 选分叉点：从指定消息分叉或重来。
+- [ ] G12 自定义斜杠命令：`~/.ogma/prompts`、`.ogma/prompts` 下的 Markdown 模板。
+- [ ] G13 子 agent 可选模型、工具范围和角色定义。
+- [ ] G14 无头模式结构化输出：`-p --json` 输出事件流。
+- [ ] G15 ACP：在编辑器中使用 Ogma。
+- [ ] G16 用户键位配置文件；集成配置的命令（例如 `ogma mcp add`），不再只能手改 `config.json`。
+- [ ] G17 `/market` 没有索引时给出配置引导。
+- [ ] G18 安装和启动时检查 `rg`，缺失时写出安装命令。
+- [ ] G19 长会话回看：整合 40 条转录上限与 `/older`、`/newer`、`/latest`、`/read` 分页。
+- [ ] G20 配置式 hooks：在 `config.json` 中声明由事件触发的命令（现有只有进程内插件 `onEvent`）。
+
+遗留问题与未验证（原记录在 tasks/todo.md）
+
+- [ ] V1 `/market`：https 远程索引只用假 fetch 测过；市场安装的 MCP 没有真实连接过；附着模式没有 PTY 或人工验证。
+- [ ] V2 懒加载：一页不足一屏时不触发，只能用 Ctrl+P。
+- [ ] V3 波动原因未确认：`bench:stream:check` 贴 33 ms 线；`bench:ux:check` 普通模式 Ctrl+O p95（2026-11-22 交替对照 HEAD 与改动后都约 24–27 ms，上限 19 ms）；`tests/attached-workflows-pty.test.ts` 偶发失败。
+- [ ] V4 G1–G4 人工验收（用户在 Terminal.app 与 iTerm2）：打开 Attention bell，触发一次需要审批的命令，能听到响铃；`/status` 显示 Sandbox 行；在 `~/.ogma/config.json` 配置 `sandbox` 后，沙箱命令能用到 `$HOME` 下的工具链。
+
+不做
+
+- 持久前缀或通配授权规则（2026-11-21 决定，2026-11-22 用户确认保持）。
+- provider 原生网页搜索（2026-11-22 用户选择只做 `web_fetch`）。
+- Linux、Windows、会话分享与云端协作（产品定位：macOS、本地、无云端）。
 
 ## 已交付，移出活动待办
 

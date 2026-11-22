@@ -311,8 +311,29 @@ const specsFor = (mode: CommandMode) =>
 
 // Everything else shows in completion; these have their own entry points.
 const hiddenFromCompletion = new Set<string>(["login", "logout", "exit"]);
+// Low-frequency commands: a bare "/" leaves them out to keep the list short;
+// they match once a prefix is typed, and Ctrl+P and /help list them.
+const typedOnly = new Set<string>([
+  "resume",
+  "delete",
+  "rename",
+  "close",
+  "plugin-stop",
+  "questions",
+  "attach",
+  "paste-image",
+  "steer",
+  "follow",
+  "context-window",
+  "thinking",
+  "speed",
+  "older",
+  "newer",
+  "latest",
+  "read",
+]);
 
-/** Slash completion entries for a mode; low-frequency/alias commands stay runnable via /help. */
+/** Slash completion entries for a mode; `typedOnly` entries need a typed prefix. */
 export function commandCompletions(mode: CommandMode) {
   return specsFor(mode)
     .filter((spec) => !hiddenFromCompletion.has(spec.name))
@@ -324,6 +345,7 @@ export function commandCompletions(mode: CommandMode) {
           : spec.description,
       // A command that cannot run without an argument goes to the composer.
       needsArgument: "usage" in spec && !String(spec.usage).startsWith("["),
+      typedOnly: typedOnly.has(spec.name),
     }));
 }
 

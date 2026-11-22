@@ -581,9 +581,9 @@ describe("TUI interaction fixes", () => {
       const b = await tui.session();
       expect(b).not.toBe(a);
       await tui.wait("Settings · saved immediately", tui.send("/settings\r"));
-      await tui.wait("→ Completion bell", tui.send("\x1b[B\x1b[B\x1b[B"));
-      await tui.wait(/→ Completion bell[\s\S]*On/, tui.send("\r"));
-      await tui.wait(/→ Completion bell[\s\S]*Off/, tui.send("\r"));
+      await tui.wait("→ Attention bell", tui.send("\x1b[B\x1b[B\x1b[B"));
+      await tui.wait(/→ Attention bell[\s\S]*On/, tui.send("\r"));
+      await tui.wait(/→ Attention bell[\s\S]*Off/, tui.send("\r"));
       await tui.wait("→ Usage footer", tui.send("\x1b[A"));
       await tui.wait(/→ Usage footer[\s\S]*Hide/, tui.send("\r"));
       // The permission row stays visible while this panel closes, so the

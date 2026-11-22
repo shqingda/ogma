@@ -1500,6 +1500,11 @@ export class OgmaView {
     controller.signal.addEventListener("abort", close, { once: true });
     return { panel, signal: controller.signal, close };
   }
+  /** Attention bell: a run ends, or an approval or question needs an answer. */
+  private ring() {
+    if (this.preferences.completionBell && !this.disposed)
+      this.tui.terminal.write("\x07");
+  }
   /** Options for an agent question, kept above the composer. The transcript stays visible. */
   openQuestionPanel() {
     if (this.questionPanel) throw Error("A question is already open");
@@ -1514,6 +1519,7 @@ export class OgmaView {
     );
     panel.onCancel = () => controller.abort();
     this.questionPanel = panel;
+    this.ring();
     this.questionSlot.addChild(panel);
     if (this.visible) this.tui.setFocus(panel);
     this.updateFooter();
@@ -2171,8 +2177,8 @@ export class OgmaView {
         this.setError("");
         this.notice("Stopped");
       }
-      if (event.data.status === "completed" && this.preferences.completionBell)
-        this.tui.terminal.write("\x07");
+      if (event.data.status === "completed" || event.data.status === "failed")
+        this.ring();
     } else if (event.type === "notice")
       this.notice(String(event.data.text ?? ""));
     const isDelta =
@@ -2453,7 +2459,16 @@ export class OgmaView {
     }
   }
 
+  /** A new approval request rings once, whether it opens now or waits. */
   approve(
+    request: PermissionRequest,
+    signal: AbortSignal,
+  ): Promise<ApprovalAnswer> {
+    if (signal.aborted || this.disposed) return Promise.resolve(false);
+    this.ring();
+    return this.openApproval(request, signal);
+  }
+  private openApproval(
     request: PermissionRequest,
     signal: AbortSignal,
   ): Promise<ApprovalAnswer> {
@@ -2521,7 +2536,9 @@ export class OgmaView {
       return;
     const pending = this.pendingApprovals.shift();
     if (pending)
-      void this.approve(pending.request, pending.signal).then(pending.resolve);
+      void this.openApproval(pending.request, pending.signal).then(
+        pending.resolve,
+      );
   }
   private answer(value: ApprovalAnswer) {
     const approval = this.approval;

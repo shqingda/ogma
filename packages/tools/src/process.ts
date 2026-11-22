@@ -7,6 +7,7 @@ import type { ToolContext, ToolResult } from "../../core/src/types.ts";
 import { ProcessGroup } from "./process-group.ts";
 import { ProcessObservation } from "./process-observation.ts";
 import { errorMessage } from "../../core/src/util.ts";
+import type { SandboxPolicy } from "./sandbox-policy.ts";
 export function cleanProcessEnv() {
   return Object.fromEntries(
     ["PATH", "HOME", "TMPDIR", "LANG", "TERM"].flatMap((key) =>
@@ -14,10 +15,22 @@ export function cleanProcessEnv() {
     ),
   );
 }
+/** Environment for sandbox-runner.mjs: the clean variables plus the policy. */
+export function sandboxProcessEnv(sandbox?: SandboxPolicy) {
+  return {
+    ...cleanProcessEnv(),
+    ...(sandbox ? { OGMA_SANDBOX_POLICY: JSON.stringify(sandbox) } : {}),
+  };
+}
 export function runWorkspaceCommand(
   command: string,
   ctx: ToolContext,
-  options: { unrestricted?: boolean; timeout?: number; observe?: boolean } = {},
+  options: {
+    unrestricted?: boolean;
+    timeout?: number;
+    observe?: boolean;
+    sandbox?: SandboxPolicy;
+  } = {},
 ) {
   return options.unrestricted
     ? runProcess("/bin/zsh", ["-f", "-c", command], ctx, {
@@ -33,7 +46,7 @@ export function runWorkspaceCommand(
         ctx,
         {
           timeout: options.timeout,
-          env: cleanProcessEnv(),
+          env: sandboxProcessEnv(options.sandbox),
           observe: options.observe,
         },
       );

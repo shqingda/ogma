@@ -4,6 +4,49 @@ import { realpathSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 const cwd = realpathSync(process.cwd());
+// Explicit additions from config.json `sandbox`, resolved by the host
+// (sandbox-policy.ts). Anything malformed is ignored: the defaults stay.
+const policy = (() => {
+  const raw = process.env.OGMA_SANDBOX_POLICY;
+  delete process.env.OGMA_SANDBOX_POLICY;
+  if (!raw) return undefined;
+  try {
+    const value = JSON.parse(raw);
+    const list = (key) =>
+      Array.isArray(value?.[key]) &&
+      value[key].every(
+        (item) => typeof item === "string" && item.startsWith("/"),
+      )
+        ? value[key]
+        : [];
+    const domains = Array.isArray(value?.allowedDomains)
+      ? value.allowedDomains.filter((item) => typeof item === "string")
+      : [];
+    return {
+      allowRead: list("allowRead"),
+      allowWrite: list("allowWrite"),
+      // A deny entry for an absent path is unnecessary under the read-deny of
+      // "/", and sandbox-runtime cannot inspect it.
+      denyPaths: list("denyPaths").flatMap((path) => {
+        let real;
+        try {
+          real = realpathSync(path);
+        } catch {
+          // Absent: already closed by the read-deny of "/".
+          return [];
+        }
+        // A deny that contains the workspace would close the workspace
+        // itself (denyWrite wins over allowWrite), as when --home is one of
+        // its parents. The read-deny of "/" still covers the rest.
+        return cwd === real || cwd.startsWith(real + "/") ? [] : [real];
+      }),
+      allowedDomains: domains,
+    };
+  } catch {
+    console.error("Ignoring an unreadable sandbox policy");
+    return undefined;
+  }
+})();
 const temporary = realpathSync(mkdtempSync(join(tmpdir(), "ogma-exec-")));
 process.env.TMPDIR = temporary;
 const clean = () => rmSync(temporary, { recursive: true, force: true });
@@ -29,13 +72,13 @@ try {
   } catch {}
   await SandboxManager.initialize({
     network: {
-      allowedDomains: [],
+      allowedDomains: policy?.allowedDomains ?? [],
       deniedDomains: [],
       allowLocalBinding: false,
       allowAllUnixSockets: false,
     },
     filesystem: {
-      denyRead: ["/"],
+      denyRead: ["/", ...(policy?.denyPaths ?? [])],
       allowRead: [
         cwd,
         "/System",
@@ -49,9 +92,15 @@ try {
         temporary,
         "/private/var/db",
         "/dev",
+        // TLS clients such as curl and git read the system trust settings at
+        // /etc/ssl. "/etc" here opens only the symlink itself (other files
+        // under /private/etc stay closed); the certificates live in ssl.
+        ...(policy?.allowedDomains.length ? ["/etc", "/private/etc/ssl"] : []),
+        ...(policy?.allowRead ?? []),
+        ...(policy?.allowWrite ?? []),
       ],
-      allowWrite: [cwd, temporary],
-      denyWrite: [`${cwd}/.git`],
+      allowWrite: [cwd, temporary, ...(policy?.allowWrite ?? [])],
+      denyWrite: [`${cwd}/.git`, ...(policy?.denyPaths ?? [])],
     },
     allowPty: process.argv.includes("--pty"),
     enableWeakerNetworkIsolation: false,

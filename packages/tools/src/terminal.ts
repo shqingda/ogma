@@ -5,7 +5,8 @@ import type { Plugin, ToolContext } from "../../core/src/types.ts";
 import type { IPty } from "node-pty";
 import { ProcessObservation } from "./process-observation.ts";
 import { ProcessGroup } from "./process-group.ts";
-import { cleanProcessEnv } from "./process.ts";
+import { cleanProcessEnv, sandboxProcessEnv } from "./process.ts";
+import type { SandboxPolicy } from "./sandbox-policy.ts";
 import { errorMessage } from "../../core/src/util.ts";
 type TerminalRecord = {
   pty: IPty;
@@ -128,6 +129,7 @@ export function terminalPlugin(
   trusted: boolean | (() => boolean),
   fullAccess: () => boolean = () => false,
   manager = new TerminalManager(),
+  sandbox: () => SandboxPolicy | undefined = () => undefined,
 ): Plugin {
   return {
     id: "ogma.terminal",
@@ -171,7 +173,9 @@ export function terminalPlugin(
           const { spawn } = await import("node-pty");
           await ctx.checkpoint?.();
           ctx.signal.throwIfAborted();
-          const env = cleanProcessEnv();
+          const env = unrestricted
+            ? cleanProcessEnv()
+            : sandboxProcessEnv(sandbox());
           const pty = unrestricted
             ? spawn("/bin/zsh", ["-f", "-c", args.command], {
                 cwd: ctx.cwd,

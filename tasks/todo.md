@@ -1,5 +1,28 @@
 # 当前切片
 
+## 2026-11-22 · 缺口补齐第一批
+
+计划经用户批准（TODO.md「对比主流 agent 的缺口」，决定见 PLAN.md 2026-11-22）。G1–G5 代码与文档已完成，未提交；验证结果记在 TODO.md「第一批验证」。
+
+- [x] G5 过期文档：`README.md`、`PRODUCT.md`。
+- [x] G2 指令文件分层：`packages/tools/src/index.ts`（`loadInstructions` 加 `home`）、新文件 `packages/tools/src/repository.ts`；测试 `tests/resource-management.test.ts` 新增 3 项。
+- [x] G3 沙箱例外：新文件 `packages/tools/src/sandbox-policy.ts`；`process.ts`、`terminal.ts`、`sandbox-runner.mjs`、Runtime 配置解析、普通模式 `/status`；测试 `tests/sandbox-policy.test.ts`（3 项）、`tests/sandbox.test.ts` 新增 2 项。
+- [x] G1 系统提示词：`Runtime.environmentInstructions`；测试 `tests/runtime-lifecycle.test.ts` 新增 1 项。
+- [x] G4 Attention bell：`packages/tui/src/index.ts`（`ring()`、`openApproval`）、`general-settings.ts`；测试 `tests/tui-interactions.test.ts` 新增 2 项。
+
+与计划不同的地方：
+
+- `git_status`、`git_diff` 不传沙箱例外：它们关闭了 Git 配置，不需要更多路径。
+- 附着模式 `/status` 不显示例外：它只显示连接快照，加字段要改协议。
+- 新增：允许域名时开放 `/etc` 符号链接与 `/private/etc/ssl`。否则 `curl` 读不到证书（本机实测）。
+- 新增：拒绝路径包含工作区时跳过（首轮全量 PTY 失败暴露）。
+
+补充（用户决定，2026-11-22）：斜杠补全分两档。
+
+- [x] 只输入 `/` 时只列常用命令；17 个低频命令（`commands.ts` 的 `typedOnly`）在输入前缀后才参与匹配；Ctrl+P、`/help` 仍列全部；exit、login、logout 仍不进补全。过滤在 `FileAutocompleteProvider`（Ogma 层），移植自 pi-tui 的 `CombinedAutocompleteProvider` 不变，录音对照不受影响。测试 `tests/tui-command-completion.test.ts` 新增 1 项。
+
+下一步：用户人工验收（TODO.md V4）；决定是否提交。
+
 ## 2026-11-22 · 当前状态
 
 main 最新提交见 `git log`；`f86a688` 交付体验与性能计划（阶段 0–8，见 TODO.md「体验与性能（2026-11-21 起）」），其后一次提交补齐计划里未做的三项：错误行随历史读回、运行中 `/changes` 只读查看、运行中退出的确认面板。

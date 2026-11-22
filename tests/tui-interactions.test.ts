@@ -583,9 +583,9 @@ describe("TUI interaction fixes", () => {
       expect(panel.render(100).join("\n")).not.toContain("Search…");
       for (let i = 0; i < 3; i++) panel.handleInput("\x1b[B");
       panel.handleInput("\r");
-      await waitFor(/→ Completion bell[^\n]*On/);
+      await waitFor(/→ Attention bell[^\n]*On/);
       panel.handleInput("\r");
-      await waitFor(/→ Completion bell[^\n]*Off/);
+      await waitFor(/→ Attention bell[^\n]*Off/);
       expect(saved.map((next) => next.completionBell)).toEqual([true, false]);
       expect(saved.every((next) => !next.showToolDetails)).toBe(true);
     } finally {
@@ -1609,4 +1609,68 @@ it("reviews changes read-only while a run is going, then offers rollback", async
   } finally {
     view.dispose();
   }
+});
+
+describe("attention bell", () => {
+  const request = (id: string) => ({
+    id,
+    sessionId: "fixture",
+    tool: "shell",
+    reason: `Run unrestricted host command ${id}`,
+    arguments: { command: "true" },
+  });
+  const bells = (write: { mock: { calls: unknown[][] } }) =>
+    write.mock.calls.filter(([data]) => data === "\x07").length;
+
+  it("rings once for a finished or failed run, a new approval and a question, never for a cancel", async () => {
+    const { view, event } = interactionView();
+    const write = vi.spyOn(view.tui.terminal, "write");
+    try {
+      view.setPreferences({ ...defaultTuiPreferences, completionBell: true });
+      event("run.start", { runId: "a" });
+      event("run.end", { status: "completed" });
+      expect(bells(write)).toBe(1);
+      event("run.start", { runId: "b" });
+      event("run.end", { status: "failed", error: "boom" });
+      expect(bells(write)).toBe(2);
+      event("run.start", { runId: "c" });
+      event("run.end", { status: "cancelled" });
+      expect(bells(write)).toBe(2);
+      const first = new AbortController(),
+        second = new AbortController();
+      const answered = view.approve(request("one"), first.signal);
+      expect(bells(write)).toBe(3);
+      // A second request waits behind the open panel and rings on arrival.
+      const waiting = view.approve(request("two"), second.signal);
+      expect(bells(write)).toBe(4);
+      first.abort();
+      await expect(answered).resolves.toBe(false);
+      // Presenting the waiting request does not ring again.
+      expect(bells(write)).toBe(4);
+      second.abort();
+      await expect(waiting).resolves.toBe(false);
+      const question = view.openQuestionPanel();
+      expect(bells(write)).toBe(5);
+      question.close();
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("stays silent when the setting is off", async () => {
+    const { view, event } = interactionView();
+    const write = vi.spyOn(view.tui.terminal, "write");
+    try {
+      event("run.start", { runId: "a" });
+      event("run.end", { status: "failed", error: "boom" });
+      const abort = new AbortController();
+      const answered = view.approve(request("one"), abort.signal);
+      abort.abort();
+      await answered;
+      view.openQuestionPanel().close();
+      expect(bells(write)).toBe(0);
+    } finally {
+      view.dispose();
+    }
+  });
 });

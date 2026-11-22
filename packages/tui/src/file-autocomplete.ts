@@ -21,7 +21,13 @@ export class FileAutocompleteProvider extends CombinedAutocompleteProvider {
       ]),
     );
     super([...unique.values()], cwd);
+    for (const [name, command] of unique)
+      if ("typedOnly" in command && command.typedOnly === true)
+        this.typedOnly.add(name);
   }
+
+  /** Commands a bare "/" leaves out; any typed prefix matches them again. */
+  private readonly typedOnly = new Set<string>();
 
   override async getSuggestions(
     lines: string[],
@@ -32,7 +38,14 @@ export class FileAutocompleteProvider extends CombinedAutocompleteProvider {
     const before = (lines[line] ?? "").slice(0, col);
     // shortcut: Escaped quotes need Tab until Pi's automatic trigger recognizes them.
     const match = before.match(/(?:^|\s)(@"(?:\\.|[^"\\\n])*|@[^\s"'`]*)$/);
-    if (!match) return super.getSuggestions(lines, line, col, options);
+    if (!match) {
+      const result = await super.getSuggestions(lines, line, col, options);
+      if (options.force || before.trimStart() !== "/" || !result) return result;
+      const items = result.items.filter(
+        (item) => !this.typedOnly.has(item.value),
+      );
+      return items.length ? { ...result, items } : null;
+    }
     const prefix = match[1]!;
     const query = prefix
       .slice(prefix.startsWith('@"') ? 2 : 1)
