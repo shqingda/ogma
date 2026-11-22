@@ -2,7 +2,7 @@
 
 ## 2026-11-22 · 缺口补齐第一批
 
-计划经用户批准（TODO.md「对比主流 agent 的缺口」，决定见 PLAN.md 2026-11-22）。G1–G5 代码与文档已完成，未提交；验证结果记在 TODO.md「第一批验证」。
+计划经用户批准（TODO.md「对比主流 agent 的缺口」，决定见 PLAN.md 2026-11-22）。G1–G5 与初版两档斜杠补全已提交推送为 `85b33a3`；验证结果记在 TODO.md「第一批验证」。
 
 - [x] G5 过期文档：`README.md`、`PRODUCT.md`。
 - [x] G2 指令文件分层：`packages/tools/src/index.ts`（`loadInstructions` 加 `home`）、新文件 `packages/tools/src/repository.ts`；测试 `tests/resource-management.test.ts` 新增 3 项。
@@ -17,15 +17,15 @@
 - 新增：允许域名时开放 `/etc` 符号链接与 `/private/etc/ssl`。否则 `curl` 读不到证书（本机实测）。
 - 新增：拒绝路径包含工作区时跳过（首轮全量 PTY 失败暴露）。
 
-补充（用户决定，2026-11-22）：斜杠补全分两档。
+补充（用户决定，2026-11-22）：斜杠补全分两档，并在 `216dde0` 进一步精简与补齐参数选项；`9a168b0` 清理过期依赖覆盖。
 
-- [x] 只输入 `/` 时只列常用命令；17 个低频命令（`commands.ts` 的 `typedOnly`）在输入前缀后才参与匹配；Ctrl+P、`/help` 仍列全部；exit、login、logout 仍不进补全。过滤在 `FileAutocompleteProvider`（Ogma 层），移植自 pi-tui 的 `CombinedAutocompleteProvider` 不变，录音对照不受影响。测试 `tests/tui-command-completion.test.ts` 新增 1 项。
-
-下一步：用户人工验收（TODO.md V4）；决定是否提交。
+- [x] 只输入 `/` 时只列常用命令；16 个低频命令（`packages/tui/src/commands.ts` 的 `typedOnly`：`resume`、`delete`、`rename`、`close`、`plugin-stop`、`attach`、`paste-image`、`context-window`、`thinking`、`speed`、`storage`、`tools`、`older`、`newer`、`latest`、`read`）在输入前缀后才参与匹配；Ctrl+P、`/help` 仍列全部；`hiddenFromCompletion` 为 5 个（`login`、`logout`、`exit`、`steer`、`questions`）。过滤在 `FileAutocompleteProvider`（Ogma 层），移植自 pi-tui 的 `CombinedAutocompleteProvider` 不变，录音对照不受影响。测试 `tests/tui-command-completion.test.ts` 新增用例。
+- [x] `216dde0`：移除 `/follow`（改为在 `/settings` 切换运行中 Enter 是插话还是排队，状态栏显示 `Enter: steer` 或 `Enter: queue`）；为 `/plan`、`/tasks`、`/context-window`、`/thinking`、`/speed`、`/permissions`、`/market` 增加参数选项补全（`options` + `getArgumentCompletions`），`packages/tui/src/editor/editor.ts` 在选中斜杠命令或命令后输入空格时自动触发选项补全。
+- [x] `9a168b0`：从 `pnpm-workspace.yaml` 与 `pnpm-lock.yaml` 移除过期的 `undici` overrides。
 
 ## 2026-11-22 · 当前状态
 
-main 最新提交见 `git log`；`f86a688` 交付体验与性能计划（阶段 0–8，见 TODO.md「体验与性能（2026-11-21 起）」），其后一次提交补齐计划里未做的三项：错误行随历史读回、运行中 `/changes` 只读查看、运行中退出的确认面板。
+main 最新提交为 `9a168b0`（已推送至 `origin/main`）；`f86a688` 交付体验与性能计划（阶段 0–8，见 TODO.md「体验与性能（2026-11-21 起）」），其后提交补齐了计划外三项、第一批缺口、斜杠补全与工作区配置清理。
 
 候选之后的提交（均不在 `d0269ab` 候选包内）：
 
@@ -35,10 +35,14 @@ main 最新提交见 `git log`；`f86a688` 交付体验与性能计划（阶段 
 - `74bac2b` 更新运行时、Markdown 与测试工具依赖。
 - `7e23ee6` 测试改为匹配当前设置、模型与错误界面。
 - `f86a688` 体验与性能：两步退出、会话内授权、macOS 键位、反馈、运行中不阻塞、可发现性、低色彩终端、`bench:ux`。
+- `8f2a9a6` 错误行随历史读回、运行中 `/changes` 只读查看、运行中退出确认面板。
+- `85b33a3` 第一批缺口补齐（G1–G5）：环境系统提示词、指令文件分层、沙箱例外、Attention bell、两档斜杠补全与文档更新。
+- `216dde0` 精简斜杠命令（移除 `/follow`、更新 `hiddenFromCompletion`/`typedOnly`）、新增命令参数选项补全、状态栏显示 `Enter: steer` / `Enter: queue`。
+- `9a168b0` 移除 `pnpm-workspace.yaml` 与 `pnpm-lock.yaml` 中过期的 `undici` overrides。
 
 下一步：
 
-1. 用户在 Terminal.app 与 iTerm2 做体验改动的人工验收（清单见 TODO.md）。
+1. 用户在 Terminal.app 与 iTerm2 做体验改动与 G1–G4 的人工验收（清单见 TODO.md 体验人工验收与 V4）。
 2. 重新打干净候选包（`pnpm release:pack`、`pnpm check:install`、`pnpm check:upgrade HEAD`），使候选包含上述提交。
 3. 用户用新候选包做 R1 真实账号验收：Kimi Code 登录、模型刷新、原生 PTC、回退与预算的真实调用。
 

@@ -119,7 +119,7 @@ codemode
 
 ## 体验与性能（2026-11-21 起）
 
-计划经用户批准：退出两步确认、增加本会话内授权、未知 `/x` 保留草稿。未提交。
+计划经用户批准：退出两步确认、增加本会话内授权、未知 `/x` 保留草稿。已提交（`f86a688`、`8f2a9a6`、`216dde0`）。
 
 - [x] U0 体感延迟基准：`scripts/bench-ux.mjs`（`pnpm bench:ux`、`bench:ux:check`），普通与附着两种模式测 Enter 反馈、回复完成、Ctrl+O、切换会话、`/model`、改窗口大小；基线冻结在 `7e23ee6`（`scripts/bench-ux-baseline.json`），门槛同 bench-tui（p50 ×1.1、p95 ×1.25，5 ms 下限）。`OGMA_BENCH_UX_MODE` 只测一种模式。
 - [x] U1 防误操作：空闲 Ctrl+C 先清草稿（可撤销）、2 秒内再按退出；Ctrl+D 在光标后有字时向前删除，留下草稿或运行中任务时要再按一次；对话视图运行中 Esc 停止；未知 `/x` 保留草稿并提示最接近的命令，再按 Enter 按消息发送；退出提示写实际命令名。运行中退出先显示确认面板（2026-11-22）：写出会停止的任务数，Enter 停止并退出，Esc 留下；附着模式离开不停 host 任务，Ctrl+D 仍一次离开，Ctrl+C 的提示写出 host 上继续运行的任务数。
@@ -127,7 +127,7 @@ codemode
 - [x] U3 macOS 键位：Shift+PgUp/PgDn、Shift+↑/↓、Alt+↑/↓、Ctrl+F、Ctrl+T、Ctrl+R、Ctrl+L、Shift+Tab 作为额外默认键（用户改过的键不覆盖；pi-tui 键位表对比测试不变）；本机 macOS 选中复制走 pbcopy，失败显示 Copy failed。
 - [x] U4 反馈：Enter 先渲染「Sending…」再做一次性文字排版预热（普通模式首个提示 Enter 反馈 p50 63 → 1.6 ms），命令提交仍先预热；启动后空闲 1 秒预热；运行中显示已用秒数；失败的运行写出下一步；状态栏窄时保留模型名；`/model provider/model` 只改本会话。错误行随历史读回（2026-11-22）：`messagePage` 把落在两条消息之间的失败 `run.end` 附到前一条消息（`runError`），视图在该消息后画出错误行；模型上下文走 `contextHistory`，不含这些行。
 - [x] U5 运行中不阻塞：`/settings` 可打开；顶部可加载更早历史，运行中不丢较新的条目；最近 3 条用户提示不被裁掉，其余最旧的先裁，转录有上限；「Finish or cancel…」类阻塞显示为普通提示并退回命令。运行中 `/changes` 只读查看（2026-11-22）：列表和差异照常，回滚与重做按钮隐藏，并写明原因；运行结束后同一界面恢复回滚。普通与附着模式都支持；Runtime 自身仍拒绝运行中回滚。
-- [x] U6 可发现性：Ctrl+P 列出全部斜杠命令（需要参数的放进输入框）；补全只隐藏 exit、login、logout（2026-11-22 用户决定：只输入 `/` 时不列 17 个低频命令，输入前缀后仍可补全，见 `packages/tui/src/commands.ts` 的 `typedOnly`）；`/help` 按键分 Conversation、Composer、Menus、Approvals 多行列出（附着模式含 Shift+Enter）；Ctrl+P → Preview an attached image 用键盘打开 `[Image #N]`（计划写的是附件栏 Enter；附件栏只列文件引用，所以改放在 Ctrl+P）。跳过：对话视图常驻一行标签栏——会改变每一帧的布局，影响无法重录的对照录音和大量 PTY 断言。
+- [x] U6 可发现性：Ctrl+P 列出全部斜杠命令（需要参数的放进输入框）；补全隐藏 `hiddenFromCompletion` 中的 5 个命令（`login`、`logout`、`exit`、`steer`、`questions`），只输入 `/` 时不列 16 个低频命令，输入前缀后仍可补全（见 `packages/tui/src/commands.ts` 的 `typedOnly`）；已移除 `/follow`（改为在 `/settings` 切换运行中 Enter 行为，状态栏显示 `Enter: steer` / `Enter: queue`）；`/plan`、`/tasks`、`/context-window`、`/thinking`、`/speed`、`/permissions`、`/market` 支持参数选项补全；`/help` 按键分 Conversation、Composer、Menus、Approvals 多行列出（附着模式含 Shift+Enter）；Ctrl+P → Preview an attached image 用键盘打开 `[Image #N]`（计划写的是附件栏 Enter；附件栏只列文件引用，所以改放在 Ctrl+P）。跳过：对话视图常驻一行标签栏——会改变每一帧的布局，影响无法重录的对照录音和大量 PTY 断言。
 - [x] U7 性能：附着模式空闲时预加载模型中心模块，首次 `/model` 约 130 → 52 ms；`bench:ux:check` 全部通过。试过 Ctrl+O 先读第一页再开面板：慢的样本变快，但常见情况从 3 ms 变成 15 ms，已撤回。剩余主要等待是 16 ms 帧间隔（面板先画外框、数据后到时多一帧），未改渲染循环。
 - [x] U8 低色彩：NO_COLOR 下选中项用反显（同宽，不含颜色）；不支持真彩色的终端改用最接近的 256 色（`OGMA_TRUE_COLOR` 可覆盖；真彩色输出不变）。图片半块预览仍用真彩色。
 - [ ] 人工验收（用户在 Terminal.app 与 iTerm2）：新键位能到达；选中复制后能在其他应用粘贴；两次 Ctrl+C 退出、Esc 停止运行；`NO_COLOR=1` 下能看出焦点；Terminal.app 下 256 色主题可读。
@@ -144,7 +144,7 @@ codemode
 - [x] G4 提醒：设置里的响铃开关同时覆盖运行完成、需要审批（含后台会话）、模型提问、运行失败；用户取消不响；默认仍关。设置项改名 Attention bell，键名仍为 `completionBell`；后台审批移到前台时不再响。
 - [x] G5 过期文档：README 中 `--models` 的 Pi AI 说法、审批面板只写两个选项、IME 验收状态；PRODUCT.md 中渲染用 pi-tui 的说法。
 
-第一批验证（2026-11-22，未提交的工作区）：类型检查、构建、165 个文件 1094 项测试、26 项脚本检查全部通过。首轮全量有 1 项失败（`tests/pty.test.ts` 审批面板：`--home` 是工作区的上级目录，数据目录的禁写把工作区也关了），已修正为跳过包含工作区的拒绝路径，并加测试；重跑全量通过。网络白名单本机手动检查：允许 `registry.npmjs.org` 时 `curl` 返回 200，`example.com` 被代理拒绝（403），`/etc/hosts` 仍不可读。`bench:check` 与 HEAD 交替两轮：启动 p50 203.3/210.3 ms（HEAD）对 204.2/209.6 ms（改动后），无退化；p95 两边都高于 200 ms 参考线。`bench:ux:check` 失败项是 `standalone.sessionPicker.P95Ms`（约 25 ms，上限 19 ms），HEAD 同样失败（见 V3）；`standalone.resize.P95Ms` 首轮 16.3 ms 超限，之后 4 轮都通过。未验证：Terminal.app 与 iTerm2 中实际听到响铃、真实模型读到环境块后的行为。
+第一批验证（2026-11-22，已提交为 `85b33a3`；随后 `216dde0` 精简斜杠命令、新增参数选项补全并在状态栏显示 Enter 模式，`9a168b0` 清理过期 `undici` overrides）：类型检查、构建、165 个文件 1094 项测试、26 项脚本检查全部通过。首轮全量有 1 项失败（`tests/pty.test.ts` 审批面板：`--home` 是工作区的上级目录，数据目录的禁写把工作区也关了），已修正为跳过包含工作区的拒绝路径，并加测试；重跑全量通过。网络白名单本机手动检查：允许 `registry.npmjs.org` 时 `curl` 返回 200，`example.com` 被代理拒绝（403），`/etc/hosts` 仍不可读。`bench:check` 与 HEAD 交替两轮：启动 p50 203.3/210.3 ms（HEAD）对 204.2/209.6 ms（改动后），无退化；p95 两边都高于 200 ms 参考线。`bench:ux:check` 失败项是 `standalone.sessionPicker.P95Ms`（约 25 ms，上限 19 ms），HEAD 同样失败（见 V3）；`standalone.resize.P95Ms` 首轮 16.3 ms 超限，之后 4 轮都通过。未验证：Terminal.app 与 iTerm2 中实际听到响铃、真实模型读到环境块后的行为。
 
 后续（未排期，按影响排序）
 
@@ -187,7 +187,7 @@ codemode
 
 2026-11-15 完成：原生 PTC（Anthropic programmatic tool calling，`codemode.engine` auto/native/local，对方不支持时回退 Ogma 自己的 codemode）、按 provider 回报校准的 token 估算（不引入 tokenizer 库）、持久花费账本与日/月上限（`budget`，/status 显示）、自动跨 provider 回退（`fallback`）、`/worktree`（创建/列出，不在进程内切换工作区）、减少动画模式。
 
-2026-11-16 用户决定做的下一批，当天已完成（未提交）：
+2026-11-16 用户决定做的下一批，当天已完成（已于 `ce4869b`、`bb87a65` 提交）：
 
 - [x] M1 插件市场（`/market`，只做 skills 与 MCP）：不需要服务端，索引是用户在 `market.indexes` 列出的 JSON 文件（https 或本地路径；拒绝 http）。skill 按索引固定的 tag/commit 从 git 克隆到 `~/.ogma/market/skills/NAME@VERSION`，校验 SKILL.md 和子路径不越出仓库，按 `/resources install` 同样方式登记；MCP 写入 `mcpServers`，下次启动主进程生效。安装必须带 `--trusted`；升级替换旧版本目录；`/market list`、`/market remove NAME` 撤销。安装记录在 `~/.ogma/market/installed.json`。共享主进程拒绝远程调用。测试 4 项（本地 git 仓库与本地索引，假 fetch，无网络）；2026-11-17 用真实 GitHub 仓库 `anthropics/skills` 固定 commit 试装 `skills/pdf`：网络中断导致前两次克隆失败，第三次成功，Ogma 能加载该 skill，卸载后配置复原。克隆失败自动重试两次。https 远程索引只用假 fetch 测过。
 - [x] M2 会话懒加载：对话滚到顶部时自动读取更早一页并插在上方，视图位置保持不动；最多保留 40 条，超出时丢掉最新的部分并提示可返回最新。Ctrl+P 的 Read earlier 保留。运行中不自动加载。单元测试 1 项；PTY 实测普通与附着模式各 1 项（PageUp 到顶后出现更早的消息）。

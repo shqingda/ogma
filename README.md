@@ -73,7 +73,7 @@ Home/End select the first/last item in an object list, or scroll to the beginnin
 
 The header displays workspace information only. Commands (Ctrl+P) opens models, sessions, tools and views; Ctrl+O opens the session picker. Conversation shows the composer; browsing views show a list, detail reader and visible action buttons, with a return-to-conversation control. F6 can focus the preserved composer. Menus and permission review share a bounded surface; drafts stay in memory while a panel is open. At 100 columns details can appear beside the list; below 100 columns they become a full page. Native and attached clients monitor up to eight sessions, including background work and approvals. Closing a running view keeps it monitored. Close an idle view through Commands to free a slot; no running session is terminated to make room.
 
-Running Enter interjects into the observed run, as in Codex: a reply the model is still streaming or thinking is cut short (what it already wrote is kept) and the model answers again with the instruction. A running tool is never interrupted; the instruction applies once it finishes, the step's remaining tool calls are skipped with paired results and the model sees the instruction on its next turn. `/follow` makes Enter queue a separate task instead. Submitted, applied and unapplied states follow durable receipts and consumption events. A run ending concurrently preserves the draft rather than silently starting another task. Reconnection never resends an uncertain prompt, intervention or approval automatically.
+Running Enter interjects into the observed run, as in Codex: a reply the model is still streaming or thinking is cut short (what it already wrote is kept) and the model answers again with the instruction. A running tool is never interrupted; the instruction applies once it finishes, the step's remaining tool calls are skipped with paired results and the model sees the instruction on its next turn. Use `/settings` to make Enter queue a separate task instead; the status bar shows `Enter: steer` or `Enter: queue`. Submitted, applied and unapplied states follow durable receipts and consumption events. A run ending concurrently preserves the draft rather than silently starting another task. Reconnection never resends an uncertain prompt, intervention or approval automatically.
 
 `/model` includes Models and Providers with a continuous return path. When no provider is connected yet it opens on Providers, and after sign-in it lists that provider's models. Models lists only connected providers (signed in or configured through the environment); choose a provider under Providers to browse its models before connecting. Disconnect removes the saved local credential, not a remote token; environment credentials can remain active. Saved credential metadata is not proof that a service call succeeded.
 
@@ -81,7 +81,7 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 
 | Command | Action |
 | --- | --- |
-| `/help` | Commands available in this mode, grouped, with keys; completion uses the same list. A bare `/` lists everyday commands; low-frequency ones (`/resume`, `/thinking`, `/paste-image`, paging and others) complete once you type a prefix, and Ctrl+P and `/help` list them all |
+| `/help` | Commands available in this mode, grouped, with keys; completion uses the same list. A bare `/` lists everyday commands; low-frequency ones (`/resume`, `/thinking`, `/paste-image`, paging and others) complete once you type a prefix, commands with predefined options (`/plan`, `/tasks`, `/context-window`, `/thinking`, `/speed`, `/permissions`, `/market`) also complete their arguments, and Ctrl+P and `/help` list them all |
 | `/new`, `/sessions [QUERY]`, `/resume [ID]` | Session picker searches titles and IDs across the current workspace, with bounded result pages; Delete/Ctrl+D opens confirmation; Keep session is selected by default; select Delete session to confirm, or Esc to cancel |
 | `/delete [QUERY]`, `/close` | Choose a session to delete; close an idle view while running work stays monitored |
 | `/plan`, `/tasks`, `/changes`, `/search [TEXT]` | Planning, queued work and terminals, file-change review (read-only while a run is going; rollback once it ends), or search this session’s message text. Open a search result to read at the match and page in either direction. |
@@ -100,7 +100,7 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | `!COMMAND` | Run a terminal command under the current permission mode, without a model request |
 | `/resources`, `/status` | Skills/instructions and current session/model usage |
 | `/model provider/model` | Switch this session's model while idle; it does not change the default (Ctrl+S in `/model` saves one) |
-| `/steer text`, `/follow` | Interject into the active run; toggle whether Enter queues or interjects while running |
+| `/steer text` | Interject into the active run (switch Enter between steer and queue in `/settings`; shown in the status bar) |
 | `/older`, `/newer`, `/latest` | Page through history |
 | `/read NUMBER PART` | Read a long message in bounded sections |
 | `/tools` | Toggle tool details |
