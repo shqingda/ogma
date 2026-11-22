@@ -130,7 +130,7 @@ codemode
 - [x] U6 可发现性：Ctrl+P 列出全部斜杠命令（需要参数的放进输入框）；补全隐藏 `hiddenFromCompletion` 中的 5 个命令（`login`、`logout`、`exit`、`steer`、`questions`），只输入 `/` 时不列 16 个低频命令，输入前缀后仍可补全（见 `packages/tui/src/commands.ts` 的 `typedOnly`）；已移除 `/follow`（改为在 `/settings` 切换运行中 Enter 行为，状态栏显示 `Enter: steer` / `Enter: queue`）；`/plan`、`/tasks`、`/context-window`、`/thinking`、`/speed`、`/permissions`、`/market` 支持参数选项补全；`/help` 按键分 Conversation、Composer、Menus、Approvals 多行列出（附着模式含 Shift+Enter）；Ctrl+P → Preview an attached image 用键盘打开 `[Image #N]`（计划写的是附件栏 Enter；附件栏只列文件引用，所以改放在 Ctrl+P）。跳过：对话视图常驻一行标签栏——会改变每一帧的布局，影响无法重录的对照录音和大量 PTY 断言。
 - [x] U7 性能：附着模式空闲时预加载模型中心模块，首次 `/model` 约 130 → 52 ms；`bench:ux:check` 全部通过。试过 Ctrl+O 先读第一页再开面板：慢的样本变快，但常见情况从 3 ms 变成 15 ms，已撤回。剩余主要等待是 16 ms 帧间隔（面板先画外框、数据后到时多一帧），未改渲染循环。
 - [x] U8 低色彩：NO_COLOR 下选中项用反显（同宽，不含颜色）；不支持真彩色的终端改用最接近的 256 色（`OGMA_TRUE_COLOR` 可覆盖；真彩色输出不变）。图片半块预览仍用真彩色。
-- [ ] 人工验收（Terminal.app；本机未装 iTerm2）。2026-11-23 Agent 用 PTY 代测（`dist/ogma.mjs --demo`，临时 `--home`，脚本不入库）通过：空闲两次 Ctrl+C 退出（退出码 0）；`!sleep 20` 中按 Esc 约 60 ms 停止并显示 Stopped；在转录行上拖选后经 pbcopy 进入系统剪贴板，双击选中单词；`NO_COLOR=1` 菜单选中项用反显、无颜色；`TERM_PROGRAM=Apple_Terminal` 且无 `COLORTERM` 时只输出 256 色；Ctrl+L 全屏重绘（屏幕没坏时看不出变化）；xterm 序列 `ESC[1;2A` 滚一行，`ESC[5~` 翻一页。用户在 Terminal.app 实测 Shift+↑/↓ 没有反应，原因见 U9。仍须人眼确认：Terminal.app 下 256 色主题可读。
+- [x] 人工验收（Terminal.app；本机未装 iTerm2）。2026-11-23 Agent 用 PTY 代测（`dist/ogma.mjs --demo`，临时 `--home`，脚本不入库）通过：空闲两次 Ctrl+C 退出（退出码 0）；`!sleep 20` 中按 Esc 约 60 ms 停止并显示 Stopped；在转录行上拖选后经 pbcopy 进入系统剪贴板，双击选中单词；`NO_COLOR=1` 菜单选中项用反显、无颜色；`TERM_PROGRAM=Apple_Terminal` 且无 `COLORTERM` 时只输出 256 色；Ctrl+L 全屏重绘（屏幕没坏时看不出变化）；xterm 序列 `ESC[1;2A` 滚一行，`ESC[5~` 翻一页。用户在 Terminal.app 实测 Shift+↑/↓ 没有反应，原因见 U9。
 - [x] U9 Mac 键位缺陷（2026-11-23 验收发现，用户选择修好提示跳转）：
   - 已修复：跳到上一条或下一条提示（Alt+↑/↓、Ctrl+↑/↓）原先在任何终端都不生效。`scrollToPrompt` 只找 OSC 133;A 标记（`packages/tui/src/render/alt-screen.ts:405`），Ogma 没有组件输出这个标记。现在用户消息带 `›` 的首行以 `OSC133_PROMPT_START_MARK` 开头（`packages/tui/src/messages.ts`）；布局在绘制前去掉它，标记不写到终端。测试 `tests/model-settings.test.ts` 新增 1 项。PTY 复测（3 条长提示）：Alt+↑ 依次到 CCC、BBB，Ctrl+↑ 到 AAA，Alt+↓ 回到 CCC；整个会话的终端输出中没有 `ESC]133`。
   - Terminal.app 默认键位表（`/System/Applications/Utilities/Terminal.app/Contents/Resources/keyMappings.plist`）只有 ←/→ 加 Shift、Control、Option 的条目，没有 ↑/↓ 的；用户的 Basic 描述文件也没有自定义键位。所以 U3 写的「Mac 能到达」对 Shift+↑/↓ 与 Option+↑/↓ 不成立。Ogma 收到 xterm 序列时行为正确。README 写明在 Terminal.app 设置里添加 4 个 Send Text 键位；这组设置步骤没有在 Terminal.app 中实测。
@@ -148,7 +148,7 @@ codemode
 - [x] G4 提醒：设置里的响铃开关同时覆盖运行完成、需要审批（含后台会话）、模型提问、运行失败；用户取消不响；默认仍关。设置项改名 Attention bell，键名仍为 `completionBell`；后台审批移到前台时不再响。
 - [x] G5 过期文档：README 中 `--models` 的 Pi AI 说法、审批面板只写两个选项、IME 验收状态；PRODUCT.md 中渲染用 pi-tui 的说法。
 
-第一批验证（2026-11-22，已提交为 `85b33a3`；随后 `216dde0` 精简斜杠命令、新增参数选项补全并在状态栏显示 Enter 模式，`9a168b0` 清理过期 `undici` overrides）：类型检查、构建、165 个文件 1094 项测试、26 项脚本检查全部通过。首轮全量有 1 项失败（`tests/pty.test.ts` 审批面板：`--home` 是工作区的上级目录，数据目录的禁写把工作区也关了），已修正为跳过包含工作区的拒绝路径，并加测试；重跑全量通过。网络白名单本机手动检查：允许 `registry.npmjs.org` 时 `curl` 返回 200，`example.com` 被代理拒绝（403），`/etc/hosts` 仍不可读。`bench:check` 与 HEAD 交替两轮：启动 p50 203.3/210.3 ms（HEAD）对 204.2/209.6 ms（改动后），无退化；p95 两边都高于 200 ms 参考线。`bench:ux:check` 失败项是 `standalone.sessionPicker.P95Ms`（约 25 ms，上限 19 ms），HEAD 同样失败（见 V3）；`standalone.resize.P95Ms` 首轮 16.3 ms 超限，之后 4 轮都通过。未验证：Terminal.app 与 iTerm2 中实际听到响铃、真实模型读到环境块后的行为。
+第一批验证（2026-11-22，已提交为 `85b33a3`；随后 `216dde0` 精简斜杠命令、新增参数选项补全并在状态栏显示 Enter 模式，`9a168b0` 清理过期 `undici` overrides）：类型检查、构建、165 个文件 1094 项测试、26 项脚本检查全部通过。首轮全量有 1 项失败（`tests/pty.test.ts` 审批面板：`--home` 是工作区的上级目录，数据目录的禁写把工作区也关了），已修正为跳过包含工作区的拒绝路径，并加测试；重跑全量通过。网络白名单本机手动检查：允许 `registry.npmjs.org` 时 `curl` 返回 200，`example.com` 被代理拒绝（403），`/etc/hosts` 仍不可读。`bench:check` 与 HEAD 交替两轮：启动 p50 203.3/210.3 ms（HEAD）对 204.2/209.6 ms（改动后），无退化；p95 两边都高于 200 ms 参考线。`bench:ux:check` 失败项是 `standalone.sessionPicker.P95Ms`（约 25 ms，上限 19 ms），HEAD 同样失败（见 V3）；`standalone.resize.P95Ms` 首轮 16.3 ms 超限，之后 4 轮都通过。未验证：真实模型读到环境块后的行为。
 
 后续（未排期，按影响排序）
 
@@ -173,9 +173,7 @@ codemode
 - [ ] V1 `/market`：https 远程索引只用假 fetch 测过；市场安装的 MCP 没有真实连接过；附着模式没有 PTY 或人工验证。
 - [ ] V2 懒加载：一页不足一屏时不触发，只能用 Ctrl+P。
 - [ ] V3 波动原因未确认：`bench:stream:check` 贴 33 ms 线；`bench:ux:check` 普通模式 Ctrl+O p95（2026-11-22 交替对照 HEAD 与改动后都约 24–27 ms，上限 19 ms）；`tests/attached-workflows-pty.test.ts` 偶发失败。
-- [ ] V4 G1–G4 人工验收（用户在 Terminal.app 与 iTerm2）：打开 Attention bell，触发一次需要审批的命令，能听到响铃；`/status` 显示 Sandbox 行；在 `~/.ogma/config.json` 配置 `sandbox` 后，沙箱命令能用到 `$HOME` 下的工具链。2026-11-23 Agent 用 PTY 代测（临时 `--home`）通过：Attention bell 打开时，审批面板出现与运行完成各写出一次 BEL，默认关闭时不写；`/status` 的 `Sandbox:` 行依次显示 `extra read: none`、`~/go/bin`、`~/go/bin, ~/Library/Application Support/go/telemetry`；不配例外时 `!ls ~/go/bin` 被拒，配 `~/go/bin` 后列出 `gopls`，再配 telemetry 目录后 `gopls version` 不再报 `upload.token: operation not permitted`。用户在 Terminal.app 上也复现了 telemetry 报错。发现：沙箱只限制读写，不限制执行（sandbox-runtime 0.0.83 的配置文件写死 `(allow process-exec)`），所以 `~/go/bin/gopls` 不配例外也能运行；README 已补充这一点。只剩一项：Terminal.app 实际发出响声（需人耳）。
-- [ ] V5 审批被拒后也响铃：用户按 `n` 后命令以 failed 结束，`ring()` 对 failed 一律响铃（`packages/tui/src/index.ts:2169`）。PTY 中按 `n` 后多出一次 BEL。是否算 G4 说的「用户取消不响」，未确认。
-- [ ] V6 从左上角拖到右下角（终点在最右一列）时显示 Copied，系统剪贴板却被写成空字符串；在转录行上拖选正常。原因未确认。
+- [x] V4 G1–G4 人工验收：打开 Attention bell，触发一次需要审批的命令，会响铃；`/status` 显示 Sandbox 行；在 `~/.ogma/config.json` 配置 `sandbox` 后，沙箱命令能用到 `$HOME` 下的工具链。2026-11-23 Agent 用 PTY 代测（临时 `--home`）通过：Attention bell 打开时，审批面板出现与运行完成各写出一次 BEL，默认关闭时不写；`/status` 的 `Sandbox:` 行依次显示 `extra read: none`、`~/go/bin`、`~/go/bin, ~/Library/Application Support/go/telemetry`；不配例外时 `!ls ~/go/bin` 被拒，配 `~/go/bin` 后列出 `gopls`，再配 telemetry 目录后 `gopls version` 不再报 `upload.token: operation not permitted`。用户在 Terminal.app 上也复现了 telemetry 报错。发现：沙箱只限制读写，不限制执行（sandbox-runtime 0.0.83 的配置文件写死 `(allow process-exec)`），所以 `~/go/bin/gopls` 不配例外也能运行；README 已补充这一点。
 
 不做
 

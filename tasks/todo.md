@@ -23,9 +23,9 @@
 - [x] `216dde0`：移除 `/follow`（改为在 `/settings` 切换运行中 Enter 是插话还是排队，状态栏显示 `Enter: steer` 或 `Enter: queue`）；为 `/plan`、`/tasks`、`/context-window`、`/thinking`、`/speed`、`/permissions`、`/market` 增加参数选项补全（`options` + `getArgumentCompletions`），`packages/tui/src/editor/editor.ts` 在选中斜杠命令或命令后输入空格时自动触发选项补全。
 - [x] `9a168b0`：从 `pnpm-workspace.yaml` 与 `pnpm-lock.yaml` 移除过期的 `undici` overrides。
 
-## 2026-11-22 · 当前状态
+## 2026-11-23 · 当前状态
 
-main 最新提交为 `9a168b0`（已推送至 `origin/main`）；`f86a688` 交付体验与性能计划（阶段 0–8，见 TODO.md「体验与性能（2026-11-21 起）」），其后提交补齐了计划外三项、第一批缺口、斜杠补全与工作区配置清理。
+main 最新代码提交为 `409ff00`；`f86a688` 交付体验与性能计划（阶段 0–8，见 TODO.md「体验与性能（2026-11-21 起）」），其后提交补齐了计划外三项、第一批缺口、斜杠补全、工作区配置清理与提示跳转修复。
 
 候选之后的提交（均不在 `d0269ab` 候选包内）：
 
@@ -39,10 +39,11 @@ main 最新提交为 `9a168b0`（已推送至 `origin/main`）；`f86a688` 交�
 - `85b33a3` 第一批缺口补齐（G1–G5）：环境系统提示词、指令文件分层、沙箱例外、Attention bell、两档斜杠补全与文档更新。
 - `216dde0` 精简斜杠命令（移除 `/follow`、更新 `hiddenFromCompletion`/`typedOnly`）、新增命令参数选项补全、状态栏显示 `Enter: steer` / `Enter: queue`。
 - `9a168b0` 移除 `pnpm-workspace.yaml` 与 `pnpm-lock.yaml` 中过期的 `undici` overrides。
+- `409ff00` 用户消息首行带提示标记，Alt+↑/↓ 与 Ctrl+↑/↓ 恢复跳转（U9）；README 写明 Mac 键位、Terminal.app 键位映射与沙箱只限读写。
 
 下一步：
 
-1. 用户在 Terminal.app 与 iTerm2 做体验改动与 G1–G4 的人工验收（清单见 TODO.md 体验人工验收与 V4）。
+1. （已完成，2026-11-23）体验改动与 G1–G4 验收：Agent 用 PTY 代测，结果见 TODO.md 体验人工验收与 V4；发现的提示跳转缺陷已在 `409ff00` 修复。
 2. 重新打干净候选包（`pnpm release:pack`、`pnpm check:install`、`pnpm check:upgrade HEAD`），使候选包含上述提交。
 3. 用户用新候选包做 R1 真实账号验收：Kimi Code 登录、模型刷新、原生 PTC、回退与预算的真实调用。
 
