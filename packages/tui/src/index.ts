@@ -191,7 +191,13 @@ export class OgmaView {
   readonly footer: Component = {
     render: (width) =>
       renderStatus(
-        this.viewStatus,
+        {
+          ...this.viewStatus,
+          runEnter:
+            this.preferences.followUp || !this.options.onSteer
+              ? "queue"
+              : "steer",
+        },
         this.phase +
           (this.interventionState
             ? ` · intervention ${this.interventionState}`
@@ -669,23 +675,6 @@ export class OgmaView {
           if (error instanceof Error && error.name === "AbortError") return;
           this.setError(`Error: ${errorMessage(error)}`);
         });
-        return;
-      }
-      if (text === "/follow") {
-        const followUp = !this.preferences.followUp;
-        const next = { ...this.preferences, followUp };
-        const apply = options.onPreferences
-          ? options.onPreferences(next)
-          : Promise.resolve(this.setPreferences(next));
-        void apply
-          .then(() =>
-            this.notice(
-              followUp
-                ? "Follow-up on · Enter queues the next task while a run is active"
-                : "Steer on · Enter adds instructions to the running task",
-            ),
-          )
-          .catch((error) => this.setError(String(error)));
         return;
       }
       if (text === "/tools") {
@@ -2387,8 +2376,8 @@ export class OgmaView {
           ? this.exitHint
           : this.busy
             ? this.preferences.followUp || !this.options.onSteer
-              ? "Ctrl+C stop · Enter queues the next task · /follow to steer"
-              : "Ctrl+C stop · Enter interjects now · /follow to queue"
+              ? "Ctrl+C stop · Enter queues the next task · /settings"
+              : "Ctrl+C stop · Enter interjects now · /settings"
             : "Enter send · Ctrl+P commands · @ files",
     );
     const showActivity =

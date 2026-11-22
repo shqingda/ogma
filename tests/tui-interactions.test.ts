@@ -1534,7 +1534,7 @@ describe("finding commands", () => {
       "thinking",
     ])
       expect(names).toContain(name);
-    for (const name of ["exit", "login", "logout"])
+    for (const name of ["exit", "login", "logout", "steer", "questions"])
       expect(names).not.toContain(name);
     for (const mode of ["native", "attached"] as const) {
       const keys = commandHelp(mode).split("Keys\n")[1]!;
@@ -1544,6 +1544,33 @@ describe("finding commands", () => {
     }
     expect(commandHelp("attached")).toContain("Ctrl+D detaches");
   });
+});
+
+it("shows the active run Enter mode in the footer status bar", () => {
+  const { view } = interactionView(
+    undefined,
+    undefined,
+    undefined,
+    "/tmp",
+    false,
+    { onSteer: async () => {} },
+  );
+  try {
+    expect(view.footer.render(120).join("\n")).toContain("Enter: steer");
+    view.setPreferences({
+      version: 2,
+      showToolDetails: false,
+      showThinking: false,
+      showUsage: true,
+      completionBell: false,
+      resumeOnStart: true,
+      followUp: true,
+      reducedMotion: false,
+    });
+    expect(view.footer.render(120).join("\n")).toContain("Enter: queue");
+  } finally {
+    view.dispose();
+  }
 });
 
 it("shows a failed run's error again when history is read back", () => {

@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   commandCompletions,
   commandHelp,
+  commandNames,
   parseCommand,
 } from "../packages/tui/src/commands.ts";
 
@@ -10,8 +11,22 @@ it("keeps completion and help on the same per-mode list", () => {
     const help = commandHelp(mode);
     for (const { name } of commandCompletions(mode))
       expect(help).toContain(`/${name}`);
+    expect(help).not.toContain("/follow");
+    expect(commandNames(mode)).not.toContain("follow");
+    expect(commandCompletions(mode).map((c) => c.name)).not.toContain(
+      "follow",
+    );
+    expect(commandCompletions(mode).map((c) => c.name)).not.toContain(
+      "steer",
+    );
+    expect(commandNames(mode)).toContain("steer");
+    expect(help).toContain("/steer");
   }
   expect(commandHelp("native")).toContain("/questions");
+  expect(commandNames("native")).toContain("questions");
+  expect(commandCompletions("native").map((c) => c.name)).not.toContain(
+    "questions",
+  );
   expect(commandHelp("attached")).not.toContain("/questions");
   expect(commandHelp("attached")).toContain("/delete");
   expect(commandCompletions("native").map((c) => c.name)).not.toContain(

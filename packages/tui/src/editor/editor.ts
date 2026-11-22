@@ -892,6 +892,7 @@ export class Editor implements Component, Focusable {
       if (kb.matches(data, "tui.input.tab")) {
         const selected = this.autocompleteList.getSelectedItem();
         if (selected && this.autocompleteProvider) {
+          const completedCommand = this.autocompletePrefix.startsWith("/");
           this.pushUndoSnapshot();
           this.lastAction = null;
           const result = this.autocompleteProvider.applyCompletion(
@@ -906,6 +907,7 @@ export class Editor implements Component, Focusable {
           this.setCursorCol(result.cursorCol);
           this.cancelAutocomplete();
           if (this.onChange) this.onChange(this.getText());
+          if (completedCommand) this.tryTriggerAutocomplete();
         }
         return;
       }
@@ -1377,6 +1379,14 @@ export class Editor implements Component, Focusable {
       // Auto-trigger for "/" at the start of a line (slash commands)
       if (char === "/" && this.isAtStartOfMessage()) {
         this.tryTriggerAutocomplete();
+      }
+      // Auto-trigger argument options after typing space following a slash command
+      else if (char === " ") {
+        const currentLine = this.state.lines[this.state.cursorLine] || "";
+        const textBeforeCursor = currentLine.slice(0, this.state.cursorCol);
+        if (this.isInSlashCommandContext(textBeforeCursor)) {
+          this.tryTriggerAutocomplete();
+        }
       }
       // Auto-trigger for symbol-based completion like @, #, or provider triggers at token boundaries
       else if (this.autocompleteTriggerCharacters.includes(char)) {
@@ -2515,6 +2525,7 @@ export class Editor implements Component, Focusable {
     );
     list.onSelect = (selected) => {
       if (!this.autocompleteProvider) return;
+      const completedCommand = this.autocompletePrefix.startsWith("/");
       this.pushUndoSnapshot();
       this.lastAction = null;
       const result = this.autocompleteProvider.applyCompletion(
@@ -2529,6 +2540,7 @@ export class Editor implements Component, Focusable {
       this.setCursorCol(result.cursorCol);
       this.cancelAutocomplete();
       this.onChange?.(this.getText());
+      if (completedCommand) this.tryTriggerAutocomplete();
     };
     return list;
   }

@@ -14,6 +14,7 @@ export type ViewStatus = {
   contextWindow?: number;
   reasoning?: string;
   speed?: string;
+  runEnter?: "queue" | "steer";
 };
 
 const ROUTINE = /^(?:Ready|Working|Thinking|Running\b|Loading attachments)/;
@@ -91,6 +92,12 @@ export function renderStatus(
       ].join(" · ")
     : "";
   const join = (...parts: string[]) => parts.filter(Boolean).join("  │  ");
+  const runEnter =
+    status.runEnter === "queue"
+      ? "Enter: queue"
+      : status.runEnter === "steer"
+        ? "Enter: steer"
+        : "";
   const tip = single(hint);
   // Most to least complete: usage and the model go before the key hints, and the
   // state word before the hints too (the horizon above already shows activity).
@@ -100,8 +107,13 @@ export function renderStatus(
     model.length > 28 ? `${model.slice(0, 14)}…${model.slice(-12)}` : model;
   const first = tip ? ` · ${tip.split(" · ")[0]!}` : "";
   const layouts: [string, string][] = [
-    [`${state}${tip ? ` · ${tip}` : ""}`, join(model, permission, extra)],
+    [
+      `${state}${tip ? ` · ${tip}` : ""}`,
+      join(model, permission, runEnter, extra),
+    ],
+    [`${state}${tip ? ` · ${tip}` : ""}`, join(model, permission, runEnter)],
     [`${state}${tip ? ` · ${tip}` : ""}`, join(model, permission)],
+    [`${state}${first}`, join(model, permission, runEnter)],
     [`${state}${first}`, join(model, permission)],
     [`${state}${first}`, join(short, permission)],
     [`${state}${tip ? ` · ${tip}` : ""}`, permission],

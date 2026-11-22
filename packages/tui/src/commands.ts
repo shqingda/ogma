@@ -1,7 +1,15 @@
+import { fuzzyFilter } from "./text/fuzzy.ts";
+
 /** Where a slash command runs. View commands are handled by OgmaView itself. */
 export type CommandMode = "native" | "attached";
 
 type Group = "Session" | "Work" | "Model" | "View" | "Host";
+
+type CommandOption = {
+  value: string;
+  label?: string;
+  description?: string;
+};
 
 type CommandSpec = {
   name: string;
@@ -10,6 +18,7 @@ type CommandSpec = {
   description: string;
   group: Group;
   modes: readonly CommandMode[];
+  options?: readonly CommandOption[];
 };
 
 const local = ["native", "attached"] as const;
@@ -128,6 +137,11 @@ export const commandSpecs = [
     description: "Read-only planning, questions and plan review",
     group: "Work",
     modes: local,
+    options: [
+      { value: "cancel", description: "Cancel the active plan" },
+      { value: "history", description: "Browse past plans" },
+      { value: "progress", description: "Show plan progress" },
+    ],
   },
   {
     name: "questions",
@@ -141,6 +155,7 @@ export const commandSpecs = [
     description: "Manage queued messages, terminals and child agents",
     group: "Work",
     modes: local,
+    options: [{ value: "history", description: "Browse past runs" }],
   },
   {
     name: "changes",
@@ -172,12 +187,6 @@ export const commandSpecs = [
     name: "steer",
     usage: "TEXT",
     description: "Add instructions to the running task",
-    group: "Work",
-    modes: local,
-  },
-  {
-    name: "follow",
-    description: "Toggle whether Enter queues or steers during a run",
     group: "Work",
     modes: local,
   },
@@ -214,20 +223,48 @@ export const commandSpecs = [
     description: "Context window size · active or default",
     group: "Model",
     modes: local,
+    options: [
+      { value: "auto", description: "Model maximum (provider default)" },
+      { value: "16k", description: "16,000 tokens" },
+      { value: "32k", description: "32,000 tokens" },
+      { value: "64k", description: "64,000 tokens" },
+      { value: "128k", description: "128,000 tokens" },
+      { value: "256k", description: "256,000 tokens" },
+      { value: "512k", description: "512,000 tokens" },
+      { value: "1m", description: "1,000,000 tokens" },
+      { value: "default", description: "Edit default for new sessions" },
+    ],
   },
   {
     name: "thinking",
-    usage: "[default]",
+    usage: "[LEVEL | auto] [default]",
     description: "Reasoning strength · active or default",
     group: "Model",
     modes: local,
+    options: [
+      { value: "auto", description: "Provider default" },
+      { value: "off", description: "Disable reasoning" },
+      { value: "minimal", description: "Minimal reasoning" },
+      { value: "low", description: "Low reasoning" },
+      { value: "medium", description: "Medium reasoning" },
+      { value: "high", description: "High reasoning" },
+      { value: "xhigh", description: "Extra high reasoning" },
+      { value: "max", description: "Maximum reasoning" },
+      { value: "default", description: "Edit default for new sessions" },
+    ],
   },
   {
     name: "speed",
-    usage: "[default]",
+    usage: "[auto | priority | flex] [default]",
     description: "Service tier · active or default",
     group: "Model",
     modes: local,
+    options: [
+      { value: "auto", description: "Standard (provider default)" },
+      { value: "priority", description: "Fast (priority)" },
+      { value: "flex", description: "Flex (slower, lower cost)" },
+      { value: "default", description: "Edit default for new sessions" },
+    ],
   },
   {
     name: "permissions",
@@ -235,6 +272,11 @@ export const commandSpecs = [
     description: "Workspace approval policy",
     group: "Model",
     modes: local,
+    options: [
+      { value: "ask", description: "Ask for approval" },
+      { value: "auto", description: "Approve for me" },
+      { value: "full", description: "Full Access" },
+    ],
   },
   {
     name: "settings",
@@ -255,6 +297,11 @@ export const commandSpecs = [
     description: "Find and install skills and MCP servers from market indexes",
     group: "View",
     modes: local,
+    options: [
+      { value: "list", description: "List installed items" },
+      { value: "install", description: "Install a skill or MCP server" },
+      { value: "remove", description: "Remove an installed item" },
+    ],
   },
   {
     name: "storage",
@@ -310,7 +357,13 @@ const specsFor = (mode: CommandMode) =>
   );
 
 // Everything else shows in completion; these have their own entry points.
-const hiddenFromCompletion = new Set<string>(["login", "logout", "exit"]);
+const hiddenFromCompletion = new Set<string>([
+  "login",
+  "logout",
+  "exit",
+  "steer",
+  "questions",
+]);
 // Low-frequency commands: a bare "/" leaves them out to keep the list short;
 // they match once a prefix is typed, and Ctrl+P and /help list them.
 const typedOnly = new Set<string>([
@@ -319,14 +372,13 @@ const typedOnly = new Set<string>([
   "rename",
   "close",
   "plugin-stop",
-  "questions",
   "attach",
   "paste-image",
-  "steer",
-  "follow",
   "context-window",
   "thinking",
   "speed",
+  "storage",
+  "tools",
   "older",
   "newer",
   "latest",
@@ -337,16 +389,40 @@ const typedOnly = new Set<string>([
 export function commandCompletions(mode: CommandMode) {
   return specsFor(mode)
     .filter((spec) => !hiddenFromCompletion.has(spec.name))
-    .map((spec) => ({
-      name: spec.name as string,
-      description:
-        "usage" in spec
-          ? `${spec.description} · /${spec.name} ${spec.usage}`
-          : spec.description,
-      // A command that cannot run without an argument goes to the composer.
-      needsArgument: "usage" in spec && !String(spec.usage).startsWith("["),
-      typedOnly: typedOnly.has(spec.name),
-    }));
+    .map((spec) => {
+      const options: readonly CommandOption[] | undefined =
+        "options" in spec ? spec.options : undefined;
+      return {
+        name: spec.name as string,
+        description:
+          "usage" in spec
+            ? `${spec.description} · /${spec.name} ${spec.usage}`
+            : spec.description,
+        // A command that cannot run without an argument goes to the composer.
+        needsArgument: "usage" in spec && !String(spec.usage).startsWith("["),
+        typedOnly: typedOnly.has(spec.name),
+        ...(options?.length
+          ? {
+              getArgumentCompletions(argumentPrefix: string) {
+                if (argumentPrefix.includes(" ")) return null;
+                const matched = argumentPrefix
+                  ? fuzzyFilter(
+                      [...options],
+                      argumentPrefix,
+                      (item) => item.value,
+                    )
+                  : options;
+                if (!matched.length) return null;
+                return matched.map((item) => ({
+                  value: item.value,
+                  label: item.label ?? item.value,
+                  ...(item.description && { description: item.description }),
+                }));
+              },
+            }
+          : {}),
+      };
+    });
 }
 
 /** Every name a mode runs, including aliases and view-local commands. */
@@ -355,7 +431,6 @@ export function commandNames(mode: CommandMode) {
     ...specsFor(mode).map((spec) => spec.name as string),
     "clear",
     "tools",
-    "follow",
     "older",
     "newer",
     "latest",
@@ -420,7 +495,7 @@ function shortcuts(mode: CommandMode) {
     ],
     [
       "Composer",
-      "Enter sends · while a run is active Enter interjects, cutting the reply short; running tools finish first (/follow queues instead)",
+      "Enter sends · while a run is active Enter interjects, cutting the reply short; running tools finish first (/settings to queue instead)",
       "Shift+Enter adds a line · Ctrl+X Enter queues a separate task",
       "Ctrl+R finds an earlier prompt · Ctrl+Z undoes",
       "Shift+Tab switches between Ask and Approve for me",
