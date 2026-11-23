@@ -108,12 +108,13 @@ export async function verifyReleaseRecovery({ bin, spawn, home, workspace }) {
     const first = terminal(["--demo", "--new"]);
     await first.text("Enter send");
     // No debounce delay: quitting must flush the last input before exiting.
-    first.send("\x1b[200~" + draft + "\x1b[201~\x04");
+    // Ctrl+D with a draft asks for a second press, so send it twice.
+    first.send("\x1b[200~" + draft + "\x1b[201~\x04\x04");
     await first.exited();
     const reopened = terminal(["--demo", "--continue"]);
     await reopened.text("release draft 中文 😀");
     await reopened.text("second line");
-    reopened.send("\x04");
+    reopened.send("\x04\x04");
     await reopened.exited();
 
     const crashed = await startHost();
