@@ -1,6 +1,6 @@
 # 发布准备
 
-> 2026-11-23：当前候选见 [candidate-20261123](validation/candidate-20261123.md)（`29de242`，工作区干净，含 G6–G20）。上一候选是 [candidate-20261117](validation/candidate-20261117.md)（`d0269ab`）。2026-11-12 改名后的首个候选见 [candidate-20261112](validation/candidate-20261112.md)。下文是改名前的记录，保留原名。
+> 2026-11-17：当前候选见 [candidate-20261117](validation/candidate-20261117.md)（`d0269ab`，工作区干净）。`d0269ab` 之后至 `9a168b0` 的提交已在 `main` 上，尚未打入该候选包（见 [当前切片](../tasks/todo.md)），R1 前需重新打包。2026-11-12 改名后的首个候选见 [candidate-20261112](validation/candidate-20261112.md)。下文是改名前的记录，保留原名。
 
 2026-11-08 状态。范围仍是个人自用：不公开发布，不用整体百分比表示进度。逐项缺口以 [TODO](../TODO.md) 为准；10-26 及以前的百分比、轮次和候选证据见[历史记录](history/release-readiness-through-20261026.md)。
 
