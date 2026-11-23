@@ -79,7 +79,7 @@ Rebuild with `node brand/identity/build.mjs --export` from the repository root. 
 ## History
 
 - 2026-11-11: the hikaro sun mark was replaced when the product was renamed to ogma (in git history).
-- 2026-11-12: the first ogma identity, the name written in Ogham strokes, was retired because it could not be read without explanation. It is archived in `../archive/2026-11-ogham-stemline`.
+- 2026-11-12: the first ogma identity, the name written in Ogham strokes, was retired because it could not be read without explanation. Its files were removed on 2026-11-23 (in git history).
 
 ## Licence
 

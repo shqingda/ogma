@@ -28,7 +28,7 @@
 
 ## 构建与运行
 
-依赖 Node 26.12.1+、pnpm 12.14.0、rg 和 C11 编译器。安装 pnpm install，构建 pnpm build，启动 pnpm start --new。具体操作由当前学习步骤给出；完整使用说明见 README.md。
+依赖 Node 26.12.1+、pnpm 12.21.0、rg 和 C11 编译器。安装 pnpm install，构建 pnpm build，启动 pnpm start --new。具体操作由当前学习步骤给出；完整使用说明见 README.md。
 
 ## 授权交互决策（2026-10-17）
 
@@ -63,9 +63,9 @@
 
 - 产品改名为 **Ogma**（凯尔特神话中的口才之神、欧甘文字的发明者）。起因：品牌色换成红色后，"实心圆 + 字母"的标志容易让人联想到国旗；旧名字 hikaro 又绑定了"光/太阳"题材。候选里排除了 rune（与 Svelte 5 Runes、rune-rs、RuneScape 撞名）。
 - 命令 `ogma`，简写 `og`。数据目录 `~/.ogma`、钥匙串 `ogma.providers` 从头开始，不迁移旧数据。仓库地址改为 `shqingda/ogma`，GitHub 上的改名由用户操作。2026-11-13：源码仓库 `shqingda/ogma` 改为私有；发版改到另建的公开仓库 `shqingda/ogma-releases`（只放发布包和 install.sh），安装脚本、`ogma update` 和文档都指向它。
-- 品牌：字标为 Bricolage Grotesque Bold 的小写 ogma（转成路径）；标志是命令 `og` 两个字母放在 Ogma Blue 方块上。不用圆、太阳、旗帜类构图，避开被挪用过的北欧/凯尔特符号。当天短暂采用的 Dusk 砖红方案作废；2026-11-12 起欧甘笔画标志因看不懂而停用，归档在 `brand/archive/2026-11-ogham-stemline`。
+- 品牌：字标为 Bricolage Grotesque Bold 的小写 ogma（转成路径）；标志是命令 `og` 两个字母放在 Ogma Blue 方块上。不用圆、太阳、旗帜类构图，避开被挪用过的北欧/凯尔特符号。当天短暂采用的 Dusk 砖红方案作废；2026-11-12 起欧甘笔画标志因看不懂而停用，其文件已于 2026-11-23 删除（Git 历史保留）。
 - 主题色改为蓝色：Ogma Blue `#2B5FA6`（品牌主色、浅色终端强调色）、Night `#7AA8EA`（深色终端强调色）、Ink `#12131A`、Paper `#F4F5F7`。
-- `docs/history` 和带日期的验证记录保留旧名，作为历史。
+- 带日期的验证记录保留旧名，作为历史。
 
 ## 缺口补齐决策（2026-11-22）
 
@@ -75,3 +75,10 @@
 - 不做持久前缀授权，保持 2026-11-21「只做精确匹配」。联网命令和 `$HOME` 下工具链造成的审批，用沙箱例外减少；`git commit` 仍须审批。
 - 提醒扩展现有响铃开关（完成、审批、提问、失败），默认仍关。
 - 沙箱例外只来自用户的 `config.json`，项目文件不得扩大沙箱；敏感目录始终拒绝读写，`.git` 仍禁写。
+
+## 打包决策（2026-11-23）
+
+- 只在用户决定发版到 GitHub Release 时打包：`pnpm release:pack`、`pnpm check:install`、`pnpm check:upgrade HEAD`。日常提交、功能批次和 R1 验收都不打包。
+- R1 真实账号验收用源码构建（`pnpm build`，然后 `pnpm start`），不需要候选包。
+- 2026-11-23 用户决定删除 `brand/archive`（退役标志）和 `docs/history`（10-30 以前的计划、清单和面试手册），取代 11-01 与 11-11 的保留决定。Git 历史保留这些文件。
+- GitHub Actions 仍只在发版时使用（2026-10-28 决定不变）。2026-11-23 已按用户要求删除仓库里全部 73 条历史运行记录，并删除只能手动触发、与发版检查重复的 `check.yml`。

@@ -1,5 +1,7 @@
 # 独立终端工作台 · 2026-10-30
 
+> 2026-11-23：本页引用的原始数据已删除。Git 历史（`98acb27` 及更早）保留这些文件。
+
 按[用户批准的界面契约](../specs/tui-workbench.md)实施。基线为 `02f4449`，最终代码提交为 `cb6d245`；本记录对应其上的工作台改造，未发布或触发 GitHub Actions。
 
 ## 实现与检查
@@ -15,11 +17,7 @@
 | Pi 内嵌组件         | 恢复、断线、返回、取消状态、四种尺寸的长输入、鼠标与光标标记；明暗和 NO_COLOR                                |
 | 视觉矩阵            | 4 尺寸 × 3 主题 × 3 场景，共 36 组合通过；检查宽高、选中项、权限和光标                                       |
 
-可打开[预览 HTML](workbench-20261030/frames/preview.html)和[矩阵记录](workbench-20261030/frames/matrix.json)。预览来自真实 `HikaroView` 与 Pi 布局引擎，**属于组件 fixture，不是真实终端截图**。复现：
-
-```sh
-node --import tsx docs/validation/workbench-20261030/preview.mts
-```
+预览来自真实 `HikaroView` 与 Pi 布局引擎，**属于组件 fixture，不是真实终端截图**。
 
 独立代码审查发现并修复了：会话切换残留 Failed、手动工具输出重复、取消被后到消息改成失败、阅读旧历史时活动状态不更新、长错误挤掉权限栏，以及外部 Pi 空闲退出仍显示 Ready。每项均有行为回归；旧背景色、动画和菜单位置断言按新契约更新，没有跳过或删除测试文件。
 
@@ -38,7 +36,7 @@ node --import tsx docs/validation/workbench-20261030/preview.mts
 
 原生和附着模式的普通输出、100/1000 段突发、Markdown、万条历史场景全部通过 33 ms 流式门槛；最慢场景 p95 为 **25.71 ms**。边运行边输入场景 p95 为 1.44 / 1.43 ms，滚动与取消检查通过。计时端点是本地 provider 到 PTY 输出，不是网络模型延迟或显示像素。
 
-指标与构建哈希见[性能摘要](workbench-20261030/performance.json)，完整原始报告在本地 `artifacts/workbench-{native,attached,stream}.json`。测量后最后补丁只修正 Pi 内嵌工具取消标签和 `file_path` 目标；最终构建的 CLI JavaScript 文件哈希与测量版本一致，变化项是 `pi-extension.mjs` 及重新编译的两个原生 helper（二者源文件未改）。最终构建再次通过全量与真实 Pi smoke，性能记录不冒充整包哈希完全相同。
+完整原始报告在本地 `artifacts/workbench-{native,attached,stream}.json`。测量后最后补丁只修正 Pi 内嵌工具取消标签和 `file_path` 目标；最终构建的 CLI JavaScript 文件哈希与测量版本一致，变化项是 `pi-extension.mjs` 及重新编译的两个原生 helper（二者源文件未改）。最终构建再次通过全量与真实 Pi smoke，性能记录不冒充整包哈希完全相同。
 
 ## 明确保留的未验项
 

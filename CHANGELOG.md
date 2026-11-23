@@ -17,6 +17,8 @@
 - `/market` without an index shows how to set one up. The installer and Ogma's startup say when `rg` is missing and how to install it.
 - Long sessions: scrolling past the bottom of a loaded older page now reads the next newer page in place, as scrolling past the top already read the older one.
 - `/older`, `/newer` and `/latest` no longer appear in completion, since scrolling pages the conversation; typed in full they still work, and Ctrl+P and `/help` list them.
+- Dependencies: `node-forge` 1.4.4 (fixes the 1.4.2 advisories that `pnpm audit` reported; the release proof is regenerated), pnpm 12.21.0, and `actions/download-artifact` v8.0.2 pinned by commit in the release workflow.
+- Cleanup: the manual `check.yml` workflow (it repeated the release checks), the raw JSON reports, screenshots and capture scripts under `docs/validation/` (the Markdown records keep the conclusions; Git history keeps the files), the retired Ogham mark under `brand/archive/`, the old plans and lists under `docs/history/`, and stale `.gitignore` entries are removed. Packages are built only for a GitHub Release.
 
 - The system prompt states the local date, the platform, the Git branch read at startup and what the command sandbox allows, so the model no longer has to discover the sandbox by failing. It is built when an Agent starts or resources reload, not per turn.
 - Instructions are layered: `~/.ogma/AGENTS.md` (the Ogma home), then `AGENTS.md` in each directory from the Git root down to the workspace, with `CLAUDE.md` read where a directory has no `AGENTS.md`, then `.ogma/AGENTS.md`. The most specific files keep their text when the 32,000-character budget runs out. Starting in a subdirectory now picks up the repository's root instructions.
@@ -113,7 +115,7 @@ Stop all writers and back up the complete data directory before upgrading. Keep 
 
 ### Remaining release acceptance
 
-The user passed Chinese input, mixed-character editing, multiline paste, resize and the fixed Ctrl+D draft recovery checks. Candidate e0fb56a includes durable steering and the paged diff protocol, and passed clean-machine installation/recovery and same-package real subscription acceptance. Process-local network/rate-limit/stream failures and cancellation recover through explicit subscription requests. Assistive-technology results and final publication remain open. The current engineering record is [release readiness](docs/history/release-readiness-through-20261026.md); a candidate build is not a completed public release.
+The user passed Chinese input, mixed-character editing, multiline paste, resize and the fixed Ctrl+D draft recovery checks. Candidate e0fb56a includes durable steering and the paged diff protocol, and passed clean-machine installation/recovery and same-package real subscription acceptance. Process-local network/rate-limit/stream failures and cancellation recover through explicit subscription requests. Assistive-technology results and final publication remain open. The engineering record of that time was removed on 2026-11-23 and stays in Git history; a candidate build is not a completed public release.
 
 ### Known boundaries
 

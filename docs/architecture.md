@@ -80,7 +80,7 @@ Run-bound steering adds negotiated optional `expectedRunId` validation inside Ag
 
 ProviderCatalog keeps credential ownership at the selected Ogma home; Models/Providers share one center and call the existing login/logout APIs. CLI Markdown retains its lazy import path.
 
-CLI migration: active `apps/cli` paths moved to `packages/cli`; the package name, `ogma` binary and `dist/ogma.mjs` remain unchanged. Historical validation/diff records retain old paths. Official `node-forge` 1.4.2 is pinned and verified against its release integrity and complete file manifest. Historical backport files live under `docs/validation/forge-backport-source`; they do not participate in install or release.
+CLI migration: active `apps/cli` paths moved to `packages/cli`; the package name, `ogma` binary and `dist/ogma.mjs` remain unchanged. Historical validation/diff records retain old paths. Official `node-forge` 1.4.4 is pinned and verified against its release integrity and complete file manifest. The retired 1.4.0 backport files were removed on 2026-11-23; Git history keeps them.
 
 ## Commands, steering and project runtimes (2026-11-01)
 

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 // Updates require reviewing upstream changes and regenerating the full manifest.
 export const forgeProof = JSON.parse(
   await readFile(
-    new URL("./security/node-forge-1.4.2.json", import.meta.url),
+    new URL("./security/node-forge-1.4.4.json", import.meta.url),
     "utf8",
   ),
 );

@@ -1,8 +1,10 @@
 # macOS arm64 候选包安装验收（2026-10-21）
 
+> 2026-11-23：本页引用的原始数据已删除。Git 历史（`98acb27` 及更早）保留这些文件。
+
 已实现 `pnpm release:pack` 与 `pnpm check:release ARTIFACT.tgz`。前者重新构建当前源码，按平台打包 CLI、worker、原生文件 helper、生产依赖锁与 npm bin 入口，生成 SHA-256 和来源 manifest；private=true 防止候选误发布。后者使用临时安装目录、空 npm 缓存和独立数据目录验证真实 tarball，而非工作区源码。
 
-最终产物：hikaro-0.1.0-darwin-arm64.tgz，约 904 KiB；SHA-256 为 `a1f1cda32c0049a039ba14f5a9ad33053c4b75abd1670b1d167685008b288d96`。原始结果见 [JSON](release-package.json)。产物位于 artifacts/release，不将二进制包提交进 Git；推送的是生成/验证脚本与证据，不是公开发布。
+最终产物：hikaro-0.1.0-darwin-arm64.tgz，约 904 KiB；SHA-256 为 `a1f1cda32c0049a039ba14f5a9ad33053c4b75abd1670b1d167685008b288d96`。产物位于 artifacts/release，不将二进制包提交进 Git；推送的是生成/验证脚本与证据，不是公开发布。
 
 通过项：清单定向单测、构建、脚本语法/差异检查、SHA 校验、空缓存 npm 安装、安装后 bin 的离线任务、安装后原生 helper 读取、安装目录 node-pty 的真实 TUI 就绪与 Ctrl+D 正常退出。只运行一个受影响安装/PTY 验证脚本（修正后复验），未运行全量测试或性能基准；没有修改产品 TypeScript。
 

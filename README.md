@@ -170,14 +170,16 @@ and `pi-tui` were replaced and removed in 2026-11; parity tests replay their
 recorded behaviour. Ogma runs its own agent loop and does not launch,
 embed or talk to the Pi coding agent.
 
-Ogma owns its workbench presentation: a single horizon above the editor,
-YOU/OGMA message labels, compact tool summaries, searchable menus and a
-persistent execution/permissions bar. `/tools` also expands results already
-loaded in the view. Menus show full selected-item descriptions with PgUp/PgDn;
-approval panels select **Deny** initially. The theme follows the terminal's
-light/dark background and honors `NO_COLOR`. Native and attached views share
-this presentation. See the [interface contract](docs/specs/tui-workbench.md) and
-[validation record](docs/validation/workbench-20261030.md).
+Ogma owns its workbench presentation: a top line with the workspace and
+branch, one column of messages, user messages marked with `›` and no role
+labels, tool calls folded into one row with a status mark, and a one-line
+status bar with the model and permission mode. Menus and approval panels take
+the composer's place above the status bar, under a single rule. `/tools` also
+expands results already loaded in the view. Menus show full selected-item
+descriptions with PgUp/PgDn; approval panels select **Deny** initially. The
+theme follows the terminal's light/dark background and honors `NO_COLOR`.
+Native and attached views share this presentation. See the
+[interface contract](docs/specs/tui-workbench.md).
 
 ## Optional integrations
 
@@ -202,12 +204,12 @@ For configured MCP servers, `/mcp` shows connection state, discovered tool count
 
 ## Validation
 
-Use the affected test path or filter once, for example `pnpm exec vitest run tests/session-search.test.ts`. Skip tests for documentation and pure styling. Full suites and benchmarks run only when explicitly needed. Correctness CI runs on pull requests and pushes to main; performance measurement is an explicit local command. See the [harness and performance guide](docs/harness-performance.md) for workloads, budgets and evidence limitations.
+Use the affected test path or filter once, for example `pnpm exec vitest run tests/session-search.test.ts`. Skip tests for documentation and pure styling. Full suites and benchmarks run only when explicitly needed. Correctness checks run locally with `pnpm ci:check`; performance measurement is an explicit local command. See the [harness and performance guide](docs/harness-performance.md) for workloads, budgets and evidence limitations.
 
 `pnpm test` runs the application suites in `tests/` with Vitest, then the release/build script checks with Node's test runner. Use `pnpm test:scripts` for the script checks alone. Generated acceptance workspaces under `artifacts/` are evidence, not application test suites.
 
 Read [validation status](docs/validation.md) for measured results and remaining acceptance checks. The core and TUI are implemented; remaining daily-use acceptance work is tracked in TODO.md.
 
-Source installation, macOS arm64 candidate tarballs (`pnpm release:pack` / `pnpm check:release`), upgrade/rollback precautions and isolated installation checks: [TUI installation guide](docs/install-release.md).
+Source installation, macOS arm64 candidate tarballs (`pnpm release:pack` / `pnpm check:release`, built only for a GitHub Release), upgrade/rollback precautions and isolated installation checks: [TUI installation guide](docs/install-release.md).
 
 Local preflight: `pnpm ci:check`. GitHub Actions are reserved for explicitly approved releases. See [local validation](docs/local-validation.md).

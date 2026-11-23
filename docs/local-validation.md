@@ -1,6 +1,6 @@
 # 本地预检与发版边界
 
-GitHub Actions 仅在用户明确确定发版时执行；日常检查在本地运行。
+GitHub Actions 仅在用户明确确定发版时执行；日常检查在本地运行。打包同样只在发版到 GitHub Release 时进行（2026-11-23 决定）：日常提交和 R1 验收不运行 `release:pack`、`release:cli`、`check:install`、`check:upgrade`。
 
 ## 命令
 

@@ -115,7 +115,7 @@ export function checkForgeSignatures(forge) {
   };
   for (const encoded of Object.values(malformed))
     rejects("sha256", digest, encoded);
-  // 1.4.2 restores the Buffer input accepted before the 1.4.1 PEM ReDoS fix.
+  // Since 1.4.2, PEM decoding accepts Buffer input again (1.4.1 dropped it).
   assert.deepEqual(
     forge.pem.decode(Buffer.from(publicPem)),
     forge.pem.decode(publicPem.toString()),

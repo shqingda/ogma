@@ -3,7 +3,7 @@ packages:
 minimumReleaseAge: 0
 overrides:
   # Official release replaces the temporary RSA backport and fixes canonical DER.
-  "node-forge": "1.4.2"
+  "node-forge": "1.4.4"
   # sandbox-runtime explicitly imports zod/v3, which is also shipped by Zod 4.
   "@anthropic-ai/sandbox-runtime>zod": "4.6.7"
 allowBuilds:

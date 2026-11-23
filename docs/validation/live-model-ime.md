@@ -1,5 +1,7 @@
 # 真实模型与物理终端验收 · 2026-10-21
 
+> 2026-11-23：本页引用的原始数据已删除。Git 历史（`98acb27` 及更早）保留这些文件。
+
 最新状态：源码 Runtime 基础闭环及[实际分发包订阅/恢复验收](live-release.md)通过。用户已确认第 1–4 项正常，并在 Ctrl+D 修复后确认第 5 项“草稿恢复正常”，见[五项物理终端记录](physical-terminal.md)。本记录不构成 release 批准。文末的旧百分比属于当时记录。
 
 ## 当前证据
@@ -41,8 +43,8 @@ node --import tsx scripts/check-live-model.mjs
 
 ## 本轮实测结果
 
-正常路径记录：[订阅模型报告](live-model-subscription.json)。2026-10-21T10:08:17Z 至 10:08:25Z，xai/grok-4.7 通过现有 OAuth 登录完成 5 次工具调用：read_file ×2、edit_file、shell、git_diff。全部无错误，run.end=completed。模型实际执行 `node --test sum.test.cjs` 成功，验收脚本再次独立运行同一测试；测试源码和 package.json 保持原样，只有 sum.cjs 改动，没有额外未跟踪文件。
+正常路径记录如下。2026-10-21T10:08:17Z 至 10:08:25Z，xai/grok-4.7 通过现有 OAuth 登录完成 5 次工具调用：read_file ×2、edit_file、shell、git_diff。全部无错误，run.end=completed。模型实际执行 `node --test sum.test.cjs` 成功，验收脚本再次独立运行同一测试；测试源码和 package.json 保持原样，只有 sum.cjs 改动，没有额外未跟踪文件。
 
-首次运行也完成闭环，但暴露了测试项目缺少 package.json 的问题：Node 向上查找父项目配置，被工作区沙箱正确拒绝。模型请求越权运行仍被拒绝，随后在测试目录补配置并成功执行测试。保留 [首次运行记录](live-model-recovery.json)，不将其包装为零错误路径。验收 fixture 现已包含自己的 package.json，并断言模型没有修改它；修正后再跑得到上述正常结果，没有放宽沙箱。
+首次运行也完成闭环，但暴露了测试项目缺少 package.json 的问题：Node 向上查找父项目配置，被工作区沙箱正确拒绝。模型请求越权运行仍被拒绝，随后在测试目录补配置并成功执行测试。首次运行不记作零错误路径。验收 fixture 现已包含自己的 package.json，并断言模型没有修改它；修正后再跑得到上述正常结果，没有放宽沙箱。
 
 报告中的 usage.cost 来自 provider catalog 的估计值，不是订阅账单或实际扣款。本轮验证的是源码 Runtime、实际 provider OAuth 和工作区工具闭环；不声称已完成打包 CLI 的订阅登录、实际终端 IME、真实断网/限流/取消/重启全场景或正式分发验收。

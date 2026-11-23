@@ -26,11 +26,11 @@ A fullscreen TUI for an 18–36 row terminal; keyboard-first navigation; approva
 
 ## Capabilities and Constraints
 
-Node 26.12.1+, pnpm 12.14.0, `rg`, and a C11 compiler are required to run from source. macOS is the initial supported host. No cloud execution, no central account, no cloud history backup. Command execution is sandboxed with no network by default. TypeScript and SQLite are implementation facts, not brand claims. No pricing, customer logos, benchmarks, or availability claims exist to reuse.
+Node 26.12.1+, pnpm 12.21.0, `rg`, and a C11 compiler are required to run from source. macOS is the initial supported host. No cloud execution, no central account, no cloud history backup. Command execution is sandboxed with no network by default. TypeScript and SQLite are implementation facts, not brand claims. No pricing, customer logos, benchmarks, or availability claims exist to reuse.
 
 ## Brand Commitments
 
-The name is _ogma_; the command is `ogma`, or `og` for short. The product was renamed from hikaro on 2026-11-11: the earlier red sun mark read too easily as a national flag. A first ogma identity written in Ogham strokes was retired on 2026-11-12 because nobody could read it without an explanation; it is archived in `brand/archive/`. The current identity is a heavy lowercase wordmark set in Bricolage Grotesque Bold, and a mark made of the command, `og`, in paper on a square of Ogma Blue `#2B5FA6`; the terminal accent uses Ogma Blue on light terminals and Night `#7AA8EA` on dark ones. The visual philosophy is in `brand/identity/philosophy.md` and the rules in `brand/identity/README.md`. Forbidden by the brief: circles, discs, suns, rays or flags; borrowed runic or Celtic symbols; abstract marks that need explaining; gradients, shadows or glow.
+The name is _ogma_; the command is `ogma`, or `og` for short. The product was renamed from hikaro on 2026-11-11: the earlier red sun mark read too easily as a national flag. A first ogma identity written in Ogham strokes was retired on 2026-11-12 because nobody could read it without an explanation; its files were removed on 2026-11-23 and stay in Git history. The current identity is a heavy lowercase wordmark set in Bricolage Grotesque Bold, and a mark made of the command, `og`, in paper on a square of Ogma Blue `#2B5FA6`; the terminal accent uses Ogma Blue on light terminals and Night `#7AA8EA` on dark ones. The visual philosophy is in `brand/identity/philosophy.md` and the rules in `brand/identity/README.md`. Forbidden by the brief: circles, discs, suns, rays or flags; borrowed runic or Celtic symbols; abstract marks that need explaining; gradients, shadows or glow.
 
 ## Evidence on Hand
 

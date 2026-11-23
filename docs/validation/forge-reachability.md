@@ -1,5 +1,7 @@
 # node-forge 可达性与候选修复（2026-10-21）
 
+> 2026-11-23：本页引用的原始数据已删除。Git 历史（`98acb27` 及更早）保留这些文件。
+
 > 后续状态：本记录中的“尚未修复”是当时结论。2026-10-21 后续已完成 Node 安全回移、上游兼容和分发安装验收，见 [当前记录](forge-backport.md)；原始 registry 告警仍保留。
 
 ## 当前边界
@@ -18,7 +20,7 @@ sandbox-runtime 0.0.79 的 sandbox-manager 静态导入 mitm-ca，后者导入 n
 
 上游 [PR #1152](https://github.com/digitalbazaar/forge/pull/1152)（ceba344，查询时未合并）在已有外层 DigestInfo 检查之外，检查内层 DigestAlgorithm 只包含 OID 与可选参数。这是有明确缺陷对应的校验补丁，不是改名版本、删除依赖或忽略公告。
 
-`node scripts/check-forge-fix.mjs` 只复制已安装 node-forge 1.4.0 到临时目录，对唯一匹配的源码位置应用候选条件。使用本地临时 RSA 测试密钥构造签名，验证 sha1/sha256/sha384/sha512 × 有/无 NULL 共 8 组：正常签名原版/候选都通过；额外嵌套字段的畸形签名原版接受，候选拒绝，Node crypto 对照也拒绝。[结果与源码哈希](forge-fix-evaluation.json)。这是解析缺陷回归，不声称完成无私钥伪造攻击验证，也不是完整密码学审计。
+`node scripts/check-forge-fix.mjs` 只复制已安装 node-forge 1.4.0 到临时目录，对唯一匹配的源码位置应用候选条件。使用本地临时 RSA 测试密钥构造签名，验证 sha1/sha256/sha384/sha512 × 有/无 NULL 共 8 组：正常签名原版/候选都通过；额外嵌套字段的畸形签名原版接受，候选拒绝，Node crypto 对照也拒绝。这是解析缺陷回归，不声称完成无私钥伪造攻击验证，也不是完整密码学审计。
 
 安全落地路径：优先采用上游正式修复；若必须先行回移，需固定来源和补丁哈希、补齐上游 RSA/证书兼容与异常 DER 回归、确保 pnpm 源码依赖和 npm 分发包使用同一修补内容，并独立核验安装后代码及行为。未完成这些前，不把孤立测试成功等同于生产修复；不得伪造版本让 audit 消失。当前没有改动生产依赖，release 仍阻断。
 

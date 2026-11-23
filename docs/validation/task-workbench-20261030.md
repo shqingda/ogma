@@ -1,5 +1,7 @@
 # Task workbench · 2026-10-30
 
+> 2026-11-23: the raw data this page cited was removed. Git history (`98acb27` and earlier) keeps it.
+
 Implementation: `90489d8`, following [the approved contract](../specs/task-workbench.md). No public release or push.
 
 ## Delivered
@@ -20,7 +22,7 @@ Existing performance gates passed sequentially on `90489d8`, without other build
 
 `pnpm check` was executed repeatedly. The remaining full-suite issue is the existing `foreground-process-boundary` natural-exit observation timing test: it passes alone but failed under full-suite load. Its original test, timeouts and assertions were restored; no skip, weakened gate or concurrency setting was introduced. Two completion fixtures were adjusted to give the editor actual focus, and passed their focused rerun. A completely green final full-suite run is **not** claimed.
 
-[Capture notes](task-workbench-20261030/CAPTURE-NOTES.md) distinguish the 24 production PTY captures from 90 component cases. Only representative images are retained. Capture records predate the final cosmetic cursor/neutral-color fixes. These are automated terminal-cell recordings, not manual IME/selection acceptance. The earlier Terminal access denial was respected; native IME candidate windows, physical mouse selection and terminal transparency remain unverified.
+The captures covered 24 production PTY runs and 90 component cases. Capture records predate the final cosmetic cursor/neutral-color fixes. These are automated terminal-cell recordings, not manual IME/selection acceptance. The earlier Terminal access denial was respected; native IME candidate windows, physical mouse selection and terminal transparency remain unverified.
 
 ## Work log
 

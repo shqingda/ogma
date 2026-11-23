@@ -51,12 +51,12 @@ main 最新代码提交为 `29de242`；`f86a688` 交付体验与性能计划（�
 - `409ff00` 用户消息首行带提示标记，Alt+↑/↓ 与 Ctrl+↑/↓ 恢复跳转（U9）；README 写明 Mac 键位、Terminal.app 键位映射与沙箱只限读写。
 - `1c76447` 第二批缺口补齐（G6–G20）。
 - `29de242` 发布恢复验收改为按两次 Ctrl+D（`f86a688` 起带草稿要按两次）。
+- 未提交（2026-11-23）：node-forge 1.4.4（重新生成发行文件证明）、pnpm 12.21.0、发版工作流的 `actions/download-artifact` v8.0.2；删除 `check.yml`、`docs/validation` 原始数据（`baseline-20261111/` 除外）与 `.gitignore` 过期条目；README 界面说明改为当前布局；按用户决定删除 `brand/archive` 与 `docs/history`。
 
 下一步：
 
 1. （已完成，2026-11-23）体验改动与 G1–G4 验收：Agent 用 PTY 代测，结果见 TODO.md 体验人工验收与 V4；发现的提示跳转缺陷已在 `409ff00` 修复。
-2. 重新打干净候选包（`pnpm release:pack`、`pnpm check:install`、`pnpm check:upgrade HEAD`），使候选包含上述提交。
-3. 用户用新候选包做 R1 真实账号验收：Kimi Code 登录、模型刷新、原生 PTC、回退与预算的真实调用。
+2. 用户用源码构建做 R1 真实账号验收：Kimi Code 登录、模型刷新、原生 PTC、回退与预算的真实调用。不打候选包；只有发版到 GitHub Release 时才打包。
 
 已知波动：`bench:stream:check` 在本机贴着 33 ms 线，HEAD 同样时过时不过；`bench:ux:check` 的普通模式 Ctrl+O p95 偶尔是两帧（约 25 ms，上限 19 ms），p50 与基线相同，是否退化未确认。
 
@@ -125,7 +125,7 @@ PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（2 项，2026-11-17 单独�
 3. （已完成，2026-11-17）干净打包 `d0269ab`：`artifacts/release/ogma-0.4.0-darwin-arm64.tgz`，SHA-256 `8b0d66f7b420da767c237f8dc4a3bf162ad337a10e9492473b34cddbb2b7011a`，`dirty: false`。`pnpm release:pack` 含类型检查、构建、164 个文件 1055 项测试、26 项脚本检查和 `check:release`；`pnpm check:install`、`pnpm check:upgrade HEAD` 通过。记录见 [candidate-20261117](../docs/validation/candidate-20261117.md)。同日 `ce4869b` 的脏包已替换。该包不含 M4b。
 4. 用户用候选包做 R1 真实账号验收。M4b 只在源码上用 PTY 测过，没有重跑全量，也没有重新打包。
 
-已放弃并从活动文档删除：云配置同步、公开商店、`--plain`、footprint/PSS 全矩阵、全异常矩阵、完整辅助技术专项。`docs/history`、`docs/validation` 中的历史提及未改（是否清理未确认）；`docs/specs/shared-memory-soak.md` 的 footprint/PSS 是现有 soak 基准的测量方法，保留。
+已放弃并从活动文档删除：云配置同步、公开商店、`--plain`、footprint/PSS 全矩阵、全异常矩阵、完整辅助技术专项。`docs/validation` 中的历史提及未改，`docs/history` 已于 2026-11-23 删除；`docs/specs/shared-memory-soak.md` 的 footprint/PSS 是现有 soak 基准的测量方法，保留。
 
 未验证 / 未确认：
 
@@ -175,7 +175,7 @@ PTY 实测 `tests/session-lazy-reclaim-pty.test.ts`（2 项，2026-11-17 单独�
 
 ## 2026-11-01 · 整理与打磨
 
-已在 main 本地分批提交，未推送。之前的切片见[历史记录](../docs/history/tasks-through-20261030.md)。
+已在 main 本地分批提交，未推送。之前的切片已于 2026-11-23 删除，Git 历史保留。
 
 - [x] 测试基建：`pnpm test` 先自动构建，PTY 测试单独串行。
 - [x] steer 改为不中断正在运行的工具，同批剩余调用跳过并配对结果。

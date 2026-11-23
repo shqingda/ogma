@@ -96,6 +96,6 @@ npm install --engine-strict --prefix "$HOME/.local/share/ogma-app" "./$package"
 
 `pnpm audit:release ARTIFACT.tgz` 检查包内生产锁及实际捆绑的 node-forge Node 实现，结果绑定 SHA；`release:pack` 在打包前和打包后均执行检查。无法取得有效审计结果、high/critical 公告或发行文件哈希不符都会阻断，没有安全回补或公告放行例外。
 
-node-forge 固定为官方 `1.4.2`，源码安装与 npm 候选包使用同一版本。原 `1.4.0` 回补及 `patches/` 已退役。官方 npm tarball 先核验 SHA-512，再记录 [发行文件证明](../scripts/security/node-forge-1.4.2.json)：49 个 Node 源文件、package.json、README 和许可证全部逐项校验。生产锁必须指向同一官方 tarball 和 integrity；额外副本、重复归档项、缺失或改写文件均会阻断。TUI 发行包只裁剪不用的 `dist/` 和 `flash/`，不修改 Node 源码，也不在 postinstall 打补丁。
+node-forge 固定为官方 `1.4.4`，源码安装与 npm 候选包使用同一版本。原 `1.4.0` 回补及 `patches/` 已退役。官方 npm tarball 先核验 SHA-512，再记录 [发行文件证明](../scripts/security/node-forge-1.4.4.json)：49 个 Node 源文件、package.json、README 和许可证全部逐项校验。生产锁必须指向同一官方 tarball 和 integrity；额外副本、重复归档项、缺失或改写文件均会阻断。TUI 发行包只裁剪不用的 `dist/` 和 `flash/`，不修改 Node 源码，也不在 postinstall 打补丁。
 
 安装验收从 sandbox-runtime 的实际依赖位置解析 forge，重复完整性校验；运行 8 组正常/额外嵌套字段签名回归、3 类非规范 DER 拒绝测试和 PEM Buffer 输入兼容测试。见 [官方版本迁移验收](validation/forge-official-20261030.md)。

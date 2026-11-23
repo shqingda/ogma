@@ -36,7 +36,7 @@ async function fixture(t) {
 
 test("official release proof covers the actual installed Node implementation and distribution", async (t) => {
   const { root, source } = await fixture(t);
-  assert.equal((await verifyForge(source)).version, "1.4.2");
+  assert.equal((await verifyForge(source)).version, "1.4.4");
   await assert.rejects(
     verifyForge(root, { distribution: true }),
     /browser\/Flash/,

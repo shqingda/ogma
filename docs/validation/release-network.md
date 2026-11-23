@@ -1,6 +1,8 @@
 # 分发包网络恢复验收 · 2026-10-21
 
-状态：通过。完整机器报告见 [JSON](release-network.json)。候选包 SHA-256 为 `a48ac1e7cb78dc8d1793d345cb21f33be50368826634f0821f5dac43da268e06`；基于 `997d25a`，包含 Ctrl+D 草稿修复。打包时工作树另有验收脚本/计划修改，因此 manifest 如实记录 dirty=true；这些脚本不进入发布包。
+> 2026-11-23：本页引用的原始数据已删除。Git 历史（`98acb27` 及更早）保留这些文件。
+
+状态：通过。候选包 SHA-256 为 `a48ac1e7cb78dc8d1793d345cb21f33be50368826634f0821f5dac43da268e06`；基于 `997d25a`，包含 Ctrl+D 草稿修复。打包时工作树另有验收脚本/计划修改，因此 manifest 如实记录 dirty=true；这些脚本不进入发布包。
 
 本轮唯一 E2E 是 `node --import tsx scripts/check-live-release.mjs artifacts/release/hikaro-0.1.0-darwin-arm64.tgz`。空缓存安装后，先复核上一轮订阅读改测、拒绝、取消和 SIGKILL 恢复，再执行下列场景。
 

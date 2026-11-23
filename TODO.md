@@ -1,6 +1,6 @@
 # Ogma 当前待办 · 2026-11-01
 
-本文件是唯一完整活动清单。[执行计划](tasks/plan.md)记录顺序与约束，[当前切片](tasks/todo.md)记录正在实施的工作。[历史记录](docs/history/todo-through-20261024.md)保留原勾选、构建 SHA 和验收范围，不再代表当前缺口。
+本文件是唯一完整活动清单。[执行计划](tasks/plan.md)记录顺序与约束，[当前切片](tasks/todo.md)记录正在实施的工作。2026-10-24 以前的历史清单已于 2026-11-23 删除，Git 历史保留。
 
 ## 固定边界
 
@@ -46,7 +46,7 @@
 
 ## 最终候选
 
-- [ ] R1 真实账号闭环。候选 `d0269ab`（`ogma-0.4.0`，工作区干净）已通过 `pnpm release:pack`（含 `check:release`）、`pnpm check:install`、`pnpm check:upgrade HEAD`，见[候选记录](docs/validation/candidate-20261117.md)。仍须用户用此包验收：Kimi Code 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。不得实测 Claude、Gemini；GitHub Copilot 已按用户决定移除。旧候选 `b675fc1` 见[2026-11-12 记录](docs/validation/candidate-20261112.md)；改名前的记录在[发布准备](docs/release-readiness.md)。
+- [ ] R1 真实账号闭环：用户用源码构建（`pnpm build`，然后 `pnpm start`）验收 Kimi Code 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。不打候选包：只有发版到 GitHub Release 时才打包（2026-11-23 决定，见 [PLAN](PLAN.md)）。不得实测 Claude、Gemini；GitHub Copilot 已按用户决定移除。上一个候选 `d0269ab` 见[2026-11-17 记录](docs/validation/candidate-20261117.md)；改名前的记录在[发布准备](docs/release-readiness.md)。
 - [x] B1 本地 `pnpm ci:check` 预检入口；Actions 仅在明确确定发版时使用。
 
 所有 GitHub Actions（含自动测试）仅在明确确定发版时执行。
@@ -67,7 +67,7 @@
 
 - [x] R1 代码改名：包名、命令 `ogma`/`og`、标识符、`OGMA_*` 环境变量、`~/.ogma`、钥匙串 `ogma.providers`、`.ogma-lock`、`.ogma/skills`；不兼容旧名。
 - [x] R2 安装、更新、发布脚本和 CI 指向 `shqingda/ogma`（GitHub 仓库由用户改名）。
-- [x] R3 文档、tutorial、CHANGELOG 改名；`docs/history` 与带日期的验证记录保留原名。
+- [x] R3 文档、tutorial、CHANGELOG 改名；带日期的验证记录保留原名（`docs/history` 已于 2026-11-23 删除）。
 - [x] R4 品牌重做：Bricolage 字标、`og` 蓝色方块标志、蓝色色板、品牌页、导出图、海报、设计理念；删除太阳标志与 Dusk 方案，欧甘版归档。
 - [x] R5 TUI 强调色改蓝（深色 Night、浅色 Ogma Blue），选中项蓝底白字；同步界面规范。
 - [x] R6 `pnpm check` 全量通过，`git grep -i hikaro` 只剩历史记录，隔离目录试装通过。

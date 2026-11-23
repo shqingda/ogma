@@ -1,5 +1,7 @@
 # Validation status
 
+> 2026-11-23: raw JSON reports, screenshots and capture scripts under `docs/validation/` were removed, except `baseline-20261111/`. The Markdown records keep the conclusions and SHAs. Git history (`98acb27` and earlier) keeps the raw files.
+
 ## Local shared task host and recoverable views
 
 The shared host uses authenticated Unix sockets. Local TUI recovery, durable intents, host restart, pending approvals and client identity replacement are covered by `tests/shared-host.test.ts`.
