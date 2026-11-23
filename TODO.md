@@ -46,7 +46,7 @@
 
 ## 最终候选
 
-- [ ] R1 真实账号闭环。候选 `d0269ab`（`ogma-0.4.0`，工作区干净）已通过 `pnpm release:pack`（含 `check:release`）、`pnpm check:install`、`pnpm check:upgrade HEAD`，见[候选记录](docs/validation/candidate-20261117.md)。仍须用户用此包验收：Kimi Code 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。不得实测 Claude、Gemini；GitHub Copilot 已按用户决定移除。旧候选 `b675fc1` 见[2026-11-12 记录](docs/validation/candidate-20261112.md)；改名前的记录在[发布准备](docs/release-readiness.md)。
+- [ ] R1 真实账号闭环。候选 `29de242`（`ogma-0.4.0`，工作区干净，含 G6–G20）已通过 `pnpm release:pack`（含 `check:release`）、`pnpm check:install`、`pnpm check:upgrade HEAD`，见[候选记录](docs/validation/candidate-20261123.md)。上一候选 `d0269ab` 见[2026-11-17 记录](docs/validation/candidate-20261117.md)。仍须用户用此包验收：Kimi Code 登录，模型刷新，原生 PTC、回退与预算的真实调用（均未验证）。不得实测 Claude、Gemini；GitHub Copilot 已按用户决定移除。旧候选 `b675fc1` 见[2026-11-12 记录](docs/validation/candidate-20261112.md)；改名前的记录在[发布准备](docs/release-readiness.md)。
 - [x] B1 本地 `pnpm ci:check` 预检入口；Actions 仅在明确确定发版时使用。
 
 所有 GitHub Actions（含自动测试）仅在明确确定发版时执行。
@@ -150,7 +150,7 @@ codemode
 
 第一批验证（2026-11-22，已提交为 `85b33a3`；随后 `216dde0` 精简斜杠命令、新增参数选项补全并在状态栏显示 Enter 模式，`9a168b0` 清理过期 `undici` overrides）：类型检查、构建、165 个文件 1094 项测试、26 项脚本检查全部通过。首轮全量有 1 项失败（`tests/pty.test.ts` 审批面板：`--home` 是工作区的上级目录，数据目录的禁写把工作区也关了），已修正为跳过包含工作区的拒绝路径，并加测试；重跑全量通过。网络白名单本机手动检查：允许 `registry.npmjs.org` 时 `curl` 返回 200，`example.com` 被代理拒绝（403），`/etc/hosts` 仍不可读。`bench:check` 与 HEAD 交替两轮：启动 p50 203.3/210.3 ms（HEAD）对 204.2/209.6 ms（改动后），无退化；p95 两边都高于 200 ms 参考线。`bench:ux:check` 失败项是 `standalone.sessionPicker.P95Ms`（约 25 ms，上限 19 ms），HEAD 同样失败（见 V3）；`standalone.resize.P95Ms` 首轮 16.3 ms 超限，之后 4 轮都通过。未验证：真实模型读到环境块后的行为。
 
-第二批（2026-11-23，用户要求一次做完 G6–G20；未提交）
+第二批（2026-11-23，用户要求一次做完 G6–G20；已提交为 `1c76447`）
 
 - [x] G6 `web_fetch`：新文件 `packages/tools/src/web-fetch.ts`。只收 http(s)，拒绝 URL 内账号密码；每次抓取经 `ctx.approve`；5 MB、30 s；同源重定向最多 5 次，跨源只报告不跟随；拒绝二进制类型；HTML 转文本并保留链接；`offset` 分页（默认 32000 字符，上限 100000）；结果头部标明内容不可信。计划模式可用。不接搜索服务。测试 `tests/web-fetch.test.ts` 7 项，全部用假 fetch，意外 URL 直接失败。
 - [x] G7 编辑工具：`edit_file` 支持 `replaceAll` 与 `edits`（最多 100 项，按顺序，全部成功才写入；重叠匹配按次数计）；`write_file` 覆盖已有文件时须本会话读过或写过当前版本（按 sha256 记录），或给出 `expected`。`tests/core.test.ts` 新增 2 项。
@@ -168,7 +168,7 @@ codemode
 - [x] G19 长会话回看：在较早的一页向下滚过底部时读入更新的一页，保持位置；仍最多保留 40 条。`/older`、`/newer`、`/latest` 移出补全，键入全名仍可用。`tests/tui-interactions.test.ts` 新增 1 项，`tests/tui-command-completion.test.ts` 已更新。
 - [x] G20 配置式 hooks：新文件 `packages/runtime/src/hooks.ts`；`tool.before` 退出码 2 阻止工具，`tool.after` 退出码 2 把 stderr 交给模型，`run.end` 后台运行；其他失败只作警告。只认用户自己的 `config.json`。测试 `tests/config-hooks.test.ts` 2 项。
 
-第二批验证（2026-11-23，未提交的工作区）：`pnpm check` 通过，即类型检查、构建、176 个文件 1131 项测试、26 项脚本检查。之后对 14 个新文件或改动文件做了 Prettier 格式化，重跑类型检查和受影响的 12 个测试文件（118 项），全部通过。未运行：基准测试（`bench:*`）。未验证：真实模型下的 `web_fetch`、图片与 PDF 读取、LSP 诊断、子 agent 角色；在 Zed 中使用 ACP。
+第二批验证（2026-11-23，提交前的工作区）：`pnpm check` 通过，即类型检查、构建、176 个文件 1131 项测试、26 项脚本检查。之后对 14 个新文件或改动文件做了 Prettier 格式化，重跑类型检查和受影响的 12 个测试文件（118 项），全部通过。未运行：基准测试（`bench:*`）。未验证：真实模型下的 `web_fetch`、图片与 PDF 读取、LSP 诊断、子 agent 角色；在 Zed 中使用 ACP。
 
 事件：2026-11-23 手动检查 `ogma mcp` 时，`--home` 被放在 `--` 之后，测试条目 `docs` 写进了用户真实的 `~/.ogma/config.json`。已删除该条目，当时文件为 `{}`（与没有该文件的行为相同）；之后的检查都在临时目录中进行。用户之后自行清空了 `~/.ogma`。
 
