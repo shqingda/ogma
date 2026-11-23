@@ -84,7 +84,9 @@ it("lists everyday commands on a bare slash and low-frequency ones once a prefix
   expect(await names("  /")).toEqual(bare);
   expect(await names("/th")).toContain("thinking");
   expect(await names("/resu")).toContain("resume");
-  expect(await names("/old")).toContain("older");
+  // Scrolling pages history; /older, /newer and /latest stay typed aliases only.
+  expect(await names("/old")).not.toContain("older");
+  expect(await names("/lat")).not.toContain("latest");
   expect(await names("/to")).toContain("tools");
   expect(await names("/sto")).toContain("storage");
   // /steer and /questions stay dispatchable via /help, but do not appear in completion.

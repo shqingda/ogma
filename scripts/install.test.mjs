@@ -94,5 +94,18 @@ test(
       versionOf(join(home, "installed/previous/bin/ogma")),
       "ogma 1.0.0",
     );
+    // ripgrep is not bundled: say how to get it, and stay quiet when it is there.
+    const fakeRg = join(home, "tools");
+    await mkdir(fakeRg);
+    await writeFile(join(fakeRg, "rg"), "#!/bin/sh\n", { mode: 0o755 });
+    const system = "/usr/bin:/bin:/usr/sbin:/sbin";
+    const run = (PATH) =>
+      execFileSync("sh", [installer], {
+        env: { ...env, PATH },
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+    assert.match(run(system), /needs ripgrep \(rg\).*brew install ripgrep/);
+    assert.doesNotMatch(run(`${fakeRg}:${system}`), /ripgrep/);
   },
 );

@@ -670,7 +670,33 @@ const handlers = {
       .all(...args, Math.min(limit, 100), offset)
       .map(decodeSession);
   },
-  deriveSession({ id, childId, summary, publication, cancellation }) {
+  /** User messages, newest first, as places a branch can start from. */
+  userPrompts({ sessionId, limit = 200 }) {
+    return prepare(
+      "SELECT seq,substr(json_extract(data,'$.message.text'),1,500) AS text,json_extract(data,'$.message.timestamp') AS timestamp FROM events WHERE sessionId=? AND type='message' AND json_extract(data,'$.message.role')='user' ORDER BY seq DESC LIMIT ?",
+    )
+      .all(sessionId, Math.max(1, Math.min(Number(limit) || 200, 500)))
+      .map((row) => ({
+        seq: row.seq,
+        text: String(row.text ?? ""),
+        timestamp: row.timestamp ?? undefined,
+      }));
+  },
+  deriveSession({
+    id,
+    childId,
+    summary,
+    publication,
+    cancellation,
+    beforeSeq,
+  }) {
+    if (
+      beforeSeq !== undefined &&
+      (summary !== undefined ||
+        !Number.isSafeInteger(beforeSeq) ||
+        beforeSeq < 1)
+    )
+      throw Error("Invalid branch point");
     if (
       childId !== undefined &&
       (typeof childId !== "string" ||
@@ -710,8 +736,8 @@ const handlers = {
       });
       if (summary === undefined) {
         prepare(
-          "INSERT INTO events(sessionId,type,data,timestamp) SELECT ?,type,data,timestamp FROM events WHERE sessionId=? AND type='message' ORDER BY seq",
-        ).run(target.id, id);
+          "INSERT INTO events(sessionId,type,data,timestamp) SELECT ?,type,data,timestamp FROM events WHERE sessionId=? AND type='message' AND seq<? ORDER BY seq",
+        ).run(target.id, id, beforeSeq ?? Number.MAX_SAFE_INTEGER);
       } else {
         const timestamp = Date.now();
         const append = prepare(

@@ -115,6 +115,39 @@ async function readIndex(
   return { plugins, problems };
 }
 
+/** Shown while config.json lists no index: Ogma has no central market to fall back on. */
+export function setupGuide(home: string) {
+  const skill = {
+    name: "review-notes",
+    kind: "skill",
+    version: "1.0.0",
+    description: "What this skill does",
+    source: {
+      git: "https://github.com/OWNER/REPO.git",
+      ref: "v1.0.0",
+      path: "skills/review-notes",
+    },
+  };
+  const mcp = {
+    name: "docs-server",
+    kind: "mcp",
+    version: "1.0.0",
+    description: "What this server does",
+    server: { command: "npx", args: ["-y", "PACKAGE@1.0.0"] },
+  };
+  return [
+    "No market index is configured. Ogma has no central market: an index is a JSON file that you choose to trust.",
+    "",
+    `1. List one or more indexes in ${join(home, "config.json")} (https URL or local path):`,
+    '   { "market": { "indexes": ["https://example.com/ogma/index.json", "~/ogma-index.json"] } }',
+    "2. An index lists skills (pinned to a git tag or commit) and MCP servers:",
+    `   { "plugins": [${JSON.stringify(skill)}, ${JSON.stringify(mcp)}] }`,
+    "3. Search with /market QUERY, then install with /market install NAME --trusted.",
+    "",
+    "Ogma reads config.json again on every /market command. Read a plugin's source before you install it: it runs with your permissions.",
+  ].join("\n");
+}
+
 function git(args: string[], cwd: string, signal: AbortSignal) {
   return new Promise<void>((done, fail) =>
     execFile(
@@ -231,10 +264,7 @@ export class Market {
 
   private async search(query: string) {
     const { indexes, entries, problems } = await this.entries();
-    if (!indexes.length)
-      return {
-        text: 'No market index. Add one to ~/.ogma/config.json: { "market": { "indexes": ["https://…/index.json"] } }',
-      };
+    if (!indexes.length) return { text: setupGuide(this.home) };
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const state = await this.installed();
     const matches = entries.filter((item) =>

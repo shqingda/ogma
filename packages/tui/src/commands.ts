@@ -89,9 +89,11 @@ export const commandSpecs = [
   },
   {
     name: "fork",
-    description: "Branch this conversation",
+    usage: "[all]",
+    description: "Branch this conversation from a message you choose",
     group: "Session",
     modes: local,
+    options: [{ value: "all", description: "Branch with every message" }],
   },
   {
     name: "compact",
@@ -130,6 +132,19 @@ export const commandSpecs = [
     description: "Request cancellation of a plugin execution",
     group: "Host",
     modes: ["attached"],
+  },
+  {
+    name: "init",
+    description: "Draft AGENTS.md instructions for this repository",
+    group: "Work",
+    modes: local,
+  },
+  {
+    name: "review",
+    usage: "[BRANCH]",
+    description: "Review uncommitted changes, or all changes since BRANCH",
+    group: "Work",
+    modes: local,
   },
   {
     name: "plan",
@@ -363,6 +378,10 @@ const hiddenFromCompletion = new Set<string>([
   "exit",
   "steer",
   "questions",
+  // Scrolling pages the transcript; these stay as typed aliases.
+  "older",
+  "newer",
+  "latest",
 ]);
 // Low-frequency commands: a bare "/" leaves them out to keep the list short;
 // they match once a prefix is typed, and Ctrl+P and /help list them.
@@ -379,9 +398,6 @@ const typedOnly = new Set<string>([
   "speed",
   "storage",
   "tools",
-  "older",
-  "newer",
-  "latest",
   "read",
 ]);
 

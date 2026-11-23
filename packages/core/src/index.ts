@@ -1204,6 +1204,7 @@ export class Agent implements AgentBackend {
       cwd: this.options.session.cwd,
       outputDirectory: this.options.outputDirectory,
       readonlyResources: this.options.readonlyResources,
+      supportsImages: this.options.provider.supportsImages,
       sessionId: this.options.session.id,
       signal,
       callId,

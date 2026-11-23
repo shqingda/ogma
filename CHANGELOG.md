@@ -2,11 +2,27 @@
 
 ## Unreleased
 
+- `web_fetch` reads one http(s) URL and returns its text (HTML as readable text with links). Each fetch asks for approval; 5 MB, 30 s and 5 same-origin redirects at most; a redirect to another origin is reported, not followed. There is no web search.
+- `edit_file` takes several edits in one call (`edits`, applied in order, all or nothing) and `replaceAll`. `write_file` no longer needs the whole old text to replace a file: the session must have read or written its current version, so a file that changed since is not overwritten.
+- `read_file` reads images for models that accept them and the text of PDFs, page by page.
+- With `lspServers` configured, `write_file` and `edit_file` report the language server's errors and warnings for the file they changed.
+- `/init` asks the model to draft `AGENTS.md` from the repository. `/review [BRANCH]` reviews the uncommitted changes, or everything since the branch left `BRANCH`, without editing.
+- `/fork` lists your prompts: pick one to branch the conversation before it, with that prompt in the composer to edit and resend. `/fork all` (or **Whole conversation**) copies everything, as before.
+- Prompt templates: `~/.ogma/prompts/NAME.md` and `.ogma/prompts/NAME.md` become `/NAME` commands, with `$ARGUMENTS` and `$1`–`$9`.
+- Subagent roles: `~/.ogma/agents/NAME.md` and `.ogma/agents/NAME.md` give a child its instructions, model and tool limit. A `subagent` call may also choose `model` and `tools`, but cannot widen a role's tools.
+- `-p … --json` prints the session and then every event of the run as JSON lines; the exit code is 1 when the run fails.
+- `ogma --acp`: the Agent Client Protocol on stdio, so editors such as Zed can drive Ogma, with Ogma's approvals shown as the editor's permission requests.
+- `~/.ogma/keybindings.json` rebinds editor, list and conversation keys. `ogma mcp add|list|remove` edits `mcpServers` without opening `config.json`.
+- `hooks` in `config.json` runs commands on `tool.before` (exit code 2 blocks the tool), `tool.after` (exit code 2 sends feedback to the model) and `run.end`.
+- `/market` without an index shows how to set one up. The installer and Ogma's startup say when `rg` is missing and how to install it.
+- Long sessions: scrolling past the bottom of a loaded older page now reads the next newer page in place, as scrolling past the top already read the older one.
+- `/older`, `/newer` and `/latest` no longer appear in completion, since scrolling pages the conversation; typed in full they still work, and Ctrl+P and `/help` list them.
+
 - The system prompt states the local date, the platform, the Git branch read at startup and what the command sandbox allows, so the model no longer has to discover the sandbox by failing. It is built when an Agent starts or resources reload, not per turn.
 - Instructions are layered: `~/.ogma/AGENTS.md` (the Ogma home), then `AGENTS.md` in each directory from the Git root down to the workspace, with `CLAUDE.md` read where a directory has no `AGENTS.md`, then `.ogma/AGENTS.md`. The most specific files keep their text when the 32,000-character budget runs out. Starting in a subdirectory now picks up the repository's root instructions.
 - `sandbox` in `~/.ogma/config.json`: `allowRead`, `allowWrite` and `allowedDomains` widen the macOS command sandbox for toolchains, caches and package registries; allowed domains also open the system TLS settings in `/etc/ssl`. Credential directories (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gh`, `~/Library/Keychains` and others) and the Ogma home stay closed even inside an allowed path; `.git` stays read-only. `/status` shows the additions.
 - The bell setting is now **Attention bell**: besides a finished run it rings when a run fails, an approval is requested (also in a background session) or the agent asks a question. Stopping a run does not ring. It stays off by default.
-- Slash completion on a bare `/` lists everyday commands only. Low-frequency ones (`/resume`, `/delete`, `/rename`, `/close`, `/plugin-stop`, `/attach`, `/paste-image`, `/context-window`, `/thinking`, `/speed`, `/storage`, `/tools`, `/older`, `/newer`, `/latest`, `/read`) still complete once you type a prefix such as `/th`; `/login`, `/logout`, `/exit`, `/steer` and `/questions` stay out of completion, while Ctrl+P and `/help` list every command.
+- Slash completion on a bare `/` lists everyday commands only. Low-frequency ones (`/resume`, `/delete`, `/rename`, `/close`, `/plugin-stop`, `/attach`, `/paste-image`, `/context-window`, `/thinking`, `/speed`, `/storage`, `/tools`, `/read`) still complete once you type a prefix such as `/th`; `/login`, `/logout`, `/exit`, `/steer` and `/questions` stay out of completion, while Ctrl+P and `/help` list every command.
 - Slash commands with predefined choices (`/plan`, `/tasks`, `/context-window`, `/thinking`, `/speed`, `/permissions`, `/market`) now provide argument option completions, triggered automatically after completing a command or typing a space after it.
 - Removed `/follow`: use `/settings` to toggle whether Enter steers or queues while a run is active; the status bar now shows `Enter: steer` or `Enter: queue`.
 - Documentation: `--models` lists the built-in model table, approvals describe all three choices, and manual terminal acceptance is recorded as done.

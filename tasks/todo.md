@@ -23,6 +23,15 @@
 - [x] `216dde0`：移除 `/follow`（改为在 `/settings` 切换运行中 Enter 是插话还是排队，状态栏显示 `Enter: steer` 或 `Enter: queue`）；为 `/plan`、`/tasks`、`/context-window`、`/thinking`、`/speed`、`/permissions`、`/market` 增加参数选项补全（`options` + `getArgumentCompletions`），`packages/tui/src/editor/editor.ts` 在选中斜杠命令或命令后输入空格时自动触发选项补全。
 - [x] `9a168b0`：从 `pnpm-workspace.yaml` 与 `pnpm-lock.yaml` 移除过期的 `undici` overrides。
 
+## 2026-11-23 · 缺口补齐第二批（未提交）
+
+用户要求一次做完 G6–G20。逐项实现与测试记在 TODO.md「第二批」。与计划不同的地方：
+
+- `/older`、`/newer`、`/latest` 从 `typedOnly` 移到 `hiddenFromCompletion`：滚动已能翻页，补全里不再列出；键入全名仍可用。
+- ACP 不提供 `session/load`，也不连接客户端传来的 MCP 服务器；Ogma 只用自己 `config.json` 里的服务器。
+- PDF 文本用 macOS 自带的 PDFKit（经 `/usr/bin/osascript`），没有新增第三方库。
+- LSP 启动审批单独成项（`lsp_start`），不借用 `write_file` 的审批。
+
 ## 2026-11-23 · 当前状态
 
 main 最新代码提交为 `409ff00`；`f86a688` 交付体验与性能计划（阶段 0–8，见 TODO.md「体验与性能（2026-11-21 起）」），其后提交补齐了计划外三项、第一批缺口、斜杠补全、工作区配置清理与提示跳转修复。

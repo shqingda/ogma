@@ -987,6 +987,90 @@ it("reads earlier messages in place when the transcript reaches the top", async 
   }
 });
 
+it("reads the page after an earlier page when the transcript reaches its end", async () => {
+  const tui = new TuiAltScreen(terminalStub);
+  vi.spyOn(tui, "requestRender").mockImplementation(() => {});
+  // A stored session of 60 messages, paged 20 at a time like messagePage.
+  const stored = Array.from({ length: 60 }, (_, i) => ({
+    seq: i + 1,
+    message: { role: "user" as const, text: `message ${i + 1}`, timestamp: i },
+  }));
+  const page = (rows: typeof stored) => ({
+    messages: rows.map((r) => r.message),
+    seqs: rows.map((r) => r.seq),
+    hasOlder: rows[0]!.seq > 1,
+    hasNewer: rows.at(-1)!.seq < 60,
+  });
+  const onHistory = vi.fn(async (direction: string, anchor?: number) =>
+    direction === "older"
+      ? page(stored.filter((r) => r.seq < anchor!).slice(-20))
+      : direction === "newer"
+        ? page(stored.filter((r) => r.seq > anchor!).slice(0, 20))
+        : page(stored.slice(-20)),
+  );
+  const view = new OgmaView(tui, {
+    cwd: "/tmp",
+    model: "test",
+    onPrompt: async () => {},
+    onCommand: async () => {},
+    onExit: () => {},
+    onHistory,
+  });
+  const numbers = () =>
+    [
+      ...stripVTControlCharacters(view.content.render(80).join("\n")).matchAll(
+        /message (\d+)\b/g,
+      ),
+    ].map((m) => Number(m[1]));
+  const height = () => view.content.render(80).length;
+  const layout = () => {
+    view.scroll.getContentWidth(80);
+    view.scroll.updateLayout(height(), 10, () => {});
+  };
+  try {
+    view.showMessages(
+      page(stored.slice(-20)).messages,
+      page(stored.slice(-20)),
+    );
+    layout();
+    for (const before of [41, 21]) {
+      view.scroll.scrollToStart();
+      layout();
+      await vi.waitFor(() =>
+        expect(onHistory).toHaveBeenCalledWith("older", before),
+      );
+      await vi.waitFor(() => expect(numbers()[0]).toBe(before - 20));
+      layout();
+    }
+    // Forty stay loaded: the newest were dropped, so there is a newer page.
+    expect(numbers()).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
+    view.scroll.scrollToEnd();
+    layout();
+    await vi.waitFor(() => expect(onHistory).toHaveBeenCalledWith("newer", 40));
+    await vi.waitFor(() => expect(numbers().at(-1)).toBe(60));
+    // No message twice, in order; the oldest were dropped instead.
+    expect(numbers()).toEqual(Array.from({ length: 40 }, (_, i) => i + 21));
+    // The lines that were at the end stay in view instead of jumping to the new end.
+    layout();
+    expect(view.scroll.isFollowingEnd).toBe(false);
+    const top = view.scroll.scrollTop;
+    const lines = stripVTControlCharacters(
+      view.content
+        .render(80)
+        .slice(top, top + 10)
+        .join("\n"),
+    );
+    expect(lines).toContain("message 40");
+    // At the latest page, reaching the end reads nothing more.
+    view.scroll.scrollToEnd();
+    layout();
+    await new Promise((done) => setTimeout(done, 10));
+    expect(onHistory).toHaveBeenCalledTimes(3);
+  } finally {
+    view.dispose();
+  }
+});
+
 it("releases a hidden transcript but keeps the draft", () => {
   const tui = new TuiAltScreen(terminalStub);
   vi.spyOn(tui, "requestRender").mockImplementation(() => {});

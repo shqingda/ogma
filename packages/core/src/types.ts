@@ -111,6 +111,8 @@ export interface ToolContext {
   checkpoint?(): Promise<void>;
   readonlyResources?: readonly string[];
   outputDirectory?: string;
+  /** Whether the current model accepts images; undefined when unknown. */
+  supportsImages?: boolean;
   cwd: string;
   sessionId: string;
   signal: AbortSignal;

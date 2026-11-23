@@ -31,5 +31,12 @@
     "allowedDomains": ["registry.npmjs.org"]
   },
   "fallback": [],
+  "hooks": [
+    {
+      "event": "tool.before",
+      "matcher": "write_file|edit_file",
+      "command": "./scripts/ogma-check.sh"
+    }
+  ],
   "plugins": []
 }

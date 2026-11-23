@@ -39,6 +39,7 @@ const cliOptions = {
   help: { type: "boolean", short: "h" },
   demo: { type: "boolean" },
   rpc: { type: "boolean" },
+  acp: { type: "boolean" },
   models: { type: "boolean" },
   export: { type: "boolean" },
   trust: { type: "boolean" },
@@ -54,6 +55,7 @@ const cliOptions = {
   new: { type: "boolean" },
   prompt: { type: "string", short: "p" },
   "prompt-file": { type: "string" },
+  json: { type: "boolean" },
 } as const;
 async function withInterrupt(run: (signal: AbortSignal) => Promise<void>) {
   const controller = new AbortController();
@@ -74,6 +76,11 @@ async function withInterrupt(run: (signal: AbortSignal) => Promise<void>) {
   }
 }
 async function main() {
+  if (cliArgs[0] === "mcp") {
+    const { mcpCommand } = await import("./mcp-command.ts");
+    console.log(await mcpCommand(cliArgs.slice(1)));
+    return;
+  }
   if (cliArgs[0] === "sessions") {
     const { listSavedSessions } = await import("./saved-sessions.ts");
     return listSavedSessions(cliArgs.slice(1));
@@ -81,7 +88,7 @@ async function main() {
   const { values } = parseArgs({ args: cliArgs, options: cliOptions });
   if (values.help) {
     console.log(
-      `ogma — independent coding agent\n\nUsage: ogma [--demo] [--provider anthropic --model MODEL]\n       ogma sessions [QUERY] [--cwd PATH] [--offset N] [--all] [--json]\n       ogma update [--check | --previous-path] | --version (-v)   (og is the same command)\n  --trust             Allow file edits inside this workspace\n  --prompt, -p TEXT   Run once and print the response\n  --prompt-file FILE  Read a UTF-8 workspace prompt (use - for stdin)\n  --host              Run a persistent shared task host\n  --attach            Attach this TUI to the shared host\n  --client-id ID      Stable attached TUI identity (default: main)\n  --rpc               JSONL protocol over stdin/stdout\n  --models            List provider/model identifiers\n  --export            Export the last opened session or --session ID and print its Markdown path\n  --session ID        Resume a saved session\n  --continue, -c      Resume last opened session (default in TUI)\n  --new               Start a new interactive session\n  --base-url URL      OpenAI-compatible endpoint\n  --endpoint-key-env NAME  Save this environment key for the exact --base-url\n  --endpoint-capabilities JSON  Declare contextWindow, maxOutputTokens, images, reasoning\n  --cwd PATH          Workspace (defaults to current directory)\n  --home PATH         Data directory (defaults to ~/.ogma)\n\nAPI keys use provider environment variables. Interactive /permissions controls workspace approval mode.\nUse --demo to try the UI without credentials.`,
+      `ogma — independent coding agent\n\nUsage: ogma [--demo] [--provider anthropic --model MODEL]\n       ogma sessions [QUERY] [--cwd PATH] [--offset N] [--all] [--json]\n       ogma mcp add|list|remove   (ogma mcp help)\n       ogma update [--check | --previous-path] | --version (-v)   (og is the same command)\n  --trust             Allow file edits inside this workspace\n  --prompt, -p TEXT   Run once and print the response\n  --prompt-file FILE  Read a UTF-8 workspace prompt (use - for stdin)\n  --json              With --prompt or --prompt-file, print every event as one JSON line\n  --host              Run a persistent shared task host\n  --attach            Attach this TUI to the shared host\n  --client-id ID      Stable attached TUI identity (default: main)\n  --rpc               JSONL protocol over stdin/stdout\n  --acp               Agent Client Protocol over stdin/stdout, for editors such as Zed\n  --models            List provider/model identifiers\n  --export            Export the last opened session or --session ID and print its Markdown path\n  --session ID        Resume a saved session\n  --continue, -c      Resume last opened session (default in TUI)\n  --new               Start a new interactive session\n  --base-url URL      OpenAI-compatible endpoint\n  --endpoint-key-env NAME  Save this environment key for the exact --base-url\n  --endpoint-capabilities JSON  Declare contextWindow, maxOutputTokens, images, reasoning\n  --cwd PATH          Workspace (defaults to current directory)\n  --home PATH         Data directory (defaults to ~/.ogma)\n\nAPI keys use provider environment variables. Interactive /permissions controls workspace approval mode.\nUse --demo to try the UI without credentials.`,
     );
     return;
   }
@@ -89,17 +96,25 @@ async function main() {
   const oneShot = values.prompt !== undefined || promptFile !== undefined;
   if (values.prompt !== undefined && promptFile !== undefined)
     throw Error("Choose either --prompt or --prompt-file");
+  if (values.json && !oneShot)
+    throw Error("--json requires --prompt or --prompt-file");
   const modes = [
     values.host,
     values.attach,
     values.rpc,
+    values.acp,
     values.models,
     oneShot,
   ];
   if (modes.filter(Boolean).length > 1)
     throw Error(
-      "Choose one mode: --host, --attach, --rpc, --models, or a one-shot prompt",
+      "Choose one mode: --host, --attach, --rpc, --acp, --models, or a one-shot prompt",
     );
+  if (
+    values.acp &&
+    (values.session !== undefined || values.continue || values.new)
+  )
+    throw Error("--acp starts a new session for each client session/new");
   if (values.session !== undefined && !values.session.trim())
     throw Error("--session requires a non-empty session ID");
   if (
@@ -152,6 +167,7 @@ async function main() {
   if (
     !oneShot &&
     !values.rpc &&
+    !values.acp &&
     !values.host &&
     (!process.stdin.isTTY || !process.stdout.isTTY)
   ) {
@@ -227,6 +243,12 @@ async function main() {
     await (await import("./rpc.ts")).serveRpc(options);
     return;
   }
+  if (values.acp) {
+    // ACP owns stdout: anything else that prints goes to stderr.
+    console.log = console.info = console.debug = console.error;
+    await (await import("./acp.ts")).serveAcp(options);
+    return;
+  }
   const { Runtime } = await import("../../../packages/runtime/src/index.ts");
   if (prompt !== undefined) {
     const runtime = await Runtime.open({
@@ -240,25 +262,60 @@ async function main() {
         baseUrl: options.baseUrl,
         endpointCapabilities,
       });
+      const { ripgrepNotice } = await import("./requirements.ts");
+      const missing = await ripgrepNotice();
+      if (missing) process.stderr.write(`ogma: ${missing}\n`);
       const agent = await runtime.agent(session);
-      agent.subscribe((e) => {
-        if (e.type === "text.delta") process.stdout.write(String(e.data.text));
-        if (e.type === "tool.end" && (e.data.result as any)?.isError)
-          process.stderr.write(`${(e.data.result as any).text}\n`);
+      let failed = false;
+      // A reader such as `head` may close the pipe early; stop the run instead of crashing.
+      let closed = false;
+      const write = (text: string) => {
+        if (!closed) process.stdout.write(text);
+      };
+      process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE") throw error;
+        closed = true;
+        agent.cancel(true);
       });
+      if (values.json) {
+        // One event per line, as the session records it; the first line names the session.
+        const line = (value: unknown) => write(JSON.stringify(value) + "\n");
+        line({
+          type: "session",
+          sessionId: session.id,
+          cwd: session.cwd,
+          model: session.modelSelection
+            ? `${session.modelSelection.provider}/${session.modelSelection.model}`
+            : undefined,
+        });
+        agent.subscribe((e) => {
+          if (e.type === "run.end" && e.data.status === "failed") failed = true;
+          line(e);
+        });
+      } else
+        agent.subscribe((e) => {
+          if (e.type === "text.delta") write(String(e.data.text));
+          if (e.type === "tool.end" && (e.data.result as any)?.isError)
+            process.stderr.write(`${(e.data.result as any).text}\n`);
+        });
       const prepared = await runtime.preparePrompt(session, prompt, signal);
       await runtime.store.rememberSession(session.id);
       signal.throwIfAborted();
       signal.addEventListener("abort", () => agent.cancel(true), {
         once: true,
       });
-      await agent.prompt(
-        prepared.text,
-        prepared.images,
-        undefined,
-        prepared.files,
-      );
-      process.stdout.write("\n");
+      try {
+        await agent.prompt(
+          prepared.text,
+          prepared.images,
+          undefined,
+          prepared.files,
+        );
+      } catch (error) {
+        if (!closed) throw error;
+      }
+      if (!values.json) write("\n");
+      if (failed) process.exitCode = 1;
     }).finally(() => runtime.close());
   }
   const { nativeTui } = await import("./native-tui.ts");

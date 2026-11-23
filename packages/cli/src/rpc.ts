@@ -754,11 +754,18 @@ export async function serveRpc(
         case "session.resume":
           result = publicSession(await bind(scope, state, await selected()));
           break;
+        case "session.forkPoints":
+          result = { points: await runtime.forkPoints(await selected()) };
+          break;
         case "session.fork": {
           const session = await selected();
           if ((await runtime.agent(session)).busy)
             throw Error("Stop the run before forking");
-          const next = await runtime.fork(session);
+          const beforeSeq =
+            p.beforeSeq === undefined ? undefined : integer(p.beforeSeq, 1);
+          if (beforeSeq !== undefined && beforeSeq < 1)
+            throw Error("Invalid branch point");
+          const next = await runtime.fork(session, beforeSeq);
           if (shared)
             await runtime.store.setSessionAccess(
               runtime.options.cwd,

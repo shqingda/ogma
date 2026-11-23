@@ -150,23 +150,27 @@ codemode
 
 第一批验证（2026-11-22，已提交为 `85b33a3`；随后 `216dde0` 精简斜杠命令、新增参数选项补全并在状态栏显示 Enter 模式，`9a168b0` 清理过期 `undici` overrides）：类型检查、构建、165 个文件 1094 项测试、26 项脚本检查全部通过。首轮全量有 1 项失败（`tests/pty.test.ts` 审批面板：`--home` 是工作区的上级目录，数据目录的禁写把工作区也关了），已修正为跳过包含工作区的拒绝路径，并加测试；重跑全量通过。网络白名单本机手动检查：允许 `registry.npmjs.org` 时 `curl` 返回 200，`example.com` 被代理拒绝（403），`/etc/hosts` 仍不可读。`bench:check` 与 HEAD 交替两轮：启动 p50 203.3/210.3 ms（HEAD）对 204.2/209.6 ms（改动后），无退化；p95 两边都高于 200 ms 参考线。`bench:ux:check` 失败项是 `standalone.sessionPicker.P95Ms`（约 25 ms，上限 19 ms），HEAD 同样失败（见 V3）；`standalone.resize.P95Ms` 首轮 16.3 ms 超限，之后 4 轮都通过。未验证：真实模型读到环境块后的行为。
 
-后续（未排期，按影响排序）
+第二批（2026-11-23，用户要求一次做完 G6–G20；未提交）
 
-- [ ] G6 `web_fetch`：抓取指定 http(s) URL，HTML 转文本，有大小与超时上限，按权限模式审批；不接搜索服务。
-- [ ] G7 编辑工具：`edit_file` 一次多处替换与 `replaceAll`；`write_file` 覆盖已有文件时改为校验本会话读过或写过的版本，不再要求传完整旧内容。
-- [ ] G8 `read_file` 读图片（按 provider 图片能力）和 PDF 文本。
-- [ ] G9 配置了 `lspServers` 时，编辑后自动返回该文件的诊断。
-- [ ] G10 `/init` 生成 AGENTS.md 草稿；`/review` 审查未提交改动或与指定分支的差异。
-- [ ] G11 选分叉点：从指定消息分叉或重来。
-- [ ] G12 自定义斜杠命令：`~/.ogma/prompts`、`.ogma/prompts` 下的 Markdown 模板。
-- [ ] G13 子 agent 可选模型、工具范围和角色定义。
-- [ ] G14 无头模式结构化输出：`-p --json` 输出事件流。
-- [ ] G15 ACP：在编辑器中使用 Ogma。
-- [ ] G16 用户键位配置文件；集成配置的命令（例如 `ogma mcp add`），不再只能手改 `config.json`。
-- [ ] G17 `/market` 没有索引时给出配置引导。
-- [ ] G18 安装和启动时检查 `rg`，缺失时写出安装命令。
-- [ ] G19 长会话回看：整合 40 条转录上限与 `/older`、`/newer`、`/latest`、`/read` 分页。
-- [ ] G20 配置式 hooks：在 `config.json` 中声明由事件触发的命令（现有只有进程内插件 `onEvent`）。
+- [x] G6 `web_fetch`：新文件 `packages/tools/src/web-fetch.ts`。只收 http(s)，拒绝 URL 内账号密码；每次抓取经 `ctx.approve`；5 MB、30 s；同源重定向最多 5 次，跨源只报告不跟随；拒绝二进制类型；HTML 转文本并保留链接；`offset` 分页（默认 32000 字符，上限 100000）；结果头部标明内容不可信。计划模式可用。不接搜索服务。测试 `tests/web-fetch.test.ts` 7 项，全部用假 fetch，意外 URL 直接失败。
+- [x] G7 编辑工具：`edit_file` 支持 `replaceAll` 与 `edits`（最多 100 项，按顺序，全部成功才写入；重叠匹配按次数计）；`write_file` 覆盖已有文件时须本会话读过或写过当前版本（按 sha256 记录），或给出 `expected`。`tests/core.test.ts` 新增 2 项。
+- [x] G8 `read_file`：模型支持图片时返回 PNG/JPEG/GIF/WebP（≤4 MiB），否则报错提示换模型；PDF 由 `/usr/bin/osascript` 调 PDFKit 逐页取文本（新文件 `pdf-text.ts`，30 s 超时）；文本超过 2 MB 拒绝。`imageMime` 移到 `packages/tools/src/image-mime.ts`。测试 `tests/read-file-media.test.ts` 3 项。扫描版 PDF 没有文本层，取不到文字。
+- [x] G9 LSP 诊断：`LanguageServers.afterWrite`（`packages/tools/src/lsp.ts`）在 `write_file`/`edit_file` 后发 `didChange`，最多等 4 s，最多列 20 行错误与警告。启动服务器单独审批（`lsp_start`），会话内拒绝一次后不再问。测试 `tests/lsp-diagnostics.test.ts` 3 项（假语言服务器）。
+- [x] G10 `/init`、`/review [BRANCH]`：新文件 `packages/tui/src/work-prompts.ts`，两种模式都发送固定提示词；`git_diff` 新增 `base` 参数（`--merge-base`，分支名校验）。测试 `tests/review-init.test.ts` 2 项。
+- [x] G11 选分叉点：`/fork` 列出用户提示（新文件 `packages/tui/src/fork-picker.ts`），从所选提示之前分叉，并把该提示放进新会话草稿；`/fork all` 复制全部。存储 `deriveSession` 加 `beforeSeq`；协议新增只读方法 `session.forkPoints`，附着模式可用。测试 `tests/fork-point.test.ts` 2 项。
+- [x] G12 提示模板：新文件 `packages/runtime/src/prompt-templates.ts`、`packages/cli/src/prompt-commands.ts`。项目模板覆盖同名用户模板；内置命令名保留；文件不得经符号链接指出目录；单文件 64 KiB、最多 200 个。两种模式都进补全。测试 `tests/prompt-templates.test.ts` 2 项。
+- [x] G13 子 agent 角色：新文件 `packages/runtime/src/agent-roles.ts`；`subagent` 新增 `role`、`model`、`tools`。调用只能收窄角色的工具，不能放宽；未知工具拒绝；模型先解析成功才创建子会话。测试 `tests/subagent-roles.test.ts` 2 项（本地 fixture provider）。
+- [x] G14 `-p --json`：首行 `session`，随后每个事件一行；运行失败退出码 1；下游提前关闭管道（EPIPE）时取消运行而不崩溃。测试在 `tests/session-settings.test.ts`。
+- [x] G15 ACP：新文件 `packages/cli/src/acp.ts`，`ogma --acp`。按 agentclientprotocol.com 的规范实现：逐行 JSON-RPC，stdout 只写协议消息；`initialize`、`session/new`、`session/prompt`、`session/cancel`、`session/update`（文字、思考、工具调用及其结果）、`session/request_permission`（允许一次、本会话允许、拒绝）。不提供 `session/load`；客户端传来的 MCP 服务器不连接，只写 stderr 日志。测试 `tests/acp.test.ts` 3 项；另用真实 CLI 进程 `--acp --demo` 端到端跑通（stdout 12 行全部是 JSON，退出码 0）。未验证：在 Zed 中实际使用。
+- [x] G16 键位与 mcp 命令：`~/.ogma/keybindings.json`（新文件 `packages/tui/src/keybindings-file.ts`，启动时读取，问题写在启动提示里）；`ogma mcp add|list|remove`（新文件 `packages/cli/src/mcp-command.ts`、`packages/runtime/src/config-file.ts`，原子写入，`list` 不显示环境变量的值）。测试 `tests/user-config-commands.test.ts` 2 项。
+- [x] G17 `/market` 无索引时给出三步引导与示例条目（`setupGuide`）。`tests/market.test.ts` 新增 1 项。
+- [x] G18 `rg` 检查：`install.sh` 装完后检查；启动和一次性模式写出安装命令（新文件 `packages/cli/src/requirements.ts`）。测试 `tests/requirements.test.ts`、`scripts/install.test.mjs`。
+- [x] G19 长会话回看：在较早的一页向下滚过底部时读入更新的一页，保持位置；仍最多保留 40 条。`/older`、`/newer`、`/latest` 移出补全，键入全名仍可用。`tests/tui-interactions.test.ts` 新增 1 项，`tests/tui-command-completion.test.ts` 已更新。
+- [x] G20 配置式 hooks：新文件 `packages/runtime/src/hooks.ts`；`tool.before` 退出码 2 阻止工具，`tool.after` 退出码 2 把 stderr 交给模型，`run.end` 后台运行；其他失败只作警告。只认用户自己的 `config.json`。测试 `tests/config-hooks.test.ts` 2 项。
+
+第二批验证（2026-11-23，未提交的工作区）：`pnpm check` 通过，即类型检查、构建、176 个文件 1131 项测试、26 项脚本检查。之后对 14 个新文件或改动文件做了 Prettier 格式化，重跑类型检查和受影响的 12 个测试文件（118 项），全部通过。未运行：基准测试（`bench:*`）。未验证：真实模型下的 `web_fetch`、图片与 PDF 读取、LSP 诊断、子 agent 角色；在 Zed 中使用 ACP。
+
+事件：2026-11-23 手动检查 `ogma mcp` 时，`--home` 被放在 `--` 之后，测试条目 `docs` 写进了用户真实的 `~/.ogma/config.json`。已删除该条目，当时文件为 `{}`（与没有该文件的行为相同）；之后的检查都在临时目录中进行。用户之后自行清空了 `~/.ogma`。
 
 遗留问题与未验证（原记录在 tasks/todo.md）
 

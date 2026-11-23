@@ -12,7 +12,7 @@ curl -fsSL https://github.com/shqingda/ogma-releases/releases/latest/download/in
 
 Run `ogma` or `og`. Use `ogma update --check` to compare versions and `ogma update` to install the release. Details: [TUI installation guide](docs/install-release.md).
 
-Building from source requires **Node 26.12.1+**, the pnpm version pinned in `package.json`, and `rg`. macOS is the initial supported host.
+Building from source requires **Node 26.12.1+**, the pnpm version pinned in `package.json`, and `rg`. macOS is the initial supported host. The installer and Ogma itself say when `rg` is missing and print the install command (`brew install ripgrep`, or the Homebrew address when Homebrew is missing).
 
 Installing or building from source also requires a C11 compiler: Xcode Command Line Tools on macOS, or `build-essential` on Linux. Installation and build compile the small file-operation helper; the built CLI includes that executable. After pulling native helper changes, run `pnpm build` or `pnpm install` before using either `pnpm dev` or `pnpm start`. File tools refuse to run if it is unavailable.
 
@@ -39,9 +39,17 @@ pnpm start -p 'Explain this project'       # noninteractive; approvals denied
 pnpm start --prompt-file tasks/review.md  # UTF-8 file under --cwd, up to 128 KiB
 printf 'Summarize the pending work.\n' | pnpm start --prompt-file -
 pnpm start --rpc                          # versioned JSONL client protocol
+pnpm start -p 'List the TODOs' --json     # one JSON event per line
+pnpm start --acp                          # Agent Client Protocol, for editors such as Zed
 ```
 
 Ctrl+C stops a one-shot prompt and releases the session. Use `ogma --continue -p '…'` to send a follow-up immediately.
+
+With `--json`, a one-shot prompt prints a `session` line (`sessionId`, `cwd`, `model`) and then every event of the run as one JSON line, as the session records it (`text.delta`, `tool.start`, `tool.end`, `run.end` and others). The exit code is 1 when the run fails. A reader that closes the pipe early, such as `head`, stops the run.
+
+`ogma --acp` speaks the [Agent Client Protocol](https://agentclientprotocol.com) on stdin and stdout, so an editor can drive Ogma. Each `session/new` starts a new Ogma session in the editor's workspace; replies, thinking and tool calls stream as `session/update`, and Ogma's approval prompts become the editor's permission requests (**Allow once**, **Allow for this session** when the operation allows it, **Deny**). Prompts can carry text, images and embedded files. Not offered: `session/load`, and MCP servers sent by the editor (Ogma uses the servers in its own `config.json`). In Zed, add an agent server whose command is `ogma` with the argument `--acp`.
+
+`ogma mcp list`, `ogma mcp add NAME -- COMMAND [ARGS...]` (`--env KEY=VALUE` for the server's environment, `--force` to replace one), `ogma mcp add NAME --url URL` and `ogma mcp remove NAME` edit `mcpServers` in `~/.ogma/config.json` (or `--home PATH`) without opening the file. Put options before `--`; everything after it is the server command. Servers connect at the next start, and `list` shows only the names of environment values.
 
 `ogma sessions` lists saved session IDs and titles in the current workspace. Use `ogma sessions "release notes"` to search by title or ID. Each page shows up to 50 matches; use `--offset 50` for the next page. Add `--json` for an object containing `items` (`id`, original `title`, and `createdAt` in Unix milliseconds) and `nextOffset`, which is `null` on the last page.
 
@@ -65,6 +73,10 @@ File candidates use the required `rg` executable and respect ignore rules. Type 
 
 The `read_file`, `write_file` and `edit_file` tools require UTF-8 text. Invalid encoding is reported rather than replaced with unreadable characters; rejected edits leave the original bytes intact. File reads report output truncation, and `offset`/`limit` select line ranges. A single very long line can still exceed the output limit. Other encodings require an explicit conversion before using these text tools.
 
+`read_file` also reads PNG, JPEG, GIF and WebP images (up to 4 MiB) when the model accepts images, and gives the text of a PDF page by page (`[Page 2 of 9]`, read with macOS PDFKit). A scanned PDF without a text layer has no text. Text files over 2 MB are refused. `edit_file` takes one `oldText`/`newText` pair (`replaceAll` for every match) or an `edits` list of up to 100 pairs applied in order; it changes nothing unless every edit applies. `write_file` replaces an existing file only when this session has read or written its current version (or `expected` gives its exact text), so a file changed since is not overwritten.
+
+`web_fetch` reads one http(s) URL the model already knows and returns its text: HTML becomes readable text with links. Each fetch asks for approval in Ask mode (one-shot prompts deny it). Limits: 5 MB, 30 s, 5 redirects within the same origin; a redirect to another origin is reported, not followed. There is no search. The page text is marked as untrusted.
+
 ## Task workbench
 
 Conversation, Changes, Activity, Plan and Context are separate working views. Changes opens file diffs, read markers and existing rollback/redo operations. Activity manages queue entries, interventions, terminals, child tasks and durable run history; reading it never pauses execution. Object readers retain selection, search IDs, titles, descriptions and groups, and show actions next to the inspected object. Search ignores case and matches all space-separated terms. Long message readers provide bounded parts, search, copy and reference-to-draft actions.
@@ -81,14 +93,16 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 
 | Command | Action |
 | --- | --- |
-| `/help` | Commands available in this mode, grouped, with keys; completion uses the same list. A bare `/` lists everyday commands; low-frequency ones (`/resume`, `/thinking`, `/paste-image`, paging and others) complete once you type a prefix, commands with predefined options (`/plan`, `/tasks`, `/context-window`, `/thinking`, `/speed`, `/permissions`, `/market`) also complete their arguments, and Ctrl+P and `/help` list them all |
+| `/help` | Commands available in this mode, grouped, with keys; completion uses the same list. A bare `/` lists everyday commands; low-frequency ones (`/resume`, `/thinking`, `/paste-image`, `/read` and others) complete once you type a prefix; `/older`, `/newer` and `/latest` work when typed but do not complete, commands with predefined options (`/plan`, `/tasks`, `/context-window`, `/thinking`, `/speed`, `/permissions`, `/market`) also complete their arguments, and Ctrl+P and `/help` list them all |
 | `/new`, `/sessions [QUERY]`, `/resume [ID]` | Session picker searches titles and IDs across the current workspace, with bounded result pages; Delete/Ctrl+D opens confirmation; Keep session is selected by default; select Delete session to confirm, or Esc to cancel |
 | `/delete [QUERY]`, `/close` | Choose a session to delete; close an idle view while running work stays monitored |
 | `/plan`, `/tasks`, `/changes`, `/search [TEXT]` | Planning, queued work and terminals, file-change review (read-only while a run is going; rollback once it ends), or search this session’s message text. Open a search result to read at the match and page in either direction. |
 | `/rename TITLE` | Rename the current session; Ctrl+R renames a selected session in `/sessions` |
 | `/export` | Export the session as Markdown with its attachments. Thinking is included only when enabled in display settings. |
 | `/skill:NAME [TASK]` | Invoke a discovered Skill; Skill and plugin commands appear in completion |
-| `/fork`, `/compact [FOCUS]` | Branch history or create a continuation summary |
+| `/fork [all]`, `/compact [FOCUS]` | `/fork` lists your prompts: choose one to start a new session from the conversation before it, with that prompt in the composer to edit and send again. **Whole conversation** (or `/fork all`) copies everything. `/compact` creates a continuation summary |
+| `/init`, `/review [BRANCH]` | Ask the model to draft `AGENTS.md` from the repository's files; review the uncommitted changes, or everything since the branch left `BRANCH`, read-only, with findings by file:line and severity |
+| `/NAME [ARGS]` (prompt templates) | Send a Markdown template from `~/.ogma/prompts/NAME.md` or `.ogma/prompts/NAME.md` (the project's wins) as your message. `$ARGUMENTS` and `$1`–`$9` take the arguments; without them the arguments are appended. Front matter may give `description` and `argument-hint` for completion. Built-in commands keep their names |
 | `/attach PATH`, `@file`, `@"path with spaces"` | Attach UTF-8 files or PNG/JPEG/GIF/WebP images; `@` opens fuzzy file search, ↑/↓ selects, Tab/Enter completes, Esc closes |
 | `/model` | Models and Providers: search, favorites/recent models, defaults, reasoning/context, Connect, Sign in again, Disconnect |
 | `/login`, `/logout` | Compatibility routes into the model center; no separate authentication forms |
@@ -101,7 +115,7 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | `/resources`, `/status` | Skills/instructions and current session/model usage |
 | `/model provider/model` | Switch this session's model while idle; it does not change the default (Ctrl+S in `/model` saves one) |
 | `/steer text` | Interject into the active run (switch Enter between steer and queue in `/settings`; shown in the status bar) |
-| `/older`, `/newer`, `/latest` | Page through history |
+| `/older`, `/newer`, `/latest` | Page through history. Scrolling past the top or bottom of the 40 loaded messages reads the next page in place |
 | `/read NUMBER PART` | Read a long message in bounded sections |
 | `/tools` | Toggle tool details |
 | `Ctrl+P`, `Ctrl+O` | Search actions and every slash command (one that needs an argument goes to the composer); switch sessions |
@@ -124,6 +138,8 @@ Running Enter interjects into the observed run, as in Codex: a reply the model i
 | Mouse selection | Copies the selection; on a local Mac through `pbcopy`, so a failed copy says "Copy failed" |
 
 To use `Shift+↑`/`↓` and `Alt+↑`/`↓` in Terminal.app, open Settings → Profiles → Keyboard and add four keys with the action **Send Text**: ⇧↑ `\033[1;2A`, ⇧↓ `\033[1;2B`, ⌥↑ `\033[1;3A`, ⌥↓ `\033[1;3B` (press Esc in the text field to enter `\033`). iTerm2 and most other terminals send these already.
+
+`~/.ogma/keybindings.json` changes editor, list and conversation keys by binding id, for example `{ "tui.editor.undo": ["ctrl+-", "ctrl+z"] }`; an empty list turns a binding off. It is read when the TUI starts; unknown ids, bad keys and conflicts are reported at startup and the rest still applies.
 
 Draft edits are coalesced and scheduled for saving after 300 ms, including during continuous typing. Saves are serialized per TUI instance, flushed on submission/session switches/orderly exit, and restored after a process crash. The last interval plus any pending storage write can still be lost; this is not recovery of in-memory queued prompts or an interrupted model run. Expanded pasted text is saved. Temporary extension inputs use separate undo, prompt history and cut/paste history. Closing them restores the draft’s cursor, folded pastes and editing history. Storage failures appear near the editor. The existing 100,000-character draft limit remains. Each monitored session retains its editor, view selection, search and reading position. Deleting the current session first activates an available replacement or a new blank session.
 
@@ -167,18 +183,20 @@ this presentation. See the [interface contract](docs/specs/tui-workbench.md) and
 
 Copy the relevant entries from [config.example.json](templates/config.example.json) into `~/.ogma/config.json`. All integrations are disabled unless configured. Project files cannot silently enable executable plugins or servers.
 
-- MCP: stdio and Streamable HTTP; deferred tool discovery through `tool_search`.
+- MCP: stdio and Streamable HTTP; deferred tool discovery through `tool_search`. `ogma mcp add|list|remove` edits `mcpServers` from the shell.
 - Skills: `.agents/skills` and `.ogma/skills`.
 - Instructions: `AGENTS.md` in the Ogma home (`~/.ogma/AGENTS.md`), then in each directory from the Git repository root down to the workspace (`CLAUDE.md` where a directory has no `AGENTS.md`), then the workspace's `.ogma/AGENTS.md`. Outside a repository only the workspace directory is read. The files share 32,000 characters; the most specific keep their text first. `/resources` lists the files in use. The system prompt also states the date, platform, Git branch and sandbox limits.
 - Sandbox: `sandbox.allowRead` and `sandbox.allowWrite` (absolute or `~/` paths, up to 32 each) open more of the file system to sandboxed commands, for example a toolchain under `~/.nvm` or a cache directory; `sandbox.allowedDomains` (host names, `*.` and `:port` allowed) lets them reach those hosts through the sandbox proxy, and opens the system TLS settings in `/etc/ssl` so clients such as `curl` and `git` can verify certificates. `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`, `~/.npmrc`, `~/.config/gh`, `~/.docker`, `~/.kube`, `~/Library/Keychains` and the Ogma home stay closed even inside an allowed path, and `.git` stays read-only. Only your own `config.json` can widen the sandbox; restart the host after changing it. The sandbox limits what commands read and write, not which programs start: a binary such as `~/go/bin/gopls` runs without an entry, but it cannot list its own directory or read its data (for gopls, `~/Library/Application Support/go/telemetry`) until those paths are allowed.
-- LSP: definitions, references, document symbols, diagnostics with version/staleness metadata.
+- LSP: definitions, references, document symbols, diagnostics with version/staleness metadata. With `lspServers` configured, `write_file` and `edit_file` add that file's errors and warnings to their result (up to 20 lines, waiting at most 4 s). Starting a server asks once per session in Ask mode; after a refusal that session does not ask again.
 - Codebase index (off by default; `index.enabled`): local keyword search over up to 2,000 files / 10,000 chunks; optional hybrid vector retrieval through any OpenAI-compatible `/embeddings` endpoint (`index.embedding`: `url`, `model`, `apiKeyEnv`), a local server included, with explicit approval before code is sent. Unchanged files are not re-embedded.
-- Market: `/market QUERY` searches the JSON indexes listed in `market.indexes` (https URLs or local files; there is no Ogma server). `/market install NAME --trusted` clones a skill from git at the tag or commit the index pins and registers it like `/resources install`, or writes an MCP server to `mcpServers` (loaded at the next host start). `/market list` and `/market remove NAME` undo it. Index format: `{ "plugins": [{ "name", "kind": "skill", "version", "description", "source": { "git", "ref", "path" } }, { "name", "kind": "mcp", "version", "description", "server": { "command", "args" } }] }`.
+- Market: with no index configured, `/market` shows the three setup steps and an example entry. `/market QUERY` searches the JSON indexes listed in `market.indexes` (https URLs or local files; there is no Ogma server). `/market install NAME --trusted` clones a skill from git at the tag or commit the index pins and registers it like `/resources install`, or writes an MCP server to `mcpServers` (loaded at the next host start). `/market list` and `/market remove NAME` undo it. Index format: `{ "plugins": [{ "name", "kind": "skill", "version", "description", "source": { "git", "ref", "path" } }, { "name", "kind": "mcp", "version", "description", "server": { "command", "args" } }] }`.
 - Browser: isolated Playwright profile; run `pnpm exec playwright install chromium` before enabling it.
 - Plugins: tools, commands, providers, event listeners, and text views. See [plugin API](docs/plugins.md).
 - codemode: the model composes tools in a sandboxed QuickJS script. Limits are set under `codemode` (`timeoutMs`, default 120000; `concurrency`, 8; `outputChars`, 32000; `outputCapBytes`; `argumentBytes`; `resultBytes`). `codemode.engine` picks whose code execution runs it: `auto` (default; Anthropic's programmatic tool calling on supported Claude models through api.anthropic.com, Ogma's QuickJS elsewhere), `native` or `local`. Anthropic bills code execution container time separately; Ogma's cost estimate does not include it.
 - Spend and fallback: `budget` (`dailyUsd`, `monthlyUsd`) caps spend across sessions and restarts; `fallback` lists `provider/model` names tried when the model is unavailable before replying.
 - Orchestration: bounded subagents, dependency graphs, shared budgets, persistent one-shot scheduled jobs. A running host is required. Interrupted jobs do not replay automatically.
+- Subagent roles: `~/.ogma/agents/NAME.md` or `.ogma/agents/NAME.md` (the project's wins). Front matter may give `description`, `model` (`provider/model`) and `tools` (comma separated); the text becomes the child's instructions. A `subagent` call names the `role` and may also pass `model` and `tools`; a call can narrow a role's tools, never widen them.
+- Hooks: `hooks` lists commands run on `tool.before`, `tool.after` or `run.end`, each with an optional `matcher` (a regular expression for the whole tool name) and `timeoutMs` (default 10000). A command gets the event as JSON on stdin, runs in the workspace with your permissions outside the sandbox, and sees `OGMA_HOOK_EVENT`, `OGMA_SESSION_ID` and `OGMA_TOOL`. On `tool.before`, exit code 2 blocks the tool and its stderr is the reason the model sees; on `tool.after`, exit code 2 gives its stderr to the model. Other failures are warnings. Only your own `config.json` can declare hooks.
 
 For configured MCP servers, `/mcp` shows connection state, discovered tool count, active calls and the latest error. Use `/mcp connect SERVER`, `/mcp disconnect SERVER`, `/mcp reconnect SERVER` or `/mcp refresh SERVER` to manage them explicitly. In the attached TUI, open `/plugins` and choose the `mcp` command with the same arguments, or the `mcp-status` view. These user commands run through the existing trusted plugin flow; model calls to `mcp_connect` still require approval and accept the same optional `action`. Active calls and competing management operations block connection changes. Failed refreshes retain the previous tools; disconnect and unexpected connection loss remove them. Reconnection is explicit.
 

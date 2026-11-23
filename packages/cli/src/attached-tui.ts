@@ -101,6 +101,9 @@ export async function attachTui(options: AttachOptions) {
     await transport.close();
     throw error;
   }
+  const { loadKeybindingsFile } =
+    await import("../../tui/src/keybindings-file.ts");
+  const keyNotice = await loadKeybindingsFile(transport.endpoint.home);
   const { parseTuiPreferences } = await import("../../tui/src/preferences.ts");
   let workspacePreferences = await workspaceFiles
     .preferences()
@@ -275,6 +278,16 @@ export async function attachTui(options: AttachOptions) {
     )
       await open(saved.selected);
     if (exiting) return;
+    const { ripgrepNotice } = await import("./requirements.ts");
+    const missing = await ripgrepNotice();
+    if (missing) workspace.current?.view.notice(missing);
+    const { promptCompletions } = await import("./prompt-commands.ts");
+    const { notice } = await promptCompletions(
+      transport.endpoint.home,
+      transport.endpoint.cwd,
+    );
+    if (notice) workspace.current?.view.notice(notice);
+    if (keyNotice) workspace.current?.view.notice(keyNotice);
     process.once("SIGTERM", leave);
     process.once("SIGHUP", leave);
     tui.start();
@@ -519,18 +532,25 @@ async function createAttachedSession(
       }
     });
   };
-  async function history(direction: HistoryDirection = "latest") {
+  async function history(
+    direction: HistoryDirection = "latest",
+    anchor?: number,
+  ) {
     const p: Record<string, unknown> = {
       limit: 20,
       sessionId: client.state.session?.id,
     };
-    if (direction === "older" && historyRows.length)
-      p.before = historyRows[0]!.seq;
-    if (direction === "newer" && historyRows.length)
-      p.after = historyRows.at(-1)!.seq;
+    if (direction === "older" && (anchor ?? historyRows.length))
+      p.before = anchor ?? historyRows[0]!.seq;
+    if (direction === "newer" && (anchor ?? historyRows.length))
+      p.after = anchor ?? historyRows.at(-1)!.seq;
     const page = (await client.request("messages.read", p)) as MessagePage;
     historyRows = page.items;
-    return { ...page, messages: rememberMessages(page, p.sessionId as string) };
+    return {
+      ...page,
+      messages: rememberMessages(page, p.sessionId as string),
+      seqs: page.items.map((row) => row.seq),
+    };
   }
   async function refresh() {
     if (exiting) return;
@@ -705,6 +725,12 @@ async function createAttachedSession(
       await transport.close();
     }
   };
+  const { promptCompletions, expandPromptCommand } =
+    await import("./prompt-commands.ts");
+  const prompts = await promptCompletions(
+    transport.endpoint.home,
+    transport.endpoint.cwd,
+  );
   view = new OgmaView(tui, {
     active: false,
     cwd: transport.endpoint.cwd,
@@ -752,14 +778,25 @@ async function createAttachedSession(
     },
     detachOnCtrlD: true,
     commandMode: "attached",
-    // Anything else runs as a host plugin; ask the host which it has.
-    isCommand: async (name) => {
-      if (builtInCommands.has(name)) return true;
-      const result = (await client.request("plugins.list")) as {
-        items?: Array<{ name: string }>;
-      };
-      return (result.items ?? []).some((item) => item.name === name);
-    },
+    commands: prompts.commands,
+    // Then prompt templates; anything else runs as a host plugin, so ask the host.
+    isCommand: (name) =>
+      builtInCommands.has(name) ||
+      (async () => {
+        if (
+          (await expandPromptCommand(
+            transport.endpoint.home,
+            transport.endpoint.cwd,
+            name,
+            "",
+          )) !== undefined
+        )
+          return true;
+        const result = (await client.request("plugins.list")) as {
+          items?: Array<{ name: string }>;
+        };
+        return (result.items ?? []).some((item) => item.name === name);
+      })(),
     onDraftChange: (text) => {
       if (sessionId) drafts.update(sessionId, text);
     },
@@ -986,10 +1023,55 @@ async function createAttachedSession(
         case "/compact":
           await client.request("session.compact", rest ? { focus: rest } : {});
           return;
+        case "/init":
+        case "/review": {
+          const { initPrompt, reviewPrompt, checkGitRef } =
+            await import("../../../packages/tui/src/work-prompts.ts");
+          const base = rest.trim();
+          if (command === "/init" && base) throw Error("Use /init");
+          await client.request("prompt", {
+            text:
+              command === "/init"
+                ? initPrompt()
+                : reviewPrompt(base ? checkGitRef(base) : undefined),
+          });
+          return;
+        }
         case "/fork": {
+          const { chooseForkPoint, parseForkArgument } =
+            await import("../../tui/src/fork-picker.ts");
           const original = sessionId!;
-          const fork = (await client.request("session.fork")) as { id: string };
+          // An older host branches only the whole conversation.
+          const choice =
+            parseForkArgument(rest) === "all" ||
+            !client.supports("session.forkPoints")
+              ? {}
+              : await chooseForkPoint(
+                  view,
+                  (
+                    (await client.request("session.forkPoints")) as {
+                      points: Array<{ seq: number; text: string }>;
+                    }
+                  ).points,
+                );
+          if (!choice) return;
+          let retry = choice.retry;
+          if (choice.beforeSeq !== undefined) {
+            // The picker shows a preview; the composer gets the full text.
+            const page = (await client.request("messages.read", {
+              after: choice.beforeSeq - 1,
+              limit: 1,
+            })) as { items: Array<{ message: { text: string } }> };
+            retry = page.items[0]?.message.text ?? retry;
+          }
+          const fork = (await client.request(
+            "session.fork",
+            choice.beforeSeq === undefined
+              ? undefined
+              : { beforeSeq: choice.beforeSeq },
+          )) as { id: string };
           await client.request("session.resume", { sessionId: original });
+          if (retry !== undefined) await files.saveDraft(fork.id, retry);
           await owner.open(fork.id);
           return;
         }
@@ -1024,6 +1106,16 @@ async function createAttachedSession(
           });
           return "Plugin cancellation requested; wait for execution to settle.";
         default: {
+          const templated = await expandPromptCommand(
+            transport.endpoint.home,
+            transport.endpoint.cwd,
+            command!.slice(1),
+            rest,
+          );
+          if (templated !== undefined) {
+            await client.request("prompt", { text: templated });
+            return;
+          }
           const sessionId = client.state.session?.id;
           return openPluginExecution(
             view,

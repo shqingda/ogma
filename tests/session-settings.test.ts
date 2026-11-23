@@ -715,6 +715,46 @@ it("can immediately continue a one-shot session interrupted while streaming", as
   expect(reply).toContain("You wrote: next");
 });
 
+it("prints one JSON event per line for scripts and survives a closed pipe", async () => {
+  const { home, cwd } = await fixture();
+  const args = [cliBin(), "--demo", "--home", home, "--cwd", cwd, "--new"];
+  const output = execFileSync(
+    process.execPath,
+    [...args, "-p", "json please", "--json"],
+    { encoding: "utf8", timeout: 5000 },
+  );
+  const events = output
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(events[0]).toMatchObject({ type: "session", model: "demo/offline" });
+  const types = events.map((e) => e.type);
+  expect(types).toContain("text.delta");
+  expect(types.at(-1)).toBe("run.end");
+  expect(events.at(-1).data.status).toBe("completed");
+  expect(() =>
+    execFileSync(process.execPath, [...args, "--json"], {
+      stdio: "pipe",
+      timeout: 5000,
+    }),
+  ).toThrow(/--json requires --prompt/);
+  // A reader that stops early closes the pipe; the CLI must stop quietly.
+  const closed = await promisify(execFile)(
+    "/bin/sh",
+    [
+      "-c",
+      `"$0" "$@" | head -c 10 >/dev/null`,
+      process.execPath,
+      ...args,
+      "-p",
+      "long reply ".repeat(200),
+      "--json",
+    ],
+    { timeout: 5000 },
+  );
+  expect(closed.stderr).not.toContain("EPIPE");
+});
+
 it("can delete the last session and start a fresh blank session", async () => {
   const { runtime } = await fixture();
   const last = await runtime.session();

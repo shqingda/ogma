@@ -208,3 +208,21 @@ it("reads https indexes through the given fetch and refuses http", async () => {
   expect(text).toContain("must use https");
   expect(fetcher).toHaveBeenCalledOnce();
 });
+
+it("explains how to add an index when none is configured, with an example that installs as written", async () => {
+  await writeFile(join(home, "config.json"), "{}");
+  const market = new Market(home, signal);
+  const guide = await marketCommand("", (request) => market.request(request));
+  expect(guide).toContain(join(home, "config.json"));
+  expect(guide).toContain("/market install NAME --trusted");
+  const example = /\{ "plugins": .*\}$/m.exec(guide)![0].trim();
+  await writeFile(join(root, "example.json"), example);
+  await writeFile(
+    join(home, "config.json"),
+    JSON.stringify({ market: { indexes: [join(root, "example.json")] } }),
+  );
+  const found = await marketCommand("", (request) => market.request(request));
+  expect(found).toContain("review-notes · skill 1.0.0");
+  expect(found).toContain("docs-server · mcp 1.0.0");
+  expect(found).not.toContain("skipped invalid entries");
+});

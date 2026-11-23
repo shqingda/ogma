@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { realpath, readdir } from "node:fs/promises";
 import { relative, isAbsolute, join, basename, dirname } from "node:path";
 import { homedir } from "node:os";
@@ -13,9 +14,43 @@ import {
 import { runProcess, runWorkspaceCommand, cleanProcessEnv } from "./process.ts";
 import { findRepositoryRoot } from "./repository.ts";
 import type { SandboxPolicy } from "./sandbox-policy.ts";
+import { imageMime } from "./image-mime.ts";
+import { isPdf, pdfPages } from "./pdf-text.ts";
+import { isUtf8 } from "node:buffer";
 export { resolvePath } from "./workspace.ts";
 export { findRepositoryRoot, readGitBranch } from "./repository.ts";
 export { runProcess } from "./process.ts";
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_BINARY_BYTES = 16 * 1024 * 1024;
+
+/** Numbered lines from `offset`, with a note on where the file ends. */
+function numberedLines(lines: string[], offset: number, limit: number) {
+  const shown = lines.slice(offset - 1, offset - 1 + limit);
+  const text = shown.map((s, i) => `${offset + i}: ${s}`).join("\n");
+  const truncated = text.length > 60_000;
+  // Say where the file ends: a read that stops at `limit` cannot tell
+  // the model on its own whether lines remain. A final newline does
+  // not count as a line.
+  const total =
+    lines.length > 1 && lines.at(-1) === "" ? lines.length - 1 : lines.length;
+  const end = offset - 1 + shown.length;
+  const where =
+    end < total
+      ? `[Lines ${offset}-${end} of ${total}; ${total - end} more. Use offset=${end + 1} to continue.]`
+      : shown.length === limit && offset <= total
+        ? `[End of file: ${total} lines.]`
+        : "";
+  return {
+    // Truncated output loses its tail, so the note goes first there.
+    text: truncated
+      ? "[File output truncated; read smaller line ranges. Very long lines may still be truncated.]\n" +
+        (where && where + "\n") +
+        text.slice(0, 60_000)
+      : text + (where && "\n" + where),
+    truncated,
+  };
+}
+
 export function codingPlugin(options: {
   trusted: boolean | (() => boolean);
   fullAccess?: () => boolean;
@@ -55,10 +90,21 @@ export function codingPlugin(options: {
                 : undefined,
             )
           : updateTextFile(path, ctx.signal, replace, ctx.checkpoint);
+      // The version of each file this session last read or wrote, so
+      // write_file can refuse to replace a file that changed in between.
+      const seen = new Map<string, string>();
+      const digest = (text: string) =>
+        createHash("sha256").update(text).digest("hex");
+      const remember = (sessionId: string, path: string, text: string) => {
+        const key = `${sessionId}\0${path}`;
+        seen.delete(key);
+        seen.set(key, digest(text));
+        if (seen.size > 5000) seen.delete(seen.keys().next().value!);
+      };
       host.registerTool({
         name: "read_file",
         description:
-          "Read a UTF-8 text file with numbered lines. Use offset and limit for large files. Invalid UTF-8 is rejected; output truncation is reported explicitly.",
+          "Read a UTF-8 text file with numbered lines. Use offset and limit for large files. PDF files return their text layer with page markers. PNG, JPEG, GIF and WebP images are returned as images when the model accepts images. Other binary files and invalid UTF-8 are rejected; output truncation is reported explicitly.",
         schema: z.object({
           path: z.string(),
           offset: z.number().int().min(1).default(1),
@@ -72,78 +118,174 @@ export function codingPlugin(options: {
             trusted(),
             options.reviewReads?.(),
           );
-          const lines = (await readTextFile(p, ctx.signal)).split("\n");
-          const shown = lines.slice(offset - 1, offset - 1 + limit);
-          const text = shown.map((s, i) => `${offset + i}: ${s}`).join("\n");
-          const truncated = text.length > 60_000;
-          // Say where the file ends: a read that stops at `limit` cannot tell
-          // the model on its own whether lines remain. A final newline does
-          // not count as a line.
-          const total =
-            lines.length > 1 && lines.at(-1) === ""
-              ? lines.length - 1
-              : lines.length;
-          const end = offset - 1 + shown.length;
-          const where =
-            end < total
-              ? `[Lines ${offset}-${end} of ${total}; ${total - end} more. Use offset=${end + 1} to continue.]`
-              : shown.length === limit && offset <= total
-                ? `[End of file: ${total} lines.]`
-                : "";
+          const bytes = await readFileBytes(p, ctx.signal, MAX_BINARY_BYTES);
+          const name = relative(ctx.cwd, p) || basename(p);
+          const mimeType = imageMime(bytes);
+          if (mimeType) {
+            const size = `${mimeType.slice(6).toUpperCase()} image, ${bytes.length} bytes`;
+            if (bytes.length > MAX_IMAGE_BYTES)
+              throw Error(`${name}: ${size}; images over 4 MiB are not sent`);
+            if (ctx.supportsImages !== true)
+              return {
+                text: `${name}: ${size}. ${ctx.supportsImages === false ? "The current model does not accept images" : "Image support is unknown for the current model"}; choose an image-capable model to view it.`,
+                isError: true,
+                data: { path: p, mimeType, bytes: bytes.length },
+              };
+            return {
+              text: `${name}: ${size}`,
+              images: [{ mimeType, data: bytes.toString("base64") }],
+              data: { path: p, mimeType, bytes: bytes.length },
+            };
+          }
+          if (isPdf(bytes)) {
+            const pages = await pdfPages(bytes, ctx.signal);
+            const lines = pages.flatMap((page, i) => [
+              `[Page ${i + 1} of ${pages.length}]`,
+              ...page.replace(/\r\n?/g, "\n").split("\n"),
+            ]);
+            const empty = pages.every((page) => !page.trim());
+            const result = numberedLines(lines, offset, limit);
+            return {
+              text:
+                (empty
+                  ? "[This PDF has no text layer (for example, scanned pages). Text cannot be read without OCR.]\n"
+                  : "") + result.text,
+              data: {
+                path: p,
+                pages: pages.length,
+                totalLines: lines.length,
+                truncated: result.truncated,
+              },
+            };
+          }
+          if (bytes.length > 2_000_000)
+            throw Error(
+              `${name} is larger than 2 MB; read_file reads text files up to 2 MB. Use search to find the part you need.`,
+            );
+          if (!isUtf8(bytes)) throw Error("File is not valid UTF-8 text");
+          const content = bytes.toString("utf8");
+          remember(ctx.sessionId, p, content);
+          const lines = content.split("\n");
+          const result = numberedLines(lines, offset, limit);
           return {
-            // Truncated output loses its tail, so the note goes first there.
-            text: truncated
-              ? "[File output truncated; read smaller line ranges. Very long lines may still be truncated.]\n" +
-                (where && where + "\n") +
-                text.slice(0, 60_000)
-              : text + (where && "\n" + where),
-            data: { path: p, totalLines: lines.length, truncated },
+            text: result.text,
+            data: {
+              path: p,
+              totalLines: lines.length,
+              truncated: result.truncated,
+            },
           };
         },
       });
       host.registerTool({
         name: "write_file",
         description:
-          "Create or replace a UTF-8 text file. Existing files require expected content to prevent overwriting concurrent edits. Non-UTF-8 files are rejected without changes.",
+          "Create or replace a UTF-8 text file. To replace an existing file, read it first in this session: the write is refused if the file changed since you last read or wrote it. Prefer edit_file for partial changes. Non-UTF-8 files are rejected without changes.",
         schema: z.object({
           path: z.string(),
           content: z.string().max(1_000_000),
-          expected: z.string().optional(),
+          expected: z
+            .string()
+            .optional()
+            .describe(
+              "Optional: the exact current content, instead of having read the file.",
+            ),
         }),
         async execute({ path, content, expected }, ctx) {
           const p = await allowedPath(ctx, path, true, trusted());
           await update(ctx, p, (current) => {
-            if (current !== undefined && expected !== current)
+            if (current === undefined) return content;
+            if (expected !== undefined) {
+              if (expected !== current)
+                throw Error(
+                  "File changed: expected content does not match. Read it again before replacing.",
+                );
+              return content;
+            }
+            const known = seen.get(`${ctx.sessionId}\0${p}`);
+            if (!known)
               throw Error(
-                "File changed or expected content missing. Read it before replacing.",
+                "Read the file with read_file before replacing it, or use edit_file.",
+              );
+            if (known !== digest(current))
+              throw Error(
+                "File changed since you last read or wrote it. Read it again before replacing.",
               );
             return content;
           });
+          remember(ctx.sessionId, p, content);
           return {
+            data: { path: p },
             text: `Wrote ${relative(ctx.cwd, p)} (${Buffer.byteLength(content)} bytes)`,
           };
         },
       });
+      const edit = z.object({
+        oldText: z.string().min(1),
+        newText: z.string(),
+        replaceAll: z
+          .boolean()
+          .optional()
+          .describe("Replace every match instead of exactly one."),
+      });
       host.registerTool({
         name: "edit_file",
-        description: "Replace one exact, unique text match in a UTF-8 file.",
+        description:
+          "Replace exact text in a UTF-8 file. Give oldText/newText for one change, or edits for several changes applied in order to the same file. Each oldText must match exactly once unless replaceAll is true. If any edit fails, the file is left unchanged.",
         schema: z.object({
           path: z.string(),
-          oldText: z.string().min(1),
-          newText: z.string(),
+          oldText: z.string().min(1).optional(),
+          newText: z.string().optional(),
+          replaceAll: z.boolean().optional(),
+          edits: z.array(edit).min(1).max(100).optional(),
         }),
-        async execute({ path, oldText, newText }, ctx) {
+        async execute({ path, oldText, newText, replaceAll, edits }, ctx) {
+          const single = oldText !== undefined || newText !== undefined;
+          if (single === (edits !== undefined))
+            throw Error("Give either oldText and newText, or edits");
+          const changes: Array<z.infer<typeof edit>> = edits ?? [
+            edit.parse({ oldText, newText, replaceAll }),
+          ];
           const p = await allowedPath(ctx, path, true, trusted());
+          let replaced = 0;
+          let written = "";
           await update(ctx, p, (old) => {
             if (old === undefined) throw Error("File does not exist");
-            const index = old.indexOf(oldText);
-            if (index < 0 || old.indexOf(oldText, index + 1) !== -1)
-              throw Error("Expected exactly one match");
-            return (
-              old.slice(0, index) + newText + old.slice(index + oldText.length)
-            );
+            let text = old;
+            replaced = 0;
+            changes.forEach((change, i) => {
+              const label = changes.length > 1 ? `Edit ${i + 1}: ` : "";
+              const parts = text.split(change.oldText);
+              const matches = parts.length - 1;
+              // Count overlapping matches too: "aa" occurs twice in "aaa".
+              let found = 0;
+              for (
+                let at = text.indexOf(change.oldText);
+                at >= 0;
+                at = text.indexOf(change.oldText, at + 1)
+              )
+                found++;
+              if (!matches)
+                throw Error(`${label}oldText not found; read the file again`);
+              if (found > 1 && !change.replaceAll)
+                throw Error(
+                  `${label}oldText matches ${found} times; add surrounding text or set replaceAll`,
+                );
+              if (found !== matches)
+                throw Error(
+                  `${label}oldText matches overlap; add surrounding text`,
+                );
+              text = parts.join(change.newText);
+              replaced += matches;
+            });
+            written = text;
+            return text;
           });
-          return { text: `Updated ${relative(ctx.cwd, p)}` };
+          remember(ctx.sessionId, p, written);
+          return {
+            data: { path: p },
+            text: `Updated ${relative(ctx.cwd, p)}${replaced > 1 ? ` (${replaced} replacements)` : ""}`,
+          };
         },
       });
       host.registerTool({
@@ -309,9 +451,20 @@ export function codingPlugin(options: {
       });
       host.registerTool({
         name: "git_diff",
-        description: "Read Git diff without external diff helpers.",
-        schema: z.object({ staged: z.boolean().default(false) }),
-        async execute({ staged }, ctx) {
+        description:
+          "Read Git diff without external diff helpers. Set staged for the index, or base to a branch or commit for every change since this branch left it (committed and uncommitted).",
+        schema: z.object({
+          staged: z.boolean().default(false),
+          base: z
+            .string()
+            .regex(/^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$/)
+            .refine((ref) => !ref.includes("..") && !ref.endsWith(".lock"), {
+              message: "Not a branch or commit name",
+            })
+            .optional(),
+        }),
+        async execute({ staged, base }, ctx) {
+          if (staged && base) throw Error("Use either staged or base");
           if (
             options.reviewReads?.() &&
             !(await ctx.approve(
@@ -320,7 +473,7 @@ export function codingPlugin(options: {
           )
             throw Error("Permission denied");
           return runWorkspaceCommand(
-            `GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 git -c core.excludesFile=/dev/null -c core.attributesFile=/dev/null --no-pager --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null diff --no-ext-diff --no-textconv --ignore-submodules=all${staged ? " --cached" : ""}`,
+            `GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1 git -c core.excludesFile=/dev/null -c core.attributesFile=/dev/null --no-pager --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null diff --no-ext-diff --no-textconv --ignore-submodules=all${staged ? " --cached" : ""}${base ? ` --merge-base ${base} --` : ""}`,
             ctx,
           );
         },

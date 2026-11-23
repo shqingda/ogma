@@ -77,6 +77,9 @@ export async function nativeTui(
   const { loadTuiPreferences, saveTuiPreferences } =
     await import("../../../packages/tui/src/preferences.ts");
   let preferences = await loadTuiPreferences(runtime.options.home!);
+  const { loadKeybindingsFile } =
+    await import("../../../packages/tui/src/keybindings-file.ts");
+  const keyNotice = await loadKeybindingsFile(runtime.options.home!);
   const { selectInitialSession } = await import("./startup.ts");
   let initialSession: Awaited<ReturnType<typeof runtime.session>>;
   try {
@@ -242,17 +245,21 @@ export async function nativeTui(
     let historyPage = await runtime.store.messagePage(session.id, {
       limit: 20,
     });
-    const history = async (direction: "older" | "newer" | "latest") => {
+    const history = async (
+      direction: "older" | "newer" | "latest",
+      anchor?: number,
+    ) => {
       historyPage = await runtime.store.messagePage(session.id, {
         limit: 20,
         ...(direction === "older"
-          ? { before: historyPage.items[0]?.seq }
+          ? { before: anchor ?? historyPage.items[0]?.seq }
           : direction === "newer"
-            ? { after: historyPage.items.at(-1)?.seq }
+            ? { after: anchor ?? historyPage.items.at(-1)?.seq }
             : {}),
       });
       return {
         messages: historyPage.items.map((i) => i.message),
+        seqs: historyPage.items.map((i) => i.seq),
         hasOlder: historyPage.hasOlder,
         hasNewer: historyPage.hasNewer,
       };
@@ -368,6 +375,11 @@ export async function nativeTui(
       }
       updateStatus();
     };
+    const { promptCompletions, expandPromptCommand } =
+      await import("./prompt-commands.ts");
+    const prompts = await promptCompletions(options.home, options.cwd);
+    const { commandNames } = await import("../../tui/src/commands.ts");
+    const nativeCommands = new Set(commandNames("native"));
     view = new OgmaView(tui, {
       active: false,
       cwd: options.cwd,
@@ -384,7 +396,17 @@ export async function nativeTui(
         );
       },
       commandMode: "native",
+      // Skills, templates and plugins can change after /resources reload.
+      isCommand: (name) =>
+        nativeCommands.has(name) ||
+        runtime.resources.skills.some((s) => "skill:" + s.name === name) ||
+        runtime.plugins.commands.has(name) ||
+        runtime.plugins.views.has(name) ||
+        expandPromptCommand(options.home, options.cwd, name, "").then(
+          (text) => text !== undefined,
+        ),
       commands: [
+        ...prompts.commands,
         ...runtime.resources.skills.map((skill) => ({
           name: "skill:" + skill.name,
           description: skill.description.slice(0, 120),
@@ -865,14 +887,50 @@ export async function nativeTui(
             });
             return;
           }
+          case "init":
+          case "review": {
+            const { initPrompt, reviewPrompt, checkGitRef } =
+              await import("../../../packages/tui/src/work-prompts.ts");
+            const base = arg.trim();
+            if (command === "init" && base) throw Error("Use /init");
+            await agent.prompt(
+              command === "init"
+                ? initPrompt()
+                : reviewPrompt(base ? checkGitRef(base) : undefined),
+            );
+            return;
+          }
           case "compact":
             await bind(
               await runtime.compact(session, undefined, { focus: arg }),
             );
             return;
-          case "fork":
-            await bind(await runtime.fork(session));
+          case "fork": {
+            const { chooseForkPoint, parseForkArgument } =
+              await import("../../../packages/tui/src/fork-picker.ts");
+            const choice =
+              parseForkArgument(arg) === "all"
+                ? {}
+                : await chooseForkPoint(
+                    view,
+                    await runtime.forkPoints(session),
+                  );
+            if (!choice) return;
+            if (agent.busy) throw Error("Cancel the active run first");
+            const next = await runtime.fork(session, choice.beforeSeq);
+            // The message the branch starts before goes back in its composer.
+            // The full text comes from storage: the picker shows a preview.
+            if (choice.beforeSeq !== undefined) {
+              const page = await runtime.store.messagePage(session.id, {
+                after: choice.beforeSeq - 1,
+                limit: 1,
+              });
+              const retry = page.items[0]?.message.text ?? choice.retry ?? "";
+              await runtime.store.saveDraft(next.id, retry);
+            }
+            await bind(next);
             return;
+          }
           case "steer":
             await agent.steer(arg);
             return "Instructions queued for the next model turn.";
@@ -944,6 +1002,20 @@ export async function nativeTui(
             return `Active model for this session: ${arg} · Ctrl+S in /model also saves it as the default`;
           }
           default:
+            {
+              const templated = command?.includes(":")
+                ? undefined
+                : await expandPromptCommand(
+                    options.home,
+                    options.cwd,
+                    command!,
+                    arg,
+                  );
+              if (templated !== undefined) {
+                await agent.prompt(templated);
+                return;
+              }
+            }
             if (command?.startsWith("skill:")) {
               const skill = runtime.resources.skills.find(
                 (skill) => skill.name === command.slice(6),
@@ -1096,6 +1168,13 @@ export async function nativeTui(
   try {
     await workspace.open(initialSession.id);
     if (exiting) return;
+    const { ripgrepNotice } = await import("./requirements.ts");
+    const missing = await ripgrepNotice();
+    if (missing) workspace.current?.view.notice(missing);
+    const { promptCompletions } = await import("./prompt-commands.ts");
+    const { notice } = await promptCompletions(options.home, options.cwd);
+    if (notice) workspace.current?.view.notice(notice);
+    if (keyNotice) workspace.current?.view.notice(keyNotice);
     process.once("SIGTERM", exit);
     process.once("SIGHUP", exit);
     runtime.startJobs();

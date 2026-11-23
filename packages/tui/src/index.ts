@@ -87,6 +87,8 @@ type HistoryPage = {
   messages: Message[];
   hasOlder: boolean;
   hasNewer: boolean;
+  /** Storage order of each message; lets paging start from what is shown. */
+  seqs?: number[];
 };
 function toolTarget(value: unknown): string {
   if (!value || typeof value !== "object") return "";
@@ -108,7 +110,19 @@ class TranscriptScroll extends ScrollView {
   atEnd = true;
   /** Content height before rows were inserted above the view; see keepPosition. */
   private anchor?: number;
+  /** Rows removed above the view while rows were added below; see holdPosition. */
+  private removedAbove?: number;
   private height = 0;
+  /** Width of the last layout, to measure rows before they are removed. */
+  width = 0;
+  override getContentWidth(width: number): number {
+    this.width = super.getContentWidth(width);
+    return this.width;
+  }
+  /** Rows are added below and `removed` rows above: keep the same lines in view. */
+  holdPosition(removed: number) {
+    this.removedAbove = (this.removedAbove ?? 0) + removed;
+  }
   constructor(
     content: Container,
     private readonly onEndChange: () => void,
@@ -127,9 +141,15 @@ class TranscriptScroll extends ScrollView {
   ) {
     const anchor = this.anchor;
     this.anchor = undefined;
+    const removed = this.removedAbove;
+    this.removedAbove = undefined;
+    const top = this.scrollTop;
     this.height = contentHeight;
     super.updateLayout(contentHeight, viewportHeight, requestRender);
-    if (anchor !== undefined && !this.isFollowingEnd)
+    if (removed !== undefined)
+      // Following the end would skip the rows just added below.
+      this.scrollTo(Math.max(0, top - removed), { disableFollow: true });
+    else if (anchor !== undefined && !this.isFollowingEnd)
       this.scrollTo(this.scrollTop + contentHeight - anchor, {
         disableFollow: true,
       });
@@ -170,10 +190,13 @@ export class OgmaView {
   readonly scroll = new TranscriptScroll(
     this.content,
     () => {
-      if (this.scroll.atEnd && this.pendingMessages) {
+      if (this.scroll.atEnd && this.pendingMessages && !this.history.hasNewer) {
         this.pendingMessages = false;
         this.updateHistoryHint();
       }
+      // Reaching the end of an earlier page reads the page after it below.
+      if (this.scroll.atEnd && this.history.hasNewer && !this.historyLoading)
+        queueMicrotask(() => void this.loadNewerBelow());
       this.tui.requestRender();
     },
     () => {
@@ -337,7 +360,15 @@ export class OgmaView {
       onStateChange?: () => void;
       /** Shared-host views can detach while an approval or unsent draft is open. */
       detachOnCtrlD?: boolean;
-      onHistory?: (direction: HistoryDirection) => Promise<HistoryPage>;
+      /**
+       * A page of stored messages. `anchor` is the storage order of the oldest
+       * ("older") or newest ("newer") message shown; without it the backend
+       * pages from its own position.
+       */
+      onHistory?: (
+        direction: HistoryDirection,
+        anchor?: number,
+      ) => Promise<HistoryPage>;
       onReadMessage?: (
         message: Message,
         offset: number,
@@ -1624,8 +1655,13 @@ export class OgmaView {
   setModel(model: string) {
     this.setStatus({ model });
   }
+  /** Storage order of the message being shown from history, if any. */
+  private showingSeq?: number;
+  private readonly seqOf = new WeakMap<Component, number>();
   private append(component: Component) {
     if (this.disposed) return;
+    if (this.showingSeq !== undefined)
+      this.seqOf.set(component, this.showingSeq);
     if (component instanceof MessageComponent && this.welcome) {
       this.content.removeChild(this.welcome);
       this.welcome = undefined;
@@ -1723,7 +1759,10 @@ export class OgmaView {
 
   showMessages(
     messages: Message[],
-    flags: Partial<Pick<HistoryPage, "hasOlder" | "hasNewer">> = {},
+    flags: Partial<Pick<HistoryPage, "hasOlder" | "hasNewer" | "seqs">> & {
+      /** A stored message page: its rows give the storage order. */
+      items?: ReadonlyArray<{ seq: number }>;
+    } = {},
   ) {
     this.released = false;
     this.content.clear();
@@ -1740,7 +1779,12 @@ export class OgmaView {
     };
     this.pendingMessages = false;
     this.welcome = undefined;
-    for (const message of messages.slice(-20)) this.showMessage(message);
+    const seqs =
+      flags.seqs ??
+      (flags.items?.length === messages.length
+        ? flags.items.map((row) => row.seq)
+        : undefined);
+    this.showPage(messages, seqs, -20);
     if (!messages.length) {
       this.welcome = new Text(muted("What would you like to work on?"), 3, 1);
       this.content.addChild(this.welcome);
@@ -1762,17 +1806,7 @@ export class OgmaView {
       const page = await this.options.onHistory(direction);
       if (!this.disposed) {
         this.showMessages(page.messages, page);
-        if (!page.hasNewer && this.busy && this.liveText) {
-          this.draft = new MessageComponent(
-            this.nextMessage++,
-            "assistant",
-            "",
-            true,
-          );
-          this.draftText = this.liveText;
-          this.draft.setText(this.liveText);
-          this.append(this.draft);
-        }
+        if (!page.hasNewer) this.showLiveDraft();
       }
     } catch (error) {
       this.setError(String(error));
@@ -1799,7 +1833,10 @@ export class OgmaView {
     this.historyLoading = true;
     this.updateHistoryHint();
     try {
-      const page = await this.options.onHistory("older");
+      const before = this.shownSeq("first");
+      const page = await (before === undefined
+        ? this.options.onHistory("older")
+        : this.options.onHistory("older", before));
       if (this.disposed) return;
       const welcome = this.welcome;
       const kept = [...this.content.children];
@@ -1807,8 +1844,7 @@ export class OgmaView {
       this.content.clear();
       this.tools.clear();
       this.welcome = undefined;
-      for (const message of page.messages.slice(-MAX_VISIBLE_ITEMS / 2))
-        this.showMessage(message);
+      this.showPage(page.messages, page.seqs, -MAX_VISIBLE_ITEMS / 2);
       for (const item of kept)
         if (item !== welcome) this.content.addChild(item);
       for (const [id, component] of keptTools) this.tools.set(id, component);
@@ -1844,13 +1880,138 @@ export class OgmaView {
     }
   }
 
+  /** Show history messages, remembering where each came from in storage. */
+  private showPage(
+    messages: Message[],
+    seqs: number[] | undefined,
+    from: number,
+  ) {
+    const start = Math.max(0, messages.length + from);
+    try {
+      for (let i = start; i < messages.length; i++) {
+        this.showingSeq = seqs?.[i];
+        this.showMessage(messages[i]!);
+      }
+    } finally {
+      this.showingSeq = undefined;
+    }
+  }
+
+  /** The storage order of the oldest or newest message shown from history. */
+  private shownSeq(end: "first" | "last") {
+    const rows = this.content.children.flatMap((item) =>
+      item instanceof ExecutionGroup ? [item, ...item.messages] : [item],
+    );
+    if (end === "last") rows.reverse();
+    for (const row of rows) {
+      const seq = this.seqOf.get(row);
+      if (seq !== undefined) return seq;
+    }
+  }
+
+  /**
+   * Read the page after the newest shown message and put it below. At most
+   * MAX_VISIBLE_ITEMS stay loaded: the oldest are dropped past that, and the
+   * lines in view stay where they are.
+   */
+  private async loadNewerBelow() {
+    if (
+      this.historyLoading ||
+      !this.history.hasNewer ||
+      !this.options.onHistory
+    )
+      return;
+    const after = this.shownSeq("last");
+    // Without a position, the page after an unknown point is the latest one.
+    if (after === undefined) return this.loadHistory("latest");
+    this.historyLoading = true;
+    this.updateHistoryHint();
+    try {
+      const page = await this.options.onHistory("newer", after);
+      if (this.disposed) return;
+      // Rows can go above the view twice: append keeps recent rows bounded,
+      // and this keeps MAX_VISIBLE_ITEMS. Measure both to hold the position.
+      const width = this.scroll.width || 80;
+      const before = [...this.content.children];
+      const heights = new Map(
+        before.map((row) => [row, row.render(width).length]),
+      );
+      this.showPage(page.messages, page.seqs, -MAX_VISIBLE_ITEMS / 2);
+      const count = () =>
+        this.content.children.reduce(
+          (n, item) =>
+            n + (item instanceof ExecutionGroup ? item.messages.length : 1),
+          0,
+        );
+      while (count() > MAX_VISIBLE_ITEMS) {
+        const first = this.content.children[0]!;
+        this.content.removeChild(first);
+        const messages =
+          first instanceof ExecutionGroup
+            ? [first, ...first.messages]
+            : [first];
+        for (const [id, component] of this.tools)
+          if (messages.includes(component)) this.tools.delete(id);
+      }
+      const still = new Set(this.content.children);
+      let removed = 0;
+      let trimmed = false;
+      before.forEach((row, i) => {
+        const height = heights.get(row)!;
+        if (!still.has(row)) {
+          removed += height;
+          trimmed = true;
+        } else if (i < before.length - 1)
+          removed += Math.max(0, height - row.render(width).length);
+      });
+      this.history = {
+        hasOlder: this.history.hasOlder || trimmed,
+        hasNewer: page.hasNewer,
+      };
+      if (!page.hasNewer) {
+        this.pendingMessages = false;
+        this.showLiveDraft();
+      }
+      this.scroll.holdPosition(removed);
+    } catch (error) {
+      this.setError(String(error));
+    } finally {
+      this.historyLoading = false;
+      this.updateHistoryHint();
+      this.tui.requestRender();
+    }
+  }
+
+  /** A reply still streaming when paging reaches the latest messages. */
+  private showLiveDraft() {
+    if (!this.busy || !this.liveText) return;
+    this.draft = new MessageComponent(
+      this.nextMessage++,
+      "assistant",
+      "",
+      true,
+    );
+    this.draftText = this.liveText;
+    this.draft.setText(this.liveText);
+    this.append(this.draft);
+  }
+
   private updateHistoryHint() {
     this.historyHint.setText(
       this.historyLoading
         ? muted("Loading history…")
         : this.history.hasOlder || this.history.hasNewer || this.pendingMessages
           ? muted(
-              `${this.pendingMessages ? "New messages available · " : ""}Ctrl+P → ${this.history.hasOlder ? "Read earlier / " : ""}Return to latest messages`,
+              `${this.pendingMessages ? "New messages available · " : ""}${
+                this.history.hasOlder || this.history.hasNewer
+                  ? `Scroll to read ${[
+                      this.history.hasOlder ? "earlier" : "",
+                      this.history.hasNewer ? "later" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" and ")} messages · `
+                  : ""
+              }Ctrl+P → Return to latest messages`,
             )
           : "",
     );

@@ -463,6 +463,80 @@ describe("independent agent loop", () => {
     expect(result.isError).toBe(true);
     expect(await readFile(join(cwd, "a"), "utf8")).toBe("aaa");
   });
+  it("applies several edits in order, supports replaceAll, and changes nothing when one fails", async () => {
+    const { agent, tools, cwd } = await fixture(simple);
+    await writeFile(join(cwd, "a"), "one two two three");
+    await new PluginHost(tools).load(codingPlugin({ trusted: true }));
+    const signal = new AbortController().signal;
+    const failed = await agent.invoke(
+      "edit_file",
+      {
+        path: "a",
+        edits: [
+          { oldText: "one", newText: "1" },
+          { oldText: "two", newText: "2" },
+        ],
+      },
+      signal,
+    );
+    expect(failed.isError).toBe(true);
+    expect(failed.text).toContain("Edit 2: oldText matches 2 times");
+    expect(await readFile(join(cwd, "a"), "utf8")).toBe("one two two three");
+    const done = await agent.invoke(
+      "edit_file",
+      {
+        path: "a",
+        edits: [
+          { oldText: "one", newText: "1" },
+          { oldText: "two", newText: "2", replaceAll: true },
+          { oldText: "1 2", newText: "1+2" },
+        ],
+      },
+      signal,
+    );
+    expect(done.text).toContain("4 replacements");
+    expect(await readFile(join(cwd, "a"), "utf8")).toBe("1+2 2 three");
+    const both = await agent.invoke(
+      "edit_file",
+      { path: "a", oldText: "1", newText: "x", edits: [] },
+      signal,
+    );
+    expect(both.isError).toBe(true);
+  });
+  it("replaces an existing file only at the version this session last read or wrote", async () => {
+    const { agent, tools, cwd } = await fixture(simple);
+    await writeFile(join(cwd, "a"), "original");
+    await new PluginHost(tools).load(codingPlugin({ trusted: true }));
+    const signal = new AbortController().signal;
+    const write = (content: string) =>
+      agent.invoke("write_file", { path: "a", content }, signal);
+    expect((await write("unread")).text).toContain("Read the file");
+    await agent.invoke("read_file", { path: "a" }, signal);
+    expect((await write("second")).isError).toBeFalsy();
+    // Its own write counts as seen; an outside change does not.
+    expect((await write("third")).isError).toBeFalsy();
+    await writeFile(join(cwd, "a"), "changed outside");
+    const stale = await write("fourth");
+    expect(stale.text).toContain("changed since you last read or wrote it");
+    expect(await readFile(join(cwd, "a"), "utf8")).toBe("changed outside");
+    await agent.invoke(
+      "edit_file",
+      { path: "a", oldText: "outside", newText: "by edit" },
+      signal,
+    );
+    expect((await write("fifth")).isError).toBeFalsy();
+    expect(await readFile(join(cwd, "a"), "utf8")).toBe("fifth");
+    // An exact expected content still works without a read.
+    expect(
+      (
+        await agent.invoke(
+          "write_file",
+          { path: "a", content: "sixth", expected: "wrong" },
+          signal,
+        )
+      ).isError,
+    ).toBe(true);
+  });
   it("preserves concurrent edits across plugin instances and symlink aliases", async () => {
     const { agent, tools, cwd, session, store } = await fixture(simple);
     const otherTools = new ToolRegistry();

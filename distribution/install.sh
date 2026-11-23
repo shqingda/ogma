@@ -97,5 +97,13 @@ main() {
   printf '\nOgma %s installed. Run: ogma (or og)\n' "$release"
   case ":$PATH:" in *":$bin_dir:"*) ;; *) printf 'Open a new terminal first, or run: %s/ogma\n' "$bin_dir" ;; esac
   printf 'Update later with: ogma update\n'
+  # ripgrep is not bundled; project search and @ file completion need it.
+  if ! command -v rg >/dev/null 2>&1; then
+    if command -v brew >/dev/null 2>&1; then
+      printf '\nOgma needs ripgrep (rg) for project search. Install it with: brew install ripgrep\n'
+    else
+      printf '\nOgma needs ripgrep (rg) for project search. Install Homebrew from https://brew.sh, then run: brew install ripgrep\n'
+    fi
+  fi
 }
 main "$@"
