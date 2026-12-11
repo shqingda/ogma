@@ -7,7 +7,7 @@ import type { ToolContext, ToolResult } from "../../core/src/types.ts";
 import { ProcessGroup } from "./process-group.ts";
 import { ProcessObservation } from "./process-observation.ts";
 import { errorMessage } from "../../core/src/util.ts";
-import type { SandboxPolicy } from "./sandbox-policy.ts";
+import { withRoots, type SandboxPolicy } from "./sandbox-policy.ts";
 export function cleanProcessEnv() {
   return Object.fromEntries(
     ["PATH", "HOME", "TMPDIR", "LANG", "TERM"].flatMap((key) =>
@@ -46,7 +46,7 @@ export function runWorkspaceCommand(
         ctx,
         {
           timeout: options.timeout,
-          env: sandboxProcessEnv(options.sandbox),
+          env: sandboxProcessEnv(withRoots(options.sandbox, ctx.roots)),
           observe: options.observe,
         },
       );

@@ -246,7 +246,7 @@ async function main() {
   if (values.acp) {
     // ACP owns stdout: anything else that prints goes to stderr.
     console.log = console.info = console.debug = console.error;
-    await (await import("./acp.ts")).serveAcp(options);
+    await (await import("./acp-serve.ts")).serveAcpRouter(options);
     return;
   }
   const { Runtime } = await import("../../../packages/runtime/src/index.ts");

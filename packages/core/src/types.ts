@@ -110,6 +110,9 @@ export interface ToolContext {
   /** Recheck cancellation and execution ownership after an asynchronous wait. */
   checkpoint?(): Promise<void>;
   readonlyResources?: readonly string[];
+  /** Extra workspace roots for this session (absolute, real paths): file
+   * tools and the command sandbox treat them like `cwd`. */
+  roots?: readonly string[];
   outputDirectory?: string;
   /** Whether the current model accepts images; undefined when unknown. */
   supportsImages?: boolean;

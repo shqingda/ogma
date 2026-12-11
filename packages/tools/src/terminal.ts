@@ -6,7 +6,7 @@ import type { IPty } from "node-pty";
 import { ProcessObservation } from "./process-observation.ts";
 import { ProcessGroup } from "./process-group.ts";
 import { cleanProcessEnv, sandboxProcessEnv } from "./process.ts";
-import type { SandboxPolicy } from "./sandbox-policy.ts";
+import { withRoots, type SandboxPolicy } from "./sandbox-policy.ts";
 import { errorMessage } from "../../core/src/util.ts";
 type TerminalRecord = {
   pty: IPty;
@@ -175,7 +175,7 @@ export function terminalPlugin(
           ctx.signal.throwIfAborted();
           const env = unrestricted
             ? cleanProcessEnv()
-            : sandboxProcessEnv(sandbox());
+            : sandboxProcessEnv(withRoots(sandbox(), ctx.roots));
           const pty = unrestricted
             ? spawn("/bin/zsh", ["-f", "-c", args.command], {
                 cwd: ctx.cwd,

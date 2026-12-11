@@ -46,6 +46,7 @@
     "ci:check": "pnpm check"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "2.14.0",
     "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/keyring": "2.1.2",

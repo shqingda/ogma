@@ -298,6 +298,8 @@ export class Agent implements AgentBackend {
       toolPolicy?: {
         refresh?(): Promise<void>;
         allowed(tool: Tool): boolean;
+        /** Why `allowed` refused, when not Plan mode. */
+        refusal?(tool: Tool): string | undefined;
         instructions(): string;
       };
       approve: (r: PermissionRequest, signal: AbortSignal) => Promise<boolean>;
@@ -307,6 +309,8 @@ export class Agent implements AgentBackend {
       budget?: RunBudget;
       outputDirectory?: string;
       readonlyResources?: readonly string[];
+      /** Extra workspace roots, read at each tool call. */
+      roots?: () => readonly string[];
       capturePlan?: () =>
         import("./change-evidence.ts").PlanReference | undefined;
       executeTool?: (
@@ -1181,7 +1185,9 @@ export class Agent implements AgentBackend {
     if (!tool) return { text: `Unknown tool: ${name}`, isError: true };
     if (this.options.toolPolicy && !this.options.toolPolicy.allowed(tool))
       return {
-        text: "Plan mode is read-only: this tool is blocked until the user approves a plan.",
+        text:
+          this.options.toolPolicy.refusal?.(tool) ??
+          "Plan mode is read-only: this tool is blocked until the user approves a plan.",
         isError: true,
       };
     const parsed = tool.schema.safeParse(args);
@@ -1204,6 +1210,7 @@ export class Agent implements AgentBackend {
       cwd: this.options.session.cwd,
       outputDirectory: this.options.outputDirectory,
       readonlyResources: this.options.readonlyResources,
+      ...(this.options.roots?.().length ? { roots: this.options.roots() } : {}),
       supportsImages: this.options.provider.supportsImages,
       sessionId: this.options.session.id,
       signal,

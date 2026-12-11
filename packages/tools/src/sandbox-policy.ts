@@ -104,6 +104,27 @@ const shown = (paths: string[]) => {
     .join(", ");
 };
 
+/**
+ * The policy for one command: a session's extra workspace roots are readable
+ * and writable like the workspace. Without roots the policy is unchanged.
+ */
+export function withRoots(
+  policy: SandboxPolicy | undefined,
+  roots: readonly string[] | undefined,
+): SandboxPolicy | undefined {
+  if (!roots?.length) return policy;
+  const base = policy ?? {
+    allowRead: [],
+    allowWrite: [],
+    denyPaths: [],
+    allowedDomains: [],
+  };
+  return {
+    ...base,
+    allowWrite: [...new Set([...base.allowWrite, ...roots])],
+  };
+}
+
 /** One sentence for the system prompt; independent of the permission mode. */
 export function describeSandbox(policy: SandboxPolicy) {
   const network = policy.allowedDomains.length

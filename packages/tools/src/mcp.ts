@@ -308,3 +308,155 @@ export function mcpPlugin(servers: z.infer<typeof MCPConfig>): Plugin {
     },
   };
 }
+
+/** An MCP server a client supplied for one session (ACP `mcpServers`). */
+export type McpEndpoint =
+  | {
+      name: string;
+      command: string;
+      args: string[];
+      env?: Record<string, string>;
+    }
+  | { name: string; url: string; headers?: Record<string, string> };
+
+/** Tool names providers accept: letters, digits, `_` and `-`, at most 64. */
+function toolName(prefix: string, server: string, tool: string) {
+  const clean = (text: string) => text.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const name = `${prefix}${clean(server)}_${clean(tool)}`;
+  if (name.length <= 64) return name;
+  const hash = [...name].reduce(
+    (sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0,
+    7,
+  );
+  return `${name.slice(0, 55)}_${hash.toString(36).slice(0, 8)}`;
+}
+
+/**
+ * Connects every server at once, without asking: the client chose them for
+ * this session. Their tools still ask before each call. A server that fails
+ * to connect is reported through `log` and skipped. `close()` ends every
+ * connection, stopping stdio servers.
+ */
+export async function connectMcpServers(
+  servers: readonly McpEndpoint[],
+  options: { prefix: string; signal: AbortSignal; log(text: string): void },
+) {
+  const lifecycle = new AbortController();
+  const clients: Client[] = [];
+  const close = async () => {
+    lifecycle.abort(Error("MCP servers closed"));
+    await Promise.allSettled(clients.map((client) => client.close()));
+  };
+  const connect = async (server: McpEndpoint) => {
+    const client = new Client({ name: "ogma", version: "0.1.0" });
+    clients.push(client);
+    try {
+      return await discoverServer(server, client);
+    } catch (error) {
+      // A half-open connection must not leave a server process behind.
+      await client.close().catch(() => {});
+      throw error;
+    }
+  };
+  const discoverServer = async (server: McpEndpoint, client: Client) => {
+    const signal = AbortSignal.any([
+      options.signal,
+      lifecycle.signal,
+      AbortSignal.timeout(15000),
+    ]);
+    const transport =
+      "command" in server
+        ? new StdioClientTransport({
+            command: server.command,
+            args: server.args,
+            env: server.env,
+            stderr: "pipe",
+          })
+        : new StreamableHTTPClientTransport(new URL(server.url), {
+            requestInit: { headers: server.headers ?? {} },
+          });
+    if (transport instanceof StdioClientTransport)
+      transport.stderr?.on("data", () => {});
+    await client.connect(transport, { signal, timeout: 15000 });
+    const ajv = new Ajv({ strict: false });
+    const tools: Tool[] = [];
+    const cursors = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await client.listTools(cursor ? { cursor } : undefined, {
+        signal,
+        timeout: 15000,
+      });
+      for (const remote of page.tools) {
+        if (tools.length >= 200) throw Error("MCP server exceeds 200 tools");
+        const validate = ajv.compile(remote.inputSchema);
+        tools.push({
+          name: toolName(options.prefix, server.name, remote.name),
+          deferred: true,
+          description: `${remote.description ?? remote.name} (MCP server ${server.name})`,
+          parameters: remote.inputSchema,
+          schema: z
+            .record(z.string(), z.unknown())
+            .superRefine((value, ref) => {
+              if (!validate(value))
+                ref.addIssue({
+                  code: "custom",
+                  message: ajv.errorsText(validate.errors),
+                });
+            }),
+          async execute(args, context) {
+            lifecycle.signal.throwIfAborted();
+            if (
+              !(await context.approve(
+                `Call MCP tool ${server.name}/${remote.name}`,
+              ))
+            )
+              throw Error("Permission denied");
+            const result = await client.callTool(
+              { name: remote.name, arguments: args },
+              undefined,
+              {
+                signal: AbortSignal.any([context.signal, lifecycle.signal]),
+                timeout: 60000,
+              },
+            );
+            return {
+              text: (Array.isArray(result.content) ? result.content : [])
+                .filter((c: any) => c.type === "text")
+                .map((c: any) => String(c.text))
+                .join("\n")
+                .slice(0, 60000),
+              data: result.structuredContent,
+              isError: result.isError === true,
+            };
+          },
+        });
+      }
+      cursor = page.nextCursor;
+      if (cursor) {
+        if (cursors.has(cursor) || cursors.size >= 200)
+          throw Error("Invalid or excessive MCP discovery pages");
+        cursors.add(cursor);
+      }
+    } while (cursor);
+    return tools;
+  };
+  const results = await Promise.allSettled(servers.map(connect));
+  const tools: Tool[] = [];
+  const names = new Set<string>();
+  results.forEach((result, index) => {
+    const server = servers[index]!.name;
+    if (result.status === "rejected") {
+      options.log(
+        `MCP server ${server} failed: ${errorMessage(result.reason)}`,
+      );
+      return;
+    }
+    for (const tool of result.value) {
+      if (names.has(tool.name)) continue;
+      names.add(tool.name);
+      tools.push(tool);
+    }
+  });
+  return { tools, close };
+}

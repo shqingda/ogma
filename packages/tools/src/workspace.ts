@@ -29,6 +29,13 @@ export async function resolvePath(cwd: string, input: string) {
     }
   }
 }
+/** Whether `path` (a real path) is `root` or below it. */
+const within = (root: string, path: string) => {
+  const rel = relative(root, path);
+  return (
+    rel === "" || (!rel.startsWith("../") && rel !== ".." && !isAbsolute(rel))
+  );
+};
 export async function allowedPath(
   ctx: ToolContext,
   path: string,
@@ -37,6 +44,12 @@ export async function allowedPath(
   reviewRead = false,
 ) {
   const resolved = await resolvePath(ctx.cwd, path);
+  // The session's extra workspace roots count as the workspace.
+  if (
+    !resolved.inside &&
+    ctx.roots?.some((root) => within(root, resolved.path))
+  )
+    resolved.inside = true;
   if (
     (!resolved.inside &&
       !(!write && ctx.readonlyResources?.includes(resolved.path))) ||
