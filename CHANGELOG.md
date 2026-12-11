@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `ogma --acp` also speaks ACP v2 (schema `v2.0.0-beta.6`) when the client asks for version 2: prompts answered on acceptance, `state_update`, structured diffs with `git_patch`, terminals, subagents as child sessions, `session/resume` with replay, list, delete, titles, idempotency keys and config options, plus `_ogma/*` methods for sign-in, changes, forking, compaction and context usage. It passes the official `acp-tck` 0.5.0 v2 suite with no failures. v1 is unchanged, except at two edges that the version router now answers for both versions: a request sent before `initialize` gets `-32600`, and a JSON array (batch) gets one `-32600`. New dependency: `@agentclientprotocol/sdk` 2.14.0.
+- ACP v2 sessions take the editor's MCP servers (stdio and HTTP, connected for that session only), `additionalDirectories` (treated as workspace by file tools and the sandbox) and `systemPrompt` (`append` and `override`). `ask_user` becomes a form `elicitation/create` for editors that support forms. Subagents are announced even for sessions in Plan mode.
 - `web_fetch` reads one http(s) URL and returns its text (HTML as readable text with links). Each fetch asks for approval; 5 MB, 30 s and 5 same-origin redirects at most; a redirect to another origin is reported, not followed. There is no web search.
 - `edit_file` takes several edits in one call (`edits`, applied in order, all or nothing) and `replaceAll`. `write_file` no longer needs the whole old text to replace a file: the session must have read or written its current version, so a file that changed since is not overwritten.
 - `read_file` reads images for models that accept them and the text of PDFs, page by page.

@@ -19,12 +19,13 @@ The TUI is active and runs on Ogma's own terminal kernel; `pi-tui` was removed (
 
 Ogma writes its own code by default and takes a library only when writing it would be a large or error-prone project and the library is small, has few dependencies and a permissive license (decided with the maintainer each time).
 
-| Library | Used for | Why not written in house |
-| --- | --- | --- |
-| `marked` 18 (MIT, no dependencies, ~44 KB) | Parsing Markdown (CommonMark and GFM: tables, strikethrough, task lists, autolinks) in `packages/tui/src/text/markdown.ts`. | A conforming parser covers some 650 CommonMark spec examples plus the GFM extensions; the terminal rendering on top of its tokens is Ogma's own. |
-| `marked-cjk-friendly` 0.1 (MIT, no dependencies, ~10 KB) | Emphasis next to CJK punctuation (`中文**强调。**后面`), which CommonMark's flanking rules otherwise leave as literal asterisks. | It implements the CJK-friendly emphasis proposal for marked's tokenizer; Ogma uses only its `emStrong` tokenizer. |
+| Library                                                            | Used for                                                                                                                                 | Why not written in house                                                                                                                                                              |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `marked` 18 (MIT, no dependencies, ~44 KB)                         | Parsing Markdown (CommonMark and GFM: tables, strikethrough, task lists, autolinks) in `packages/tui/src/text/markdown.ts`.              | A conforming parser covers some 650 CommonMark spec examples plus the GFM extensions; the terminal rendering on top of its tokens is Ogma's own.                                      |
+| `marked-cjk-friendly` 0.1 (MIT, no dependencies, ~10 KB)           | Emphasis next to CJK punctuation (`中文**强调。**后面`), which CommonMark's flanking rules otherwise leave as literal asterisks.         | It implements the CJK-friendly emphasis proposal for marked's tokenizer; Ogma uses only its `emStrong` tokenizer.                                                                     |
+| `@agentclientprotocol/sdk` 2.14.0 (Apache-2.0, depends on `zod` 4) | ACP v2 in `packages/cli/src/acp-v2*.ts` and the v1/v2 router in `acp-serve.ts` (`experimental/v2` entry, schema `schema-v2.0.0-beta.6`). | The official SDK validates every v2 message against the schema and handles initialization, `$/cancel_request` and version routing; Versta's tests use the same package as the client. |
 
-Both were already installed as pi-tui's dependencies, so taking them directly added no package.
+`marked` and `marked-cjk-friendly` were already installed as pi-tui's dependencies, so taking them directly added no package. The ACP SDK was added in 2026-12 with the maintainer's approval.
 
 ## Defects corrected during review
 
