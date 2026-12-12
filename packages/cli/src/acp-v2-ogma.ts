@@ -19,6 +19,7 @@ import type {
 import { errorMessage, sleep } from "../../core/src/util.ts";
 import { changeContent } from "./acp-v2-diff.ts";
 import { loadAgentRoles, MODEL_NAME } from "../../runtime/src/agent-roles.ts";
+import { accountQuota } from "../../provider/src/quota.ts";
 import { ACCOUNT_LABEL } from "../../provider/src/credentials.ts";
 import {
   readConfigFile,
@@ -33,6 +34,7 @@ import type { TopSession } from "./acp-v2.ts";
 export const OGMA_META = "dev.ogma/extensions";
 export const OGMA_METHODS = [
   "_ogma/accounts/list",
+  "_ogma/accounts/quota",
   "_ogma/accounts/login",
   "_ogma/accounts/logout",
   "_ogma/changes/list",
@@ -170,6 +172,25 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
         providers: await catalog.providers(),
         accounts: await catalog.accounts(),
       };
+    }),
+  );
+
+  app.onRequest(
+    "_ogma/accounts/quota",
+    parser(
+      z.object({
+        providerId: z.string().min(1),
+        account: accountLabel.optional(),
+      }),
+    ),
+    guard(async ({ params, signal }) => {
+      const runtime = await deps.runtimeFor(deps.options.cwd);
+      return accountQuota(
+        runtime.providerCatalog().credentials,
+        params.providerId,
+        params.account,
+        signal,
+      );
     }),
   );
 
