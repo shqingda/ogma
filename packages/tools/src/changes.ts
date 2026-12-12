@@ -25,7 +25,10 @@ const recordSchema = z.object({
     .nullable(),
   after: z.string().regex(/^[a-f0-9]{64}$/),
   state: z.enum(["prepared", "committed", "reverting", "reverted"]),
-  /** The model run that made the edit; absent for older records and redo. */
+  /**
+   * The model run that made the edit, kept by redo and amend; absent for
+   * older records.
+   */
   runId: z.string().max(128).optional(),
   origin: changeOriginSchema.optional(),
 });
@@ -238,6 +241,37 @@ export class ChangeJournal {
         if ((await this.record(session, id)).state !== "reverted")
           throw Error("Change state changed; redo refused.");
       },
+      entry.runId,
+    );
+    return entry;
+  }
+  /**
+   * Replaces what a change left in its file, as a further edit of the same
+   * run: taking back a part of it, say. Both can still be rolled back.
+   */
+  async amend(
+    session: string,
+    id: string,
+    text: string,
+    signal: AbortSignal,
+    checkpoint?: () => Promise<void>,
+  ) {
+    const { entry, after } = await this.detail(session, id);
+    if (entry.state !== "committed")
+      throw Error(`This change is ${entry.state}; it cannot be amended.`);
+    await this.update(
+      session,
+      entry.path,
+      signal,
+      (current) => {
+        if (current !== after)
+          throw Error(
+            "File changed after this edit. Preserve the newer work; review it before retrying.",
+          );
+        return text;
+      },
+      checkpoint,
+      entry.runId,
     );
     return entry;
   }

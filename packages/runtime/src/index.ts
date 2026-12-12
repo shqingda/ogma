@@ -589,11 +589,21 @@ export class Runtime {
   async redoChange(session: Session, id: string, signal: AbortSignal) {
     return this.applyRecordedChange(session, id, signal, "redo");
   }
+  /** Replaces the file content a recorded change left with `text`. */
+  async amendChange(
+    session: Session,
+    id: string,
+    text: string,
+    signal: AbortSignal,
+  ) {
+    return this.applyRecordedChange(session, id, signal, "amend", text);
+  }
   private async applyRecordedChange(
     session: Session,
     id: string,
     signal: AbortSignal,
-    action: "rollback" | "redo",
+    action: "rollback" | "redo" | "amend",
+    text = "",
   ) {
     await this.session(session.id);
     await this.planning.load(session.id, true);
@@ -622,12 +632,15 @@ export class Runtime {
         `The user requested ${action} of file change ${id} at ${entry.path}. If no result follows, inspect the file before continuing; the outcome is unknown.`,
       );
       try {
-        await this.changes[action](session.id, id, active, async () => {
+        const checkpoint = async () => {
           active.throwIfAborted();
           await this.store.assertLease(session.id, lease);
-        });
+        };
+        if (action === "amend")
+          await this.changes.amend(session.id, id, text, active, checkpoint);
+        else await this.changes[action](session.id, id, active, checkpoint);
         await note(
-          `File ${action} completed: ${entry.path}. ${action === "redo" ? "The recorded edit was reapplied." : entry.before === null ? "The newly created file was removed." : "The contents before this edit were restored."} Read the file again before further changes.`,
+          `File ${action} completed: ${entry.path}. ${action === "redo" ? "The recorded edit was reapplied." : action === "amend" ? "The user replaced the contents this edit left." : entry.before === null ? "The newly created file was removed." : "The contents before this edit were restored."} Read the file again before further changes.`,
         );
       } catch (error) {
         await note(
@@ -1846,11 +1859,14 @@ export class Runtime {
     }
     return { rolledBack };
   }
-  /** Branch the session; with `beforeSeq`, the branch ends just before that message. */
-  async fork(session: Session, beforeSeq?: number) {
+  /**
+   * Branch the session; with `beforeSeq`, the branch ends just before that
+   * message. With `cwd` the branch belongs to that workspace, not this one.
+   */
+  async fork(session: Session, beforeSeq?: number, cwd?: string) {
     await this.session(session.id);
     return this.deriveSession(session, (childId) =>
-      this.store.forkSession(session.id, childId, beforeSeq),
+      this.store.forkSession(session.id, childId, beforeSeq, cwd),
     );
   }
   /** The user's messages in a session, newest first, as branch points. */

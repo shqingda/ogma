@@ -695,6 +695,7 @@ const handlers = {
     publication,
     cancellation,
     beforeSeq,
+    cwd,
   }) {
     if (
       beforeSeq !== undefined &&
@@ -733,7 +734,7 @@ const handlers = {
       if (!source) throw Error("Session not found");
       const target = insertSession({
         id: childId,
-        cwd: source.cwd,
+        cwd: cwd ?? source.cwd,
         title: `${summary === undefined ? "Branch" : "Continuation"}: ${source.title}`,
         parentId: id,
         modelSelection: source.modelSelection,

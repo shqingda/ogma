@@ -2,7 +2,7 @@
 // prompts, steering, per-session permission modes, and what the user said when
 // answering a permission request.
 import { afterEach, expect, it } from "vitest";
-import { access, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 import { OGMA_META } from "../packages/cli/src/acp-v2-ogma.ts";
@@ -415,4 +415,64 @@ it("remembers the changed command for the session, not the original", async () =
   // approved every time.
   await remember("cat .env");
   await answered(client, sessionId, "[run cat .env]", choose("reject_once"));
+}, 30_000);
+
+it("goes back from a chosen mode to asking before every change", async () => {
+  const client = await connectV2();
+  const a = await newSession(client);
+  await setMode(client, a, "full");
+  const { configOptions } = await client.agent.request<{
+    configOptions: acp.SessionConfigOption[];
+  }>("_ogma/session/clear_mode", { sessionId: a });
+  expect(modeIn(configOptions)).toMatchObject({ currentValue: "ask" });
+  // Unlike the chosen "ask", this asks for a sandboxed command too.
+  await client.agent.request(methods.session.prompt, {
+    sessionId: a,
+    prompt: text("[run echo hi]"),
+  });
+  const asked = await client.until(() => client.permissions[0], "permission");
+  asked.answer(choose("reject_once"));
+  await idle(client, a);
+}, 30_000);
+
+it("branches a session into another folder", async () => {
+  const client = await connectV2();
+  const a = await newSession(client);
+  await client.turn(a, "hello there");
+  const cwd = join(client.root, "elsewhere");
+  await mkdir(cwd);
+  const { sessionId } = await client.agent.request<{ sessionId: string }>(
+    "_ogma/session/fork",
+    { sessionId: a, cwd },
+  );
+  await expect(
+    client.agent.request(methods.session.resume, {
+      sessionId,
+      cwd: client.cwd,
+    }),
+  ).rejects.toBeDefined();
+  await client.agent.request(methods.session.resume, { sessionId, cwd });
+  const { points } = await client.agent.request<{
+    points: { text: string }[];
+  }>("_ogma/session/fork_points", { sessionId });
+  expect(points.map((p) => p.text)).toEqual(["hello there"]);
+}, 30_000);
+
+it("turns Plan mode on and off as a config option", async () => {
+  const client = await connectV2();
+  const a = await newSession(client);
+  const plan = async (value: string) =>
+    (
+      await client.agent.request(methods.session.setConfigOption, {
+        sessionId: a,
+        configId: "plan",
+        type: "id",
+        value,
+      })
+    ).configOptions.find((o) => o.configId === "plan");
+  expect(await plan("on")).toMatchObject({ currentValue: "on" });
+  await client.turn(a, "[run echo hi]");
+  // Commands are out of reach, not asked about.
+  expect(client.permissions).toHaveLength(0);
+  expect(await plan("off")).toMatchObject({ currentValue: "off" });
 }, 30_000);

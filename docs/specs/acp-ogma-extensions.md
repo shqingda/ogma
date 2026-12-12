@@ -41,7 +41,9 @@
 
 运行中可以改，从下一次工具调用起生效。已经在运行的命令和已经发出的权限请求不受影响，后者仍然等客户端回答。
 
-模式只在内存里：不写 `permissions.json`（那是 TUI 的目录默认值，ACP v2 也不读它），`session/close` 或进程重启后回到默认值。客户端要自己记住，在 `session/resume` 后重新设置；分叉、压缩、回退得到的新会话也要重新设置。默认值显示为 `ask`，但比明确设为 `ask` 更严：默认时每次改文件、运行命令都要问；明确设为 `ask` 后，工作区内的修改和沙箱内的命令不问，越出工作区或不进沙箱才问。
+模式只在内存里：不写 `permissions.json`（那是 TUI 的目录默认值，ACP v2 也不读它），`session/close` 或进程重启后回到默认值。客户端要自己记住，在 `session/resume` 后重新设置；分叉、压缩、回退得到的新会话也要重新设置。默认值显示为 `ask`，但比明确设为 `ask` 更严：默认时每次改文件、运行命令都要问；明确设为 `ask` 后，工作区内的修改和沙箱内的命令不问，越出工作区或不进沙箱才问。要从已设的模式回到默认，用 `_ogma/session/clear_mode { sessionId }`，返回 `{ configOptions }`。
+
+配置项 `plan`（`on`、`off`）开关计划模式：打开后只能读文件和搜索，模型用 `submit_plan` 交出计划。运行中、有排队消息、有后台终端或子 agent 时不能改，回 `-32600`。
 
 ### 权限回答里的附加信息
 
@@ -92,24 +94,25 @@
 
 记录本会话中 `write_file`、`edit_file` 的每次修改（Ogma 的变更日志，相当于检查点）。路径都是绝对路径。
 
-| 方法                     | 参数                      | 结果                                                                                                                               |
-| ------------------------ | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `_ogma/changes/list`     | `{ sessionId, cursor? }`  | `{ changes: [{ changeId, path, operation: "add" \| "modify", state, timestamp, runId?, toolCallId? }], nextCursor? }`，每页 100 条 |
-| `_ogma/changes/diff`     | `{ sessionId, changeId }` | `{ diff }`：v2 的 `diff` 工具调用内容，`changes` 加 `patch: { format: "git_patch", text }`                                         |
-| `_ogma/changes/rollback` | `{ sessionId, changeId }` | `{}`；文件在修改后又被改过时失败，文件保持原样                                                                                     |
-| `_ogma/changes/redo`     | `{ sessionId, changeId }` | `{}`                                                                                                                               |
+| 方法                     | 参数                             | 结果                                                                                                                                                                          |
+| ------------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_ogma/changes/list`     | `{ sessionId, cursor? }`         | `{ changes: [{ changeId, path, operation: "add" \| "modify", before, after, state, timestamp, runId?, toolCallId? }], nextCursor? }`，每页 100 条，新的在前                   |
+| `_ogma/changes/diff`     | `{ sessionId, changeId, full? }` | `{ diff }`：v2 的 `diff` 工具调用内容，`changes` 加 `patch: { format: "git_patch", text }`；`full` 为 `true` 时加 `before`（新文件为 `null`）和 `after`，是文件修改前后的全文 |
+| `_ogma/changes/rollback` | `{ sessionId, changeId }`        | `{}`；文件在修改后又被改过时失败，文件保持原样                                                                                                                                |
+| `_ogma/changes/redo`     | `{ sessionId, changeId }`        | `{}`                                                                                                                                                                          |
+| `_ogma/changes/amend`    | `{ sessionId, changeId, text }`  | `{}`：把这次修改留下的文件内容换成 `text`，例如只撤掉其中一段；文件在修改后又被改过时失败                                                                                     |
 
-`toolCallId` 与 `session/update` 里的工具调用 ID 相同。会话运行中回退会失败（`-32603`）。
+`toolCallId` 与 `session/update` 里的工具调用 ID 相同。列表里的 `before`、`after` 是内容的 SHA-256（`before` 为 `null` 表示新文件），用来判断几次修改是否首尾相接。`redo` 和 `amend` 各记成一次新的修改，`runId` 沿用原来那次的，没有 `toolCallId`。会话运行中回退会失败（`-32603`）。
 
 ## 分叉与压缩
 
 两者都生成新会话，返回新的 `sessionId`。要使用它，客户端再发 `session/resume`。
 
-| 方法                        | 参数                        | 结果                                                                                     |
-| --------------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `_ogma/session/fork_points` | `{ sessionId }`             | `{ points: [{ seq, text, timestamp? }] }`：可在其前分叉的用户提示，新的在前，最多 200 条 |
-| `_ogma/session/fork`        | `{ sessionId, beforeSeq? }` | `{ sessionId }`；不给 `beforeSeq` 时复制整个会话                                         |
-| `_ogma/session/compact`     | `{ sessionId, focus? }`     | `{ sessionId }`：带摘要的续接会话；会话忙时回 `-32600`                                   |
+| 方法                        | 参数                              | 结果                                                                                         |
+| --------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
+| `_ogma/session/fork_points` | `{ sessionId }`                   | `{ points: [{ seq, text, timestamp? }] }`：可在其前分叉的用户提示，新的在前，最多 200 条     |
+| `_ogma/session/fork`        | `{ sessionId, beforeSeq?, cwd? }` | `{ sessionId }`；不给 `beforeSeq` 时复制整个会话；给了 `cwd`（绝对路径）时新会话属于那个目录 |
+| `_ogma/session/compact`     | `{ sessionId, focus? }`           | `{ sessionId }`：带摘要的续接会话；会话忙时回 `-32600`                                       |
 
 ## 上下文
 

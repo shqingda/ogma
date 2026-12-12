@@ -332,9 +332,17 @@ export class SQLiteStore implements EventStore {
   revokeScope(workspace: string, scope: string) {
     return this.request<void>("revokeScope", { workspace, scope });
   }
-  /** A branch with every message, or only those before `beforeSeq`. */
-  forkSession(id: string, childId?: string, beforeSeq?: number) {
-    return this.request<Session>("deriveSession", { id, childId, beforeSeq });
+  /**
+   * A branch with every message, or only those before `beforeSeq`; in another
+   * folder when `cwd` names one.
+   */
+  forkSession(id: string, childId?: string, beforeSeq?: number, cwd?: string) {
+    return this.request<Session>("deriveSession", {
+      id,
+      childId,
+      beforeSeq,
+      cwd,
+    });
   }
   /** User messages, newest first, for choosing where a branch starts. */
   userPrompts(sessionId: string, limit = 200) {

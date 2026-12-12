@@ -39,8 +39,10 @@ export const OGMA_METHODS = [
   "_ogma/changes/diff",
   "_ogma/changes/rollback",
   "_ogma/changes/redo",
+  "_ogma/changes/amend",
   "_ogma/session/fork_points",
   "_ogma/session/fork",
+  "_ogma/session/clear_mode",
   "_ogma/session/compact",
   "_ogma/context/usage",
   "_ogma/session/steer",
@@ -270,6 +272,8 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
           changeId: change.id,
           path: change.path,
           operation: change.before === null ? "add" : "modify",
+          before: change.before,
+          after: change.after,
           state: change.state,
           timestamp: change.timestamp,
           ...(change.runId ? { runId: change.runId } : {}),
@@ -290,7 +294,7 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
 
   app.onRequest(
     "_ogma/changes/diff",
-    parser(changeParams),
+    parser(changeParams.extend({ full: z.boolean().optional() })),
     guard(async ({ params }) => {
       const entry = top(params.sessionId);
       const diff = await changeContent(
@@ -301,7 +305,12 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       ).catch(() => undefined);
       if (!diff)
         throw acp.RequestError.invalidParams(undefined, "Unknown change");
-      return { diff };
+      if (!params.full) return { diff };
+      const { before, after } = await entry.runtime.changes.detail(
+        entry.view.id,
+        params.changeId,
+      );
+      return { diff, before: before ?? null, after };
     }),
   );
 
@@ -327,6 +336,21 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       }),
     );
 
+  app.onRequest(
+    "_ogma/changes/amend",
+    parser(changeParams.extend({ text: z.string().max(16 * 1024 * 1024) })),
+    guard(async ({ params, signal }) => {
+      const entry = top(params.sessionId);
+      await entry.runtime.amendChange(
+        entry.session,
+        params.changeId,
+        params.text,
+        signal,
+      );
+      return {};
+    }),
+  );
+
   // Branching and compaction make new sessions; resume them to use them.
   app.onRequest(
     "_ogma/session/fork_points",
@@ -342,12 +366,32 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     parser(
       sessionParams.extend({
         beforeSeq: z.number().int().positive().optional(),
+        cwd: z
+          .string()
+          .refine((path) => isAbsolute(path), "Must be absolute")
+          .optional(),
       }),
     ),
     guard(async ({ params }) => {
       const entry = top(params.sessionId);
-      const branch = await entry.runtime.fork(entry.session, params.beforeSeq);
+      const branch = await entry.runtime.fork(
+        entry.session,
+        params.beforeSeq,
+        params.cwd,
+      );
       return { sessionId: branch.id };
+    }),
+  );
+
+  // `session/set_config_option` can choose a mode but not go back to none,
+  // which also asks before workspace edits and sandboxed commands.
+  app.onRequest(
+    "_ogma/session/clear_mode",
+    parser(sessionParams),
+    guard(async ({ params }) => {
+      const entry = top(params.sessionId);
+      entry.runtime.setSessionPermissionMode(entry.session.id, undefined);
+      return { configOptions: await deps.configOptions(entry) };
     }),
   );
 

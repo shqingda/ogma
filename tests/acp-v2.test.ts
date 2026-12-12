@@ -470,6 +470,41 @@ it("exposes Ogma's change history and context usage as _ogma methods", async () 
     changeId: listed.changes[0]!.changeId,
   });
   await expect(readFile(join(c.cwd, "out.txt"), "utf8")).rejects.toThrow();
+
+  // Redo and amend are further changes of the same run, and chain on.
+  const id = listed.changes[0]!.changeId;
+  const full = await c.agent.request<{ before: string | null; after: string }>(
+    "_ogma/changes/diff",
+    { sessionId, changeId: id, full: true },
+  );
+  expect(full.before).toBeNull();
+  await c.agent.request("_ogma/changes/redo", { sessionId, changeId: id });
+  expect(await readFile(join(c.cwd, "out.txt"), "utf8")).toBe(full.after);
+  type Change = Record<"changeId" | "before" | "after" | "runId", string>;
+  const list = async () =>
+    (
+      await c.agent.request<{ changes: Change[] }>("_ogma/changes/list", {
+        sessionId,
+      })
+    ).changes;
+  const redone = (await list())[0]!;
+  await c.agent.request("_ogma/changes/amend", {
+    sessionId,
+    changeId: redone.changeId,
+    text: "amended\n",
+  });
+  expect(await readFile(join(c.cwd, "out.txt"), "utf8")).toBe("amended\n");
+  const [amended, , first] = await list();
+  expect(amended!.before).toBe(redone.after);
+  expect(first!.runId).toBeTruthy();
+  expect(new Set([amended!.runId, redone.runId, first!.runId]).size).toBe(1);
+  await expect(
+    c.agent.request("_ogma/changes/amend", {
+      sessionId,
+      changeId: redone.changeId,
+      text: "late\n",
+    }),
+  ).rejects.toMatchObject({ code: -32603 });
   const usage = await c.agent.request<{ usage: { contextWindow: number } }>(
     "_ogma/context/usage",
     { sessionId },

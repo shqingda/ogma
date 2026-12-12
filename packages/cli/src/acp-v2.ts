@@ -683,6 +683,20 @@ export function createAcpV2Agent(
         description: option.description,
       })),
     });
+    await runtime.planning.load(entry.session.id);
+    result.push({
+      type: "select",
+      configId: "plan",
+      name: "Plan mode",
+      description: "Explore read-only and propose a plan before changing files",
+      currentValue: runtime.planning.get(entry.session.id).active
+        ? "on"
+        : "off",
+      options: [
+        { value: "off", name: "Off" },
+        { value: "on", name: "On" },
+      ],
+    });
     return result;
   };
 
@@ -1125,6 +1139,8 @@ export function createAcpV2Agent(
             entry.session.id,
             value as "ask" | "auto" | "full",
           );
+        } else if (params.configId === "plan") {
+          await runtime.setPlanning(entry.session, value === "on");
         } else {
           const slash = params.configId === "model" ? value.indexOf("/") : -1;
           const next: ModelSelection =
