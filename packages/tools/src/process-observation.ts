@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import * as z from "zod";
 
 const identity = z.object({
@@ -18,9 +19,9 @@ const snapshot = z.object({
   missing: z.array(z.number().int()).max(256),
   mismatched: z.array(z.number().int()).max(256),
 });
-const executable = fileURLToPath(
-  new URL("./process-snapshot-helper", import.meta.url),
-);
+const executable = import.meta.url.startsWith("file:///$bunfs/")
+  ? join(dirname(process.execPath), "process-snapshot-helper")
+  : fileURLToPath(new URL("./process-snapshot-helper", import.meta.url));
 const execute = promisify(execFile);
 type ProcessIdentity = z.infer<typeof identity>;
 

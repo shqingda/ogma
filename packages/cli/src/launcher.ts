@@ -7,7 +7,11 @@ if (process.argv[2] === "--") process.argv.splice(2, 1);
 
 // Node handles cache versioning, disabled/unwritable caches, and invalidation.
 // Enable before loading application chunks; first launch still compiles them.
-if (
+if (process.argv[2] === "--sandbox-runner") {
+  process.argv.splice(2, 1);
+  // @ts-expect-error plain ESM runner script without type declarations
+  await import("../../tools/src/sandbox-runner.mjs");
+} else if (
   process.argv.length === 3 &&
   ["--version", "-v"].includes(process.argv[2]!)
 ) {

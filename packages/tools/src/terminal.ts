@@ -1,15 +1,115 @@
 import * as z from "zod";
 import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { constants as osConstants } from "node:os";
 import type { Plugin, ToolContext } from "../../core/src/types.ts";
 import type { IPty } from "node-pty";
+
+type PtyLike = Pick<IPty, "pid" | "write" | "onData" | "onExit">;
+
+async function loadPtySpawner(): Promise<
+  (
+    file: string,
+    args: string[],
+    options: {
+      cwd: string;
+      env: Record<string, string>;
+      cols: number;
+      rows: number;
+    },
+  ) => PtyLike
+> {
+  const bun = (globalThis as Record<string, unknown>).Bun as
+    | {
+        spawn?: (
+          cmd: string[],
+          opts: Record<string, unknown>,
+        ) => {
+          pid: number;
+          terminal?: { write(data: string): void; close(): void };
+          exited: Promise<number>;
+          exitCode: number | null;
+          signalCode: string | null;
+        };
+      }
+    | undefined;
+  if (typeof bun?.spawn === "function") {
+    const bunSpawn = bun.spawn;
+    return (file, args, options) => {
+      const decoder = new TextDecoder();
+      const dataListeners: Array<(data: string) => void> = [];
+      const exitListeners: Array<
+        (event: { exitCode: number; signal?: number }) => void
+      > = [];
+      const pendingData: string[] = [];
+      let exitEvent: { exitCode: number; signal?: number } | undefined;
+      const proc = bunSpawn([file, ...args], {
+        cwd: options.cwd,
+        env: options.env,
+        terminal: {
+          cols: options.cols,
+          rows: options.rows,
+          data(_term: unknown, chunk: Uint8Array) {
+            const text = decoder.decode(chunk, { stream: true });
+            if (!text) return;
+            if (dataListeners.length === 0) pendingData.push(text);
+            else for (const fn of dataListeners) fn(text);
+          },
+        },
+      });
+      void proc.exited.then((code) => {
+        const rest = decoder.decode();
+        if (rest) {
+          if (dataListeners.length === 0) pendingData.push(rest);
+          else for (const fn of dataListeners) fn(rest);
+        }
+        try {
+          proc.terminal?.close();
+        } catch {
+          // Already closed.
+        }
+        const sig = proc.signalCode
+          ? (osConstants.signals as Record<string, number>)[proc.signalCode]
+          : undefined;
+        exitEvent = {
+          exitCode: proc.exitCode ?? code ?? 0,
+          ...(sig !== undefined ? { signal: sig } : {}),
+        };
+        for (const fn of exitListeners) fn(exitEvent);
+      });
+      return {
+        pid: proc.pid,
+        write(data: string) {
+          proc.terminal?.write(data);
+        },
+        onData(listener) {
+          dataListeners.push(listener);
+          if (pendingData.length) {
+            for (const chunk of pendingData.splice(0)) listener(chunk);
+          }
+          return { dispose() {} };
+        },
+        onExit(listener) {
+          exitListeners.push(listener);
+          if (exitEvent) listener(exitEvent);
+          return { dispose() {} };
+        },
+      };
+    };
+  }
+  const { spawn } = await import("node-pty");
+  return spawn;
+}
 import { ProcessObservation } from "./process-observation.ts";
 import { ProcessGroup } from "./process-group.ts";
-import { cleanProcessEnv, sandboxProcessEnv } from "./process.ts";
+import {
+  cleanProcessEnv,
+  sandboxProcessEnv,
+  sandboxRunnerArgs,
+} from "./process.ts";
 import { withRoots, type SandboxPolicy } from "./sandbox-policy.ts";
 import { errorMessage } from "../../core/src/util.ts";
 type TerminalRecord = {
-  pty: IPty;
+  pty: PtyLike;
   processes: ProcessObservation;
   group: ProcessGroup;
   owner: string;
@@ -172,7 +272,7 @@ export function terminalPlugin(
             )
               throw Error("Permission denied");
           ctx.signal.throwIfAborted();
-          const { spawn } = await import("node-pty");
+          const spawn = await loadPtySpawner();
           await ctx.checkpoint?.();
           ctx.signal.throwIfAborted();
           const env = unrestricted
@@ -187,13 +287,7 @@ export function terminalPlugin(
               })
             : spawn(
                 process.execPath,
-                [
-                  fileURLToPath(
-                    new URL("./sandbox-runner.mjs", import.meta.url),
-                  ),
-                  args.command,
-                  "--pty",
-                ],
+                sandboxRunnerArgs(args.command, ["--pty"]),
                 { cwd: ctx.cwd, env, cols: args.cols, rows: args.rows },
               );
           const id = randomUUID();

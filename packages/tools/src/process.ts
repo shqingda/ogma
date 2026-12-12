@@ -22,6 +22,16 @@ export function sandboxProcessEnv(sandbox?: SandboxPolicy) {
     ...(sandbox ? { OGMA_SANDBOX_POLICY: JSON.stringify(sandbox) } : {}),
   };
 }
+/** Arguments to invoke sandbox-runner under Node, Bun, or a compiled binary. */
+export function sandboxRunnerArgs(command: string, extra: string[] = []) {
+  return import.meta.url.startsWith("file:///$bunfs/")
+    ? ["--sandbox-runner", command, ...extra]
+    : [
+        fileURLToPath(new URL("./sandbox-runner.mjs", import.meta.url)),
+        command,
+        ...extra,
+      ];
+}
 export function runWorkspaceCommand(
   command: string,
   ctx: ToolContext,
@@ -37,19 +47,11 @@ export function runWorkspaceCommand(
         timeout: options.timeout,
         observe: options.observe,
       })
-    : runProcess(
-        process.execPath,
-        [
-          fileURLToPath(new URL("./sandbox-runner.mjs", import.meta.url)),
-          command,
-        ],
-        ctx,
-        {
-          timeout: options.timeout,
-          env: sandboxProcessEnv(withRoots(options.sandbox, ctx.roots)),
-          observe: options.observe,
-        },
-      );
+    : runProcess(process.execPath, sandboxRunnerArgs(command), ctx, {
+        timeout: options.timeout,
+        env: sandboxProcessEnv(withRoots(options.sandbox, ctx.roots)),
+        observe: options.observe,
+      });
 }
 export async function runProcess(
   command: string,

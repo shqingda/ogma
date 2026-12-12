@@ -2,13 +2,14 @@ import { spawn } from "node:child_process";
 import { isUtf8 } from "node:buffer";
 import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import { constants } from "node:os";
 import { cleanProcessEnv } from "./process.ts";
 
 const capacity = 16 * 1024 * 1024;
-const executable = fileURLToPath(
-  new URL("./secure-file-helper", import.meta.url),
-);
+const executable = import.meta.url.startsWith("file:///$bunfs/")
+  ? join(dirname(process.execPath), "secure-file-helper")
+  : fileURLToPath(new URL("./secure-file-helper", import.meta.url));
 export class SecureFileError extends Error {
   constructor(
     message: string,
