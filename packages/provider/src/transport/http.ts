@@ -286,13 +286,23 @@ export const unavailableOutputs = new WeakSet<object>();
 
 /**
  * Whether another model might answer where this request failed: rate limits,
- * overload, server errors and network failures, never bad requests or auth.
+ * an exhausted quota or credit, overload, server errors and network failures,
+ * never bad requests or auth.
  */
 export function unavailable(error: unknown): boolean {
   if (error instanceof AbortedError) return false;
-  if (error instanceof ProviderError) return retryable(error);
+  if (error instanceof ProviderError)
+    return retryable(error) || exhausted(error);
   // fetch reports network failures as TypeError.
   return error instanceof TypeError;
+}
+
+/** A used-up quota or balance: another account or provider may still answer. */
+function exhausted(error: ProviderError): boolean {
+  return (
+    error.status === 402 ||
+    /\b(?:quota|usage limit|insufficient|credits?)\b/i.test(error.message)
+  );
 }
 
 function retryable(error: ProviderError): boolean {

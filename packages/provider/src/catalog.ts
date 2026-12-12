@@ -1,4 +1,9 @@
 import {
+  accountCredentials,
+  accountKey,
+  parseAccountKey,
+} from "./credentials.ts";
+import {
   link,
   mkdir,
   readFile,
@@ -209,24 +214,43 @@ export class ProviderCatalog {
       return error instanceof Error ? error.message : String(error);
     }
   }
-  async login(provider: string, type: AuthType, interaction: AuthInteraction) {
+  /**
+   * The extra accounts with saved credentials: the ones beside each
+   * provider's default account, which `providers()` reports.
+   */
+  async accounts() {
+    return (await this.credentials.list()).flatMap((info) => {
+      const { provider, account } = parseAccountKey(info.providerId);
+      return account !== undefined && isOwn(provider)
+        ? [{ providerId: provider, account, credentialType: info.type }]
+        : [];
+    });
+  }
+  /** Signs in to the provider's default account, or to `account`. */
+  async login(
+    provider: string,
+    type: AuthType,
+    interaction: AuthInteraction,
+    account?: string,
+  ) {
     if (!isOwn(provider)) throw new Error(`Unknown provider ${provider}`);
     if (provider === "anthropic" && type === "oauth")
       throw new Error(CLAUDE_SUBSCRIPTION_UNSUPPORTED);
+    accountKey(provider, account); // Rejects a malformed label first.
     await ownLogin(
       builtinProviders[provider]!,
       type,
       interaction,
-      this.credentials,
+      accountCredentials(this.credentials, provider, account),
       {
         deviceId: await installationId(this.home),
       },
     );
   }
   /** Forgets the saved credential; environment keys are left alone. */
-  async logout(provider: string, signal?: AbortSignal) {
+  async logout(provider: string, signal?: AbortSignal, account?: string) {
     signal?.throwIfAborted();
-    await this.credentials.delete(provider, { signal });
+    await this.credentials.delete(accountKey(provider, account), { signal });
   }
   readPreferences() {
     return this.preferences.read();

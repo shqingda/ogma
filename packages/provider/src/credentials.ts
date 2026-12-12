@@ -130,3 +130,52 @@ export class KeychainCredentials implements CredentialStore {
     }, options?.signal);
   }
 }
+
+/** A label naming one of several accounts of a provider: `work`, `team-2`. */
+export const ACCOUNT_LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * The credential store id of a provider's account: the provider id for its
+ * default account, `provider--label` for another one.
+ */
+export function accountKey(provider: string, account?: string) {
+  if (account === undefined) return provider;
+  if (
+    !ACCOUNT_LABEL.test(account) ||
+    account.length > 32 ||
+    account === "default"
+  )
+    throw Error(
+      "Account labels use 1–32 lowercase letters, digits and single hyphens",
+    );
+  return `${provider}--${account}`;
+}
+
+/** Splits a credential store id into its provider and account label. */
+export function parseAccountKey(id: string) {
+  const at = id.indexOf("--");
+  return at < 0
+    ? { provider: id }
+    : { provider: id.slice(0, at), account: id.slice(at + 2) };
+}
+
+/**
+ * The store as one account of `provider` sees it: reads and writes for the
+ * provider go to the account's own entry, so logins and token refreshes of
+ * different accounts never touch each other.
+ */
+export function accountCredentials(
+  store: CredentialStore,
+  provider: string,
+  account: string | undefined,
+): CredentialStore {
+  if (account === undefined) return store;
+  const key = accountKey(provider, account);
+  const map = (id: string) => (id === provider ? key : id);
+  return {
+    read: (id, options) => store.read(map(id), options),
+    list: (options) => store.list(options),
+    modify: (id, fn, options) => store.modify(map(id), fn, options),
+    delete: (id, options) => store.delete(map(id), options),
+  };
+}
