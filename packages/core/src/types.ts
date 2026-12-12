@@ -93,8 +93,19 @@ export type ToolResult = {
   data?: unknown;
   isError?: boolean;
 };
+/** An answer that says more than yes or no. */
+export type DetailedAnswer =
+  /** Denied, with what the user wants the model to know. */
+  | { allow: false; reason: string }
+  /**
+   * Allowed with another command (see `COMMAND_TOOLS`), never the one asked
+   * about. `session` also remembers the new command for the session.
+   */
+  | { allow: true; command: string; session?: boolean };
 /** `"session"` allows and remembers the same operation for the session. */
-export type ApprovalAnswer = boolean | "session";
+export type ApprovalAnswer = boolean | "session" | DetailedAnswer;
+/** Tools whose `command` argument the user may change while approving. */
+export const COMMAND_TOOLS: readonly string[] = ["shell", "terminal_start"];
 export type PermissionRequest = {
   capability?: { kind: "file"; path: string; write: boolean };
   /** Set by the runtime when "Allow for this session" may be offered. */

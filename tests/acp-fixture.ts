@@ -17,22 +17,37 @@ import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 //   "[ask]"       ask_user with a choice question and a free one
 //   "[read PATH]" read_file PATH
 //   "[call TOOL]" call TOOL with {"text":"hi"}
+//   "[run CMD]"   run CMD in the shell tool ("[run! CMD]" unrestricted);
+//                 "[pty CMD]" starts it with terminal_start
+//   "[child CMD]" delegate "[run CMD]" to a subagent
+//   "[batch A|B]" two shell calls, A then B, in one reply
 //   "[system]"    reply with the system prompt
 //   "[delegate]"  delegate "child task" to a subagent
 // Title requests get "Fixture title", suggestion requests "run the tests",
-// side questions "side: " and the request. The "light" provider answers
+// context summaries "Fixture summary of" and the prompts they cover, side
+// questions "side: " and the request ("[hang]" stops after "side: "). The "light" provider answers
 // "light: " and the last message ("Light title" for titles, NONE for
 // suggestions). The "spent" provider always fails as
 // an exhausted quota (HTTP 402), for fallback tests.
 // Anything else is echoed.
-export const fixtureModel = `export default {id:"acp-fixture",apiVersion:1,setup(host){
+export const fixtureModel = `
+// The user prompts a summary request covers, shortened.
+const prompts=(text)=>[...text.matchAll(/"role":"user","text":"([^"]*)"/g)].map((m)=>m[1].slice(0,20)).join(", ");
+export default {id:"acp-fixture",apiVersion:1,setup(host){
   host.registerProvider("fixture",async()=>({id:"fixture",model:"m",contextWindow:32000,
     async *stream({system,messages,signal}){
       signal.throwIfAborted();
       const say=function*(text){yield {type:"text",text};yield {type:"done",message:{role:"assistant",text,timestamp:1},usage:{input:0,output:0,cost:0}};};
       if(system.startsWith("You name conversations")) return yield* say("Fixture title");
       if(system.startsWith("You suggest")) return yield* say("run the tests");
-      if(system.startsWith("You answer a side question")) return yield* say("side: "+messages.at(-1).text);
+      if(system.startsWith("Create a faithful continuation summary")) return yield* say("Fixture summary of "+prompts(messages.at(-1).text));
+      if(system.startsWith("You answer a side question")){
+        const asked=messages.at(-1).text;
+        yield {type:"text",text:"side: "};
+        if(asked.includes("[hang]")) await new Promise((done,fail)=>signal.addEventListener("abort",()=>fail(signal.reason),{once:true}));
+        yield {type:"text",text:asked};
+        return yield {type:"done",message:{role:"assistant",text:"side: "+asked,timestamp:1},usage:{input:3,output:2,cost:0.5}};
+      }
       const last=messages.at(-1);
       const usage={input:0,output:0,cost:0};
       const call=(name,args)=>({type:"done",message:{role:"assistant",text:"",timestamp:1,toolCalls:[{id:"call-"+messages.length,name,arguments:args}]},usage});
@@ -42,6 +57,9 @@ export const fixtureModel = `export default {id:"acp-fixture",apiVersion:1,setup
         if(t.includes("[ask]")) return yield call("ask_user",{questions:[{id:"color",question:"Pick a color",options:["red","blue"]},{id:"name",question:"Your name?"}]});
         const read=/\\[read (\\S+)\\]/.exec(t); if(read) return yield call("read_file",{path:read[1]});
         const tool=/\\[call (\\S+)\\]/.exec(t); if(tool) return yield call(tool[1],{text:"hi"});
+        const run=/\\[(run!?|pty) ([^\\]]+)\\]/.exec(t); if(run) return yield call(run[1]==="pty"?"terminal_start":"shell",{command:run[2],...(run[1]==="run!"?{unrestricted:true}:{})});
+        const child=/\\[child ([^\\]]+)\\]/.exec(t); if(child) return yield call("subagent",{task:"[run "+child[1]+"]"});
+        const batch=/\\[batch ([^|\\]]+)\\|([^\\]]+)\\]/.exec(t); if(batch) return yield {type:"done",message:{role:"assistant",text:"",timestamp:1,toolCalls:[1,2].map((i)=>({id:"batch-"+i,name:"shell",arguments:{command:batch[i]}}))},usage};
         if(t.includes("[system]")){const text="system: "+system;yield {type:"text",text};return yield {type:"done",message:{role:"assistant",text,timestamp:1},usage};}
         if(t.includes("[terminal]")) return yield call("terminal_start",{command:"sleep 600"});
         if(t.includes("[subagent]")) return yield call("subagent",{task:"[slow] child task"});
@@ -55,7 +73,7 @@ export const fixtureModel = `export default {id:"acp-fixture",apiVersion:1,setup
     }}));
   host.registerProvider("light",async()=>({id:"light",model:"l",contextWindow:32000,
     async *stream({system,messages}){
-      const text=system.startsWith("You name conversations")?"Light title":system.startsWith("You suggest")?"NONE":"light: "+messages.at(-1).text;
+      const text=system.startsWith("You name conversations")?"Light title":system.startsWith("You suggest")?"NONE":system.startsWith("Create a faithful continuation summary")?"Light summary of "+prompts(messages.at(-1).text):"light: "+messages.at(-1).text;
       yield {type:"text",text};
       yield {type:"done",message:{role:"assistant",text,timestamp:1},usage:{input:0,output:0,cost:0}};
     }}));
@@ -183,12 +201,17 @@ export async function connectV2(
     .onRequest(
       acp.methods.client.elicitation.create,
       pending(elicitations, { action: "cancel" }),
-    )
-    .onNotification(
-      "_ogma/session/fallback",
+    );
+  for (const method of [
+    "_ogma/session/side_question_chunk",
+    "_ogma/session/fallback",
+    "_ogma/session/steered",
+  ])
+    app.onNotification(
+      method,
       { parse: (params: unknown) => params },
       ({ params }) => {
-        extensions.push({ method: "_ogma/session/fallback", params });
+        extensions.push({ method, params });
         changed();
       },
     );

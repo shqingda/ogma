@@ -325,6 +325,31 @@ describe("continuation source preservation", () => {
     expect(received.at(-1)).toContain("结束");
   });
 
+  it("sizes a summary for the model that will read it", async () => {
+    let system = "";
+    const provider: ProviderAdapter = {
+      id: "fixture",
+      model: "wide",
+      contextWindow: 200000,
+      async *stream(input) {
+        system = input.system;
+        yield {
+          type: "done",
+          message: message("assistant", "Short summary"),
+          usage: { input: 1, output: 1, cost: 0 },
+        };
+      },
+    };
+    const rows = [{ seq: 1, message: message("user", "goal") }];
+    await summarizeHistory(
+      provider,
+      async (after) => rows.filter((row) => row.seq > after),
+      new AbortController().signal,
+      { readerWindow: 4000 },
+    );
+    expect(system).toContain("at most 600 UTF-8 bytes");
+  });
+
   it("rejects an oversized summary before carrying it into another request", async () => {
     let calls = 0;
     const provider: ProviderAdapter = {

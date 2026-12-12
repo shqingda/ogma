@@ -22,6 +22,12 @@ node scripts/acp-tck.mjs --protocol-version 1 --report-json v1.json
 | v1，第二轮（2026-12-12）       | 59   | 2    | 73      | CONFORMANT     |
 | v2，第三轮（2026-12-12）       | 186  | 0    | 110     | CONFORMANT     |
 | v1，第三轮（2026-12-12）       | 59   | 2    | 73      | CONFORMANT     |
+| v2，第四轮（2026-12-12）       | 186  | 0    | 110     | CONFORMANT     |
+| v1，第四轮（2026-12-12）       | 59   | 2    | 73      | CONFORMANT     |
+| v2，第五轮（2026-12-12）       | 186  | 0    | 110     | CONFORMANT     |
+| v1，第五轮（2026-12-12）       | 59   | 2    | 73      | CONFORMANT     |
+| v2，第六轮（2026-12-12）       | 186  | 0    | 110     | CONFORMANT     |
+| v1，第六轮（2026-12-12）       | 59   | 2    | 73      | CONFORMANT     |
 
 分层（v2 第一轮）：MANDATORY 30/0/4，CAPABILITY 102/0/82，ADVISORY 38/0/28，INFORMATIONAL 6/0/6（PASS/FAIL/SKIPPED）。
 
@@ -42,6 +48,18 @@ v1 第二轮结果与第一轮相同（v1 代码未改；本轮改动的核心�
 ## 第三轮：Versta 需要的 `_ogma/*` 补充（2026-12-12）
 
 这一轮只加了 `_ogma/*` 扩展方法、一个 `account` 配置项（只在当前 provider 有另外的账号时出现）和一个 `_ogma/session/fallback` 通知，标准 ACP 方法的行为没有变。TCK 结果与第二轮相同：v2 186 PASS / 0 FAIL / 110 SKIPPED；v1 59 / 2 / 73，两个 FAIL 仍是 `ACP-ERROR-003`、`ACP-SESSION-004`（见下）。`packages/cli/src/acp.ts` 无改动。新方法由 `tests/acp-v2-versta.test.ts` 与 `tests/provider-accounts.test.ts` 覆盖，TCK 不测扩展方法。
+
+## 第四轮：轻量模型压缩、撤回并总结、旁问流式（2026-12-12）
+
+只改 `_ogma/*` 扩展和压缩所用的模型，标准 ACP 方法没有变，两个版本的结果都与第三轮相同；v1 的两个 FAIL 仍是 `ACP-ERROR-003`、`ACP-SESSION-004`。`packages/cli/src/acp.ts` 无改动。
+
+## 第五轮：运行中的会话（2026-12-12）
+
+改了 `session/prompt` 的取消、配置项 `mode` 的范围、权限请求与回答的 `_meta`，新增 `_ogma/session/steer`，并改了会话租约的接管。两个版本的结果都与第四轮相同；v1 的两个 FAIL 仍是 `ACP-ERROR-003`、`ACP-SESSION-004`。`packages/cli/src/acp.ts` 无改动。TCK 没有覆盖排队提示的撤回，这一项由 `tests/acp-v2-control.test.ts` 验证。
+
+## 第六轮：`web_search`（2026-12-12）
+
+新增 `web_search` 工具并在 ACP v2 将其类型映射为 `fetch`；标准 ACP 方法行为未变。依次重跑两版 TCK：v2 186 PASS / 0 FAIL / 110 SKIPPED（CONFORMANT）；v1 的 2 个 FAIL 仍是 `ACP-ERROR-003`、`ACP-SESSION-004`，`packages/cli/src/acp.ts` 无改动。
 
 ## v1 前后的差别
 

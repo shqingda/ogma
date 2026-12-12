@@ -126,8 +126,8 @@ export class TerminalManager {
   }
 }
 export function terminalPlugin(
-  trusted: boolean | (() => boolean),
-  fullAccess: () => boolean = () => false,
+  trusted: boolean | ((sessionId: string) => boolean),
+  fullAccess: (sessionId: string) => boolean = () => false,
   manager = new TerminalManager(),
   sandbox: () => SandboxPolicy | undefined = () => undefined,
 ): Plugin {
@@ -149,7 +149,7 @@ export function terminalPlugin(
           rows: z.number().int().min(5).max(100).default(30),
         }),
         async execute(args, ctx) {
-          const unrestricted = args.unrestricted || fullAccess();
+          const unrestricted = args.unrestricted || fullAccess(ctx.sessionId);
           if (
             [...terminals.values()].filter(
               (t) =>
@@ -160,7 +160,9 @@ export function terminalPlugin(
           )
             throw Error("Terminal concurrency limit reached");
           if (
-            !(typeof trusted === "function" ? trusted() : trusted) ||
+            !(typeof trusted === "function"
+              ? trusted(ctx.sessionId)
+              : trusted) ||
             unrestricted
           )
             if (

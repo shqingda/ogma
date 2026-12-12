@@ -168,7 +168,10 @@ it("recovers ordinary TUI question drafts after SIGKILL without replay and prese
       (await store.pendingQuestions(session.id, "standalone:tui"))[0]!
         .questions,
     ).toEqual(questions);
-    // Enter submits the finished answers; the crashed run's lease still blocks saving.
+    // The killed process no longer holds the session, so this live one can take
+    // it at once. Enter submits the finished answers; a live lease blocks saving.
+    const lease = (await store.acquireLease(session.id, "another-run"))!;
+    expect(lease).toBeDefined();
     await wait("Answers not saved", send("\r"));
     await expectReadOnly();
     expect(
@@ -184,13 +187,7 @@ it("recovers ordinary TUI question drafts after SIGKILL without replay and prese
       answers: { scope: "Small", detail: draftText },
     });
     expect(requests).toHaveLength(1);
-    // Let the actual crashed run lease expire; never alter storage to bypass it.
-    await vi.waitFor(
-      async () => {
-        await store.assertLease(session.id);
-      },
-      { timeout: 35000, interval: 200 },
-    );
+    await store.releaseLease(session.id, lease);
     await wait("Recovered answers saved", send("\x1b[B\r"));
     expect(requests).toHaveLength(1);
     expect(await store.pendingQuestions(session.id, "standalone:tui")).toEqual(

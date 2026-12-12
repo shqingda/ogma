@@ -28,6 +28,7 @@ import {
   PluginHost,
   type PermissionRequest,
   type ApprovalAnswer,
+  type DetailedAnswer,
   type ProviderAdapter,
   type Session,
   type RunBudget,
@@ -91,7 +92,12 @@ import {
   savePermissionMode,
   type PermissionMode,
 } from "./permissions.ts";
-import { sha256Hex, errorMessage, sleep } from "../../core/src/util.ts";
+import {
+  abortableStream,
+  errorMessage,
+  sha256Hex,
+  sleep,
+} from "../../core/src/util.ts";
 export type RuntimeOptions = {
   cwd: string;
   home?: string;
@@ -397,8 +403,8 @@ export class Runtime {
   /** `subagentModel` in config.json: for subagents whose role names none. */
   subagentModel?: string;
   /**
-   * `lightModel` in config.json: a cheaper model for titles and suggested
-   * prompts; the session's own model when absent.
+   * `lightModel` in config.json: a cheaper model for titles, suggested
+   * prompts and context summaries; the session's own model when absent.
    */
   lightModel?: string;
   get spend() {
@@ -636,10 +642,40 @@ export class Runtime {
   get permissionMode(): PermissionMode {
     return this.options.permissionMode ?? "ask";
   }
-  private workspaceTrusted() {
-    return this.options.permissionMode === undefined
+  /** Modes set for one session, by session. In memory only. */
+  private readonly sessionModes = new Map<string, PermissionMode>();
+  /**
+   * The mode that governs a session: its own, else the workspace's. A
+   * subagent follows the session that started it. Undefined when neither was
+   * chosen, which asks like "ask" and also before workspace changes.
+   */
+  private modeOf(sessionId: string): PermissionMode | undefined {
+    return (
+      this.sessionModes.get(this.approvalAuthority(sessionId)) ??
+      this.options.permissionMode
+    );
+  }
+  sessionPermissionMode(sessionId: string): PermissionMode {
+    return this.modeOf(sessionId) ?? "ask";
+  }
+  /**
+   * Sets (or with undefined clears) the mode of one session. Unlike
+   * `setPermissionMode` it is not saved, leaves the workspace's other sessions
+   * alone and may change during a run: the next tool call uses it, while
+   * commands already running and questions already asked stay as they are.
+   */
+  setSessionPermissionMode(
+    sessionId: string,
+    mode: PermissionMode | undefined,
+  ) {
+    if (mode === undefined) this.sessionModes.delete(sessionId);
+    else this.sessionModes.set(sessionId, permissionModeSchema.parse(mode));
+  }
+  private workspaceTrusted(sessionId: string) {
+    const mode = this.modeOf(sessionId);
+    return mode === undefined
       ? (this.options.trusted ?? false)
-      : this.options.permissionMode !== "auto";
+      : mode !== "auto";
   }
   /** Operations allowed for the rest of a session, by approval authority. In memory only. */
   private readonly grants = new Map<string, Map<string, string>>();
@@ -677,7 +713,7 @@ export class Runtime {
               arguments: { path },
             },
             context.signal,
-          ),
+          ).then((answer) => answer === true),
       })
       .catch((error) => {
         context.signal.throwIfAborted();
@@ -685,10 +721,14 @@ export class Runtime {
       });
     return report ? { ...result, text: `${result.text}\n\n${report}` } : result;
   }
-  private async approve(request: PermissionRequest, signal: AbortSignal) {
+  private async approve(
+    request: PermissionRequest,
+    signal: AbortSignal,
+  ): Promise<boolean | DetailedAnswer> {
     signal.throwIfAborted();
-    if (this.options.permissionMode === "full") return true;
-    if (this.options.permissionMode === "auto") {
+    const mode = this.modeOf(request.sessionId);
+    if (mode === "full") return true;
+    if (mode === "auto") {
       const allowed = await canAutoApprove(request, this.options.cwd).catch(
         () => false,
       );
@@ -706,11 +746,27 @@ export class Runtime {
       key ? { ...request, grantable: true } : request,
       signal,
     );
-    if (answer === "session" && key) {
-      const next = grants ?? new Map<string, string>();
-      next.set(key, grantLabel(request));
+    const remember = (grant: string, granted: PermissionRequest) => {
+      const next = this.grants.get(authority) ?? new Map<string, string>();
+      next.set(grant, grantLabel(granted));
       this.grants.set(authority, next);
+    };
+    if (typeof answer === "object") {
+      if (answer.allow && answer.session) {
+        // What was allowed is the new command; it may need asking every time.
+        const changed = {
+          ...request,
+          arguments: { ...request.arguments, command: answer.command },
+        };
+        const grant = await sessionGrantKey(changed, this.options.cwd).catch(
+          () => undefined,
+        );
+        signal.throwIfAborted();
+        if (grant) remember(grant, changed);
+      }
+      return answer;
     }
+    if (answer === "session" && key) remember(key, request);
     return answer === true || answer === "session";
   }
   async preparePrompt(session: Session, text: string, signal?: AbortSignal) {
@@ -735,11 +791,13 @@ export class Runtime {
         };
         // A harmless canonical target does not erase a sensitive user-facing
         // alias (for example .env -> config). Auto approval must review it.
-        return file.sensitive && this.permissionMode !== "full"
+        return file.sensitive && this.modeOf(session.id) !== "full"
           ? this.options
               .approve(request, activeSignal)
               .then((answer) => answer === true || answer === "session")
-          : this.approve(request, activeSignal);
+          : this.approve(request, activeSignal).then(
+              (answer) => answer === true,
+            );
       },
     });
   }
@@ -798,9 +856,9 @@ export class Runtime {
       await runtime.plugins.load(
         codingPlugin({
           changes: runtime.changes,
-          trusted: () => runtime.workspaceTrusted(),
-          fullAccess: () => runtime.options.permissionMode === "full",
-          reviewReads: () => runtime.options.permissionMode === "auto",
+          trusted: (id) => runtime.workspaceTrusted(id),
+          fullAccess: (id) => runtime.modeOf(id) === "full",
+          reviewReads: (id) => runtime.modeOf(id) === "auto",
           sandbox: () => runtime.sandboxPolicy,
         }),
       );
@@ -874,8 +932,8 @@ export class Runtime {
       const { terminalPlugin } = await import("../../tools/src/terminal.ts");
       await runtime.plugins.load(
         terminalPlugin(
-          () => runtime.workspaceTrusted(),
-          () => runtime.options.permissionMode === "full",
+          (id) => runtime.workspaceTrusted(id),
+          (id) => runtime.modeOf(id) === "full",
           runtime.terminals,
           () => runtime.sandboxPolicy,
         ),
@@ -884,6 +942,9 @@ export class Runtime {
       await runtime.plugins.load(webFetchPlugin());
       // Reading a page changes nothing locally; it still asks before each fetch.
       runtime.planTools.add(runtime.tools.get("web_fetch")!);
+      const { webSearchPlugin } = await import("../../tools/src/web-search.ts");
+      await runtime.plugins.load(webSearchPlugin());
+      runtime.planTools.add(runtime.tools.get("web_search")!);
       let installedSkills: string[] = [];
       try {
         const config = JSON.parse(
@@ -1459,7 +1520,7 @@ export class Runtime {
             : undefined,
         instructions: () =>
           this.planning.get(session.id).active
-            ? "\nPLAN MODE: Read-only exploration only. Use read_file, list_files, search, web_fetch. Ask clarifying questions with ask_user. Submit an actionable plan including verification with submit_plan, then end your turn. Do not edit, run commands, delegate, or claim approval. The user must review and confirm the current plan before execution."
+            ? "\nPLAN MODE: Read-only exploration only. Use read_file, list_files, search, web_fetch, web_search. Ask clarifying questions with ask_user. Submit an actionable plan including verification with submit_plan, then end your turn. Do not edit, run commands, delegate, or claim approval. The user must review and confirm the current plan before execution."
             : "",
       },
       outputDirectory,
@@ -1470,6 +1531,10 @@ export class Runtime {
       pendingStore: this.store,
       steeringStore: this.store,
       provider,
+      summaryModel: async () =>
+        this.lightModel
+          ? this.provider(namedModel(this.lightModel))
+          : undefined,
       tools: this.tools,
       approve: (request, signal) => this.approve(request, signal),
       depth,
@@ -1587,7 +1652,6 @@ export class Runtime {
       throw error;
     }
   }
-  /** Branch the session; with `beforeSeq`, the branch ends just before that message. */
   /**
    * The session's user and assistant text, the opening and the latest part
    * when it is longer than `limit` characters.
@@ -1617,7 +1681,13 @@ export class Runtime {
    */
   private async complete(
     session: Session,
-    request: { system: string; prompt: string; light: boolean },
+    request: {
+      system: string;
+      prompt: string;
+      light: boolean;
+      /** Called with each piece of the reply as it arrives. */
+      onText?: (text: string) => void | Promise<void>;
+    },
     signal?: AbortSignal,
   ) {
     const adapter = await this.provider(
@@ -1626,16 +1696,37 @@ export class Runtime {
         : (session.modelSelection ?? this.defaultSelection()),
     );
     const limits = [this.lifecycle.signal, AbortSignal.timeout(120000)];
+    const active = AbortSignal.any(signal ? [signal, ...limits] : limits);
+    // These calls count toward the spend caps like any other.
+    const ledger = this.spend;
+    await ledger.check();
     let reply = "";
-    for await (const event of adapter.stream({
+    const add = async (text: string) => {
+      active.throwIfAborted();
+      reply += text;
+      if (text) await request.onText?.(text);
+    };
+    const stream = adapter.stream({
       system: request.system,
       messages: [{ role: "user", text: request.prompt, timestamp: Date.now() }],
       tools: [],
-      signal: AbortSignal.any(signal ? [signal, ...limits] : limits),
+      signal: active,
       sessionId: session.id,
-    })) {
-      if (event.type === "text") reply += event.text;
-      else if (event.type === "done" && !reply) reply = event.message.text;
+    });
+    for await (const event of abortableStream(stream, active)) {
+      if (event.type === "text") await add(event.text);
+      else if (event.type === "done") {
+        // A ledger failure must not lose a reply that was paid for.
+        await ledger
+          .record({
+            sessionId: session.id,
+            provider: adapter.id,
+            model: adapter.model,
+            usage: event.usage,
+          })
+          .catch(() => {});
+        if (!reply) await add(event.message.text);
+      }
     }
     return reply.trim();
   }
@@ -1692,9 +1783,15 @@ export class Runtime {
   }
   /**
    * Answers a question about the session aside, with the session's model:
-   * the session's history stays as it was.
+   * the session's history stays as it was. `onText` gets the answer as it is
+   * written.
    */
-  async sideQuestion(session: Session, question: string, signal?: AbortSignal) {
+  async sideQuestion(
+    session: Session,
+    question: string,
+    signal?: AbortSignal,
+    onText?: (text: string) => void | Promise<void>,
+  ) {
     const text = await this.conversationText(session, 24000);
     return this.complete(
       session,
@@ -1703,6 +1800,7 @@ export class Runtime {
           "You answer a side question about a coding session the user is in. You have no tools; answer from the conversation below and what you know, briefly.",
         prompt: `${text ? `The conversation so far:\n\n${text}\n\n` : ""}Side question: ${question}`,
         light: false,
+        onText,
       },
       signal,
     );
@@ -1748,6 +1846,7 @@ export class Runtime {
     }
     return { rolledBack };
   }
+  /** Branch the session; with `beforeSeq`, the branch ends just before that message. */
   async fork(session: Session, beforeSeq?: number) {
     await this.session(session.id);
     return this.deriveSession(session, (childId) =>
@@ -1892,7 +1991,16 @@ export class Runtime {
   async compact(
     session: Session,
     signal?: AbortSignal,
-    options?: { scope?: string; commandId?: string; focus?: string },
+    options?: {
+      scope?: string;
+      commandId?: string;
+      focus?: string;
+      /**
+       * Keep the messages before this prompt and summarize from it on. Files
+       * are left as they are.
+       */
+      fromSeq?: number;
+    },
   ) {
     signal?.throwIfAborted();
     const agent = await this.agent(session);
@@ -1913,6 +2021,7 @@ export class Runtime {
               runEnd,
               lease,
               activeSignal,
+              options?.fromSeq,
             ),
           activeSignal,
         ),

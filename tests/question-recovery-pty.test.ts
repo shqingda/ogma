@@ -210,20 +210,17 @@ it("recovers unsubmitted answer drafts after attached TUI and host SIGKILL, then
         .questions,
     ).toEqual(questions);
     await expectReadOnly();
-    // Enter submits the finished answers; the crashed run's lease still blocks saving.
+    // The killed process no longer holds the session, so this live one can take
+    // it at once. Enter submits the finished answers; a live lease blocks saving.
+    const lease = (await store.acquireLease(session.id, "another-run"))!;
+    expect(lease).toBeDefined();
     await wait("Answers not saved", send("\r"));
     expect(
       (await store.events(session.id)).filter(
         (e) => e.type === "question.response",
       ),
     ).toEqual([]);
-    // Do not alter or bypass the crashed run's 30-second execution lease.
-    await vi.waitFor(
-      async () => {
-        await store.assertLease(session.id);
-      },
-      { timeout: 35000, interval: 200 },
-    );
+    await store.releaseLease(session.id, lease);
     expect(requests).toHaveLength(1);
     await wait("Recovered answers saved", send("\x1b[B\r"));
     expect(requests).toHaveLength(1);

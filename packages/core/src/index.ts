@@ -29,6 +29,7 @@ import type {
   RunBudget,
   SessionLease,
 } from "./types.ts";
+import { COMMAND_TOOLS, type DetailedAnswer } from "./types.ts";
 import { abortableStream, errorMessage } from "./util.ts";
 export * from "./types.ts";
 export class ToolRegistry {
@@ -167,6 +168,8 @@ type CompactOptions = {
   scope?: string;
   commandId?: string;
   focus?: string;
+  /** Summarize from this message on, instead of the whole session. */
+  fromSeq?: number;
   signal?: AbortSignal;
 };
 type PublishContinuation = (
@@ -175,6 +178,17 @@ type PublishContinuation = (
   lease: SessionLease,
   signal: AbortSignal,
 ) => Promise<{ session: Session; event: AgentEvent }>;
+
+/** Unwinds a tool whose command the user changed, so it starts over. */
+class CommandChanged extends Error {
+  constructor(
+    readonly command: string,
+    /** The question that was answered with it. */
+    readonly reason: string,
+  ) {
+    super("Permission denied: the user changed the command");
+  }
+}
 
 export class Agent implements AgentBackend {
   private listeners = new Set<(e: AgentEvent) => void>();
@@ -295,6 +309,11 @@ export class Agent implements AgentBackend {
       pendingStore?: PendingPromptStore;
       steeringStore?: PendingSteeringStore;
       provider: ProviderAdapter;
+      /**
+       * The model that writes context summaries; `provider` when it resolves
+       * to undefined, and when this one fails.
+       */
+      summaryModel?: () => Promise<ProviderAdapter | undefined>;
       tools: ToolRegistry;
       system?: string;
       toolPolicy?: {
@@ -304,7 +323,10 @@ export class Agent implements AgentBackend {
         refusal?(tool: Tool): string | undefined;
         instructions(): string;
       };
-      approve: (r: PermissionRequest, signal: AbortSignal) => Promise<boolean>;
+      approve: (
+        r: PermissionRequest,
+        signal: AbortSignal,
+      ) => Promise<boolean | DetailedAnswer>;
       maxTurns?: number;
       maxCost?: number;
       depth?: number;
@@ -437,6 +459,7 @@ export class Agent implements AgentBackend {
     if (!text.trim() && !images?.length && !files?.length)
       throw Error("Prompt is empty");
     let resolve!: () => void, reject!: (error: unknown) => void;
+    const id = randomUUID();
     const completion = new Promise<void>((yes, no) => {
       resolve = yes;
       reject = no;
@@ -446,7 +469,7 @@ export class Agent implements AgentBackend {
     await this.queueOperation(async () => {
       if (this.queue.length >= 32) throw Error("Prompt queue is full");
       const item = {
-        id: randomUUID(),
+        id,
         text,
         images,
         files,
@@ -461,7 +484,7 @@ export class Agent implements AgentBackend {
       this.queue.push(item);
     });
     void this.drain();
-    return { completion };
+    return { id, completion };
   }
   private queueTail: Promise<unknown> = Promise.resolve();
   private queueWrites = 0;
@@ -796,10 +819,49 @@ export class Agent implements AgentBackend {
   private async message(m: Message) {
     return this.emit("message", { message: m });
   }
-  private summaryProvider(reserveCalls = 0): ProviderAdapter {
+  /**
+   * Summarizes history with the summary model. Should that one fail, the
+   * session's own model starts over, so a bad setting cannot block a session
+   * that has to be compacted.
+   */
+  private async summarize(
+    page: Parameters<typeof summarizeHistory>[1],
+    signal: AbortSignal,
+    options: Parameters<typeof summarizeHistory>[3] & { reserveCalls?: number },
+  ) {
+    const { provider, summaryModel } = this.options;
+    const { reserveCalls, ...rest } = options;
+    const run = (model: ProviderAdapter) =>
+      summarizeHistory(
+        this.summaryProvider(model, reserveCalls),
+        page,
+        signal,
+        {
+          ...rest,
+          readerWindow: provider.contextWindow,
+        },
+      );
+    if (summaryModel) {
+      try {
+        const light = await summaryModel();
+        if (light) return await run(light);
+      } catch (error) {
+        signal.throwIfAborted();
+        await this.emit("context.summary_model_failed", {
+          ...(this.runId ? { runId: this.runId } : {}),
+          error: errorMessage(error),
+        });
+      }
+    }
+    return run(provider);
+  }
+  private summaryProvider(
+    provider: ProviderAdapter,
+    reserveCalls = 0,
+  ): ProviderAdapter {
     const self = this;
     return {
-      ...this.options.provider,
+      ...provider,
       async *stream(input) {
         await self.checkExecution(input.signal);
         if (self.usage.cost >= self.budget.maxCost)
@@ -808,14 +870,17 @@ export class Agent implements AgentBackend {
         if (self.budget.modelCallsLeft <= reserveCalls)
           throw Error("Shared model budget exhausted");
         self.budget.modelCallsLeft--;
-        const stream = self.options.provider.stream(input);
+        const stream = provider.stream(input);
         for await (const event of abortableStream(stream, input.signal)) {
           input.signal.throwIfAborted();
           if (event.type === "done") {
             self.usage.input += event.usage.input;
             self.usage.output += event.usage.output;
             self.usage.cost += event.usage.cost;
-            await self.recordSpend(event.usage, event.answeredBy);
+            await self.recordSpend(
+              event.usage,
+              event.answeredBy ?? `${provider.id}/${provider.model}`,
+            );
           }
           yield event;
         }
@@ -953,8 +1018,7 @@ export class Agent implements AgentBackend {
         throughSeq,
         estimate: context.estimate,
       });
-      const summary = await summarizeHistory(
-        this.summaryProvider(1),
+      const summary = await this.summarize(
         (after) =>
           store.contextSourcePage(session.id, {
             after,
@@ -967,6 +1031,7 @@ export class Agent implements AgentBackend {
             ? checkpointMessage(session.id, previous).text
             : undefined,
           after: previous?.throughSeq ?? 0,
+          reserveCalls: 1,
         },
       );
       const candidate = fit([
@@ -1092,7 +1157,7 @@ export class Agent implements AgentBackend {
     publish: PublishContinuation,
   ): Promise<Session>;
   async compact(
-    { focus, signal: externalSignal, ...origin }: CompactOptions = {},
+    { focus, fromSeq, signal: externalSignal, ...origin }: CompactOptions = {},
     publish?: PublishContinuation,
   ) {
     if (this.busy) throw Error("Stop the active run before compacting");
@@ -1110,12 +1175,10 @@ export class Agent implements AgentBackend {
     try {
       stopLease = await this.ownLease(controller);
       await this.emit("run.start", { runId, operation: "compact", ...origin });
-      const provider = this.summaryProvider();
       const through = await this.options.store.latestSeq(
         this.options.session.id,
       );
-      const summary = await summarizeHistory(
-        provider,
+      const summary = await this.summarize(
         (after) =>
           this.options.store.contextSourcePage(this.options.session.id, {
             after,
@@ -1123,7 +1186,7 @@ export class Agent implements AgentBackend {
             limit: 40,
           }),
         signal,
-        { focus },
+        { focus, after: fromSeq === undefined ? 0 : fromSeq - 1 },
       );
       signal.throwIfAborted();
       if (!summary) throw Error("No messages to summarize in this session");
@@ -1208,6 +1271,9 @@ export class Agent implements AgentBackend {
       name,
       arguments: args,
     });
+    let current = args;
+    /** The question a changed command may ask without asking the user again. */
+    let confirmed: string | undefined;
     const context: ToolContext = {
       checkpoint: () => this.checkExecution(signal),
       cwd: this.options.session.cwd,
@@ -1226,7 +1292,11 @@ export class Agent implements AgentBackend {
       scope: this.origin?.scope,
       approve: async (reason, capability) => {
         await this.checkExecution(signal);
-        const approved = await this.options.approve(
+        // The user wrote this exact command for this exact question.
+        const known = confirmed !== undefined && confirmed === reason;
+        confirmed = undefined;
+        if (known && !capability) return true;
+        const answer = await this.options.approve(
           {
             id: randomUUID(),
             scope: this.origin?.scope,
@@ -1234,12 +1304,15 @@ export class Agent implements AgentBackend {
             tool: name,
             reason,
             capability,
-            arguments: args,
+            arguments: current,
           },
           signal,
         );
         await this.checkExecution(signal);
-        return approved;
+        if (typeof answer === "boolean") return answer;
+        if (!answer.allow)
+          throw Error(`Permission denied. The user said: ${answer.reason}`);
+        throw new CommandChanged(answer.command, reason);
       },
       invoke: (n, a, childSignal) =>
         this.invoke(
@@ -1254,18 +1327,68 @@ export class Agent implements AgentBackend {
         await this.emit(t, d);
       },
     };
-    let result: ToolResult;
-    try {
-      await this.checkExecution(signal);
-      result = await (this.options.executeTool
-        ? this.options.executeTool(tool, parsed.data, context)
-        : tool.execute(parsed.data, context));
-    } catch (e) {
+    const execute = async (input: unknown): Promise<ToolResult> => {
+      try {
+        await this.checkExecution(signal);
+        return await (this.options.executeTool
+          ? this.options.executeTool(tool, input, context)
+          : tool.execute(input, context));
+      } catch (e) {
+        if (!(e instanceof CommandChanged))
+          return { text: errorMessage(e), isError: true };
+        // Approval covered the user's command, not a way around the rules: it
+        // starts over as a new call, through the same tool policy, argument
+        // checks, hooks, permission mode and sandbox as any other.
+        if (
+          !COMMAND_TOOLS.includes(name) ||
+          typeof current.command !== "string" ||
+          ++changes > 4
+        )
+          return {
+            text: "Permission denied: this command cannot be changed",
+            isError: true,
+          };
+        const next = { ...current, command: e.command };
+        const checked = tool.schema.safeParse(next);
+        if (!checked.success)
+          return {
+            text: `Invalid arguments: ${checked.error.message}`,
+            isError: true,
+          };
+        confirmed = e.reason.endsWith(current.command)
+          ? e.reason.slice(0, -current.command.length) + e.command
+          : undefined;
+        current = next;
+        await this.emit("tool.changed", {
+          callId,
+          runId: this.runId,
+          name,
+          arguments: next,
+        });
+        const refreshed = await Promise.resolve(
+          this.options.toolPolicy?.refresh?.(),
+        ).then(
+          () => true,
+          () => false,
+        );
+        if (
+          !refreshed ||
+          (this.options.toolPolicy && !this.options.toolPolicy.allowed(tool))
+        )
+          return {
+            text: "Permission denied: this tool is no longer allowed",
+            isError: true,
+          };
+        return execute(checked.data);
+      }
+    };
+    let changes = 0;
+    let result = await execute(parsed.data);
+    if (changes)
       result = {
-        text: errorMessage(e),
-        isError: true,
+        ...result,
+        text: `[The user changed the command to: ${String(current.command)}]\n${result.text}`,
       };
-    }
     if (JSON.stringify(result).length > 60000) {
       // Cancellation stops execution, not recording its completed outcome.
       // The current lease must still authorize artifact and event writes.

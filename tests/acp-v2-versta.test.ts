@@ -362,3 +362,177 @@ it("lists and creates git worktrees", async () => {
   });
   expect(await c.turn(sessionId, "hi")).toBe("echo: hi");
 }, 30_000);
+
+/** The text a resumed session replays, oldest first, as `role: text`. */
+async function replay(
+  c: Awaited<ReturnType<typeof connectV2>>,
+  sessionId: string,
+) {
+  const from = c.updates.length;
+  await c.agent.request(acp.methods.agent.session.resume, {
+    sessionId,
+    cwd: c.cwd,
+    replayFrom: { type: "start" },
+  });
+  return c.updates
+    .slice(from)
+    .filter(
+      (u) =>
+        u.sessionId === sessionId &&
+        ["user_message", "agent_message"].includes(u.update.sessionUpdate),
+    )
+    .map((u) => String(u.update.content[0].text));
+}
+
+it("compacts with the light model, or the session's when there is none", async () => {
+  const c = await connectV2();
+  const { sessionId } = await c.agent.request(acp.methods.agent.session.new, {
+    cwd: c.cwd,
+  });
+  await c.turn(sessionId, "keep this goal");
+  const compact = async () => {
+    const next = await c.agent.request<{ sessionId: string }>(
+      "_ogma/session/compact",
+      { sessionId },
+    );
+    return (await replay(c, next.sessionId)).join("\n");
+  };
+  expect(await compact()).toContain("Fixture summary of keep this goal");
+  await c.agent.request("_ogma/settings/set", { lightModel: "light/l" });
+  expect(await compact()).toContain("Light summary of keep this goal");
+  // A light model that fails does not keep the session from compacting.
+  await c.agent.request("_ogma/settings/set", { lightModel: "spent/x" });
+  expect(await compact()).toContain("Fixture summary of keep this goal");
+  expect(c.served.stderr.join("")).toContain("lightModel could not summarize");
+}, 40_000);
+
+it("uses the light model for automatic compaction", async () => {
+  const c = await connectV2();
+  await c.agent.request("_ogma/settings/set", { lightModel: "light/l" });
+  const { sessionId } = await c.agent.request(acp.methods.agent.session.new, {
+    cwd: c.cwd,
+  });
+  // The prompt and its echo fill most of the fixture's 32000-token window.
+  await c.turn(sessionId, "- ".repeat(4500));
+  expect(c.of(sessionId, "compaction_update")).toEqual([]);
+  expect(await c.turn(sessionId, "next")).toBe("echo: next");
+  const done = c
+    .of(sessionId, "compaction_update")
+    .find((u) => u.status === "completed");
+  expect(done?.summary[0].text).toContain("Light summary of");
+}, 40_000);
+
+it("rewinds to a prompt and summarizes what followed", async () => {
+  const c = await connectV2();
+  const { sessionId } = await c.agent.request(acp.methods.agent.session.new, {
+    cwd: c.cwd,
+  });
+  await c.turn(sessionId, "first");
+  const write = c.turn(sessionId, "write kept");
+  (await c.until(() => c.permissions.at(-1), "permission")).answer(allow);
+  await write;
+  await c.turn(sessionId, "third");
+  const before = await replay(c, sessionId);
+  const { points } = await c.agent.request<{
+    points: Array<{ seq: number; text: string }>;
+  }>("_ogma/session/fork_points", { sessionId });
+  const from = points.find((point) => point.text === "write kept")!;
+
+  await expect(
+    c.agent.request("_ogma/session/rewind", {
+      sessionId,
+      beforeSeq: from.seq + 1,
+      action: "summarize",
+    }),
+  ).rejects.toMatchObject({ code: -32602 });
+
+  const result = await c.agent.request<{
+    rolledBack: string[];
+    sessionId: string;
+  }>("_ogma/session/rewind", {
+    sessionId,
+    beforeSeq: from.seq,
+    action: "summarize",
+  });
+  expect(result.rolledBack).toEqual([]);
+  expect(result.sessionId).not.toBe(sessionId);
+  // The earlier turn stays word for word; the rest is one summary.
+  const after = await replay(c, result.sessionId);
+  expect(after).toHaveLength(3);
+  expect(after.slice(0, 2)).toEqual(["first", "echo: first"]);
+  expect(after[2]).toMatch(/^Summary of what followed/);
+  expect(after[2]).toContain("Fixture summary of write kept, third");
+  // Files and the original session are as they were.
+  expect(await readFile(join(c.cwd, "out.txt"), "utf8")).toBe("kept");
+  expect(await replay(c, sessionId)).toEqual(before);
+  expect(await c.turn(result.sessionId, "go on")).toBe("echo: go on");
+}, 40_000);
+
+it("streams a side question's answer and stops when cancelled", async () => {
+  const c = await connectV2();
+  const { sessionId } = await c.agent.request(acp.methods.agent.session.new, {
+    cwd: c.cwd,
+  });
+  const chunks = (questionId: string) =>
+    c.extensions
+      .map((n) => n.params as Record<string, string>)
+      .filter((params) => params.questionId === questionId);
+
+  // Every piece arrives before the whole answer does.
+  const { answer } = await c.agent.request<{ answer: string }>(
+    "_ogma/session/side_question",
+    { sessionId, question: "why?", questionId: "q1" },
+  );
+  expect(chunks("q1").length).toBeGreaterThan(1);
+  expect(chunks("q1").every((chunk) => chunk.sessionId === sessionId)).toBe(
+    true,
+  );
+  expect(
+    chunks("q1")
+      .map((chunk) => chunk.text)
+      .join(""),
+  ).toBe(answer);
+
+  // Without an id the answer comes only in the response.
+  const sent = c.extensions.length;
+  await c.agent.request("_ogma/session/side_question", {
+    sessionId,
+    question: "why?",
+  });
+  expect(c.extensions).toHaveLength(sent);
+
+  const stop = new AbortController();
+  const asked = c.agent.request(
+    "_ogma/session/side_question",
+    { sessionId, question: "[hang]", questionId: "q2" },
+    { cancellationSignal: stop.signal, stopWaitingOnCancel: false },
+  );
+  const refused = expect(asked).rejects.toMatchObject({ code: -32800 });
+  await c.until(() => chunks("q2").length > 0, "first piece");
+  stop.abort();
+  await refused;
+  expect(chunks("q2")).toHaveLength(1);
+}, 30_000);
+
+it("counts side questions toward the spend cap", async () => {
+  const place = await fixtureHome();
+  await writeFile(
+    join(place.home, "config.json"),
+    JSON.stringify({
+      plugins: [{ path: "fixture.mjs", trusted: true }],
+      budget: { dailyUsd: 0.4 },
+    }),
+  );
+  const c = await connectV2({ where: place });
+  const { sessionId } = await c.agent.request(acp.methods.agent.session.new, {
+    cwd: c.cwd,
+  });
+  const ask = () =>
+    c.agent.request("_ogma/session/side_question", {
+      sessionId,
+      question: "why?",
+    });
+  await ask(); // The fixture charges $0.50.
+  // The reason is in the error's data.
+  await expect(ask()).rejects.toMatchObject({ code: -32603 });
+}, 30_000);

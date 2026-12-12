@@ -78,7 +78,7 @@ export function publicEvent(event: AgentEvent): AgentEvent {
         message: publicMessage(event.data.message as Message),
       },
     };
-  if (event.type === "tool.start") {
+  if (event.type === "tool.start" || event.type === "tool.changed") {
     const raw = JSON.stringify(event.data.arguments);
     if (raw.length > 12000)
       return {

@@ -13,6 +13,7 @@ export async function copyStorageWorker(directory) {
     "plan-evidence.mjs",
     "child-tasks.mjs",
     "terminal-records.mjs",
+    "lease-holder.mjs",
   ])
     await copyFile(
       new URL("../packages/storage/src/" + name, import.meta.url),

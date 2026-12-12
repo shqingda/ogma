@@ -297,10 +297,29 @@ export class SessionView {
             toolCallId,
             name,
             title: toolTitle(name, args),
-            kind: toolKind(name),
+            // v1 shares toolKind and stays as it is.
+            kind: name === "web_search" ? "fetch" : toolKind(name),
             status: "in_progress",
             rawInput: args,
             ...(where ? { locations: where } : {}),
+          },
+          event.seq,
+        );
+        return;
+      }
+      case "tool.changed": {
+        // The user rewrote the command while approving the call.
+        const toolCallId = String(data.callId);
+        const name = String(data.name);
+        const args = (data.arguments ?? {}) as Record<string, unknown>;
+        const call = this.calls.get(toolCallId);
+        if (call) call.args = args;
+        this.send(
+          {
+            sessionUpdate: "tool_call_update",
+            toolCallId,
+            title: toolTitle(name, args),
+            rawInput: args,
           },
           event.seq,
         );

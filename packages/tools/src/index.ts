@@ -52,15 +52,18 @@ function numberedLines(lines: string[], offset: number, limit: number) {
 }
 
 export function codingPlugin(options: {
-  trusted: boolean | (() => boolean);
-  fullAccess?: () => boolean;
-  reviewReads?: () => boolean;
+  /** These three follow the permission mode of the calling session. */
+  trusted: boolean | ((sessionId: string) => boolean);
+  fullAccess?: (sessionId: string) => boolean;
+  reviewReads?: (sessionId: string) => boolean;
   changes?: ChangeJournal;
   /** Explicit sandbox additions from config.json, read at each command. */
   sandbox?: () => SandboxPolicy | undefined;
 }): Plugin {
-  const trusted = () =>
-    typeof options.trusted === "function" ? options.trusted() : options.trusted;
+  const trusted = (sessionId: string) =>
+    typeof options.trusted === "function"
+      ? options.trusted(sessionId)
+      : options.trusted;
   return {
     id: "ogma.coding",
     apiVersion: 1,
@@ -115,8 +118,8 @@ export function codingPlugin(options: {
             ctx,
             path,
             false,
-            trusted(),
-            options.reviewReads?.(),
+            trusted(ctx.sessionId),
+            options.reviewReads?.(ctx.sessionId),
           );
           const bytes = await readFileBytes(p, ctx.signal, MAX_BINARY_BYTES);
           const name = relative(ctx.cwd, p) || basename(p);
@@ -192,7 +195,7 @@ export function codingPlugin(options: {
             ),
         }),
         async execute({ path, content, expected }, ctx) {
-          const p = await allowedPath(ctx, path, true, trusted());
+          const p = await allowedPath(ctx, path, true, trusted(ctx.sessionId));
           await update(ctx, p, (current) => {
             if (current === undefined) return content;
             if (expected !== undefined) {
@@ -246,7 +249,7 @@ export function codingPlugin(options: {
           const changes: Array<z.infer<typeof edit>> = edits ?? [
             edit.parse({ oldText, newText, replaceAll }),
           ];
-          const p = await allowedPath(ctx, path, true, trusted());
+          const p = await allowedPath(ctx, path, true, trusted(ctx.sessionId));
           let replaced = 0;
           let written = "";
           await update(ctx, p, (old) => {
@@ -349,8 +352,8 @@ export function codingPlugin(options: {
                 ctx,
                 path,
                 false,
-                trusted(),
-                options.reviewReads?.(),
+                trusted(ctx.sessionId),
+                options.reviewReads?.(ctx.sessionId),
               ),
             );
           let text = "";
@@ -414,8 +417,8 @@ export function codingPlugin(options: {
           unrestricted: z.boolean().default(false),
         }),
         async execute({ command, timeoutMs, unrestricted }, ctx) {
-          unrestricted ||= options.fullAccess?.() ?? false;
-          if (unrestricted || !trusted()) {
+          unrestricted ||= options.fullAccess?.(ctx.sessionId) ?? false;
+          if (unrestricted || !trusted(ctx.sessionId)) {
             if (
               !(await ctx.approve(
                 `Run ${unrestricted ? "unrestricted host" : "workspace sandbox"} command:\n${command}`,
@@ -437,7 +440,7 @@ export function codingPlugin(options: {
         schema: z.object({}),
         async execute(_, ctx) {
           if (
-            options.reviewReads?.() &&
+            options.reviewReads?.(ctx.sessionId) &&
             !(await ctx.approve(
               "Read Git status, which may run repository filters and read sensitive workspace files",
             ))
@@ -466,7 +469,7 @@ export function codingPlugin(options: {
         async execute({ staged, base }, ctx) {
           if (staged && base) throw Error("Use either staged or base");
           if (
-            options.reviewReads?.() &&
+            options.reviewReads?.(ctx.sessionId) &&
             !(await ctx.approve(
               "Read Git diff, which may include sensitive workspace files",
             ))

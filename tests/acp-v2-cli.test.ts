@@ -123,3 +123,53 @@ it("runs a full v2 session against the built CLI", async () => {
   ).toBe(messageId);
   expect(await second.stop()).toBe(0);
 }, 60_000);
+
+it("takes over a session at once after its process was killed", async () => {
+  const { home, cwd } = await fixtureHome();
+  const start = async () => {
+    const client = launch(home, cwd);
+    await client.agent.request(acp.methods.agent.initialize, {
+      protocolVersion: 2,
+      info: { name: "cli-test", version: "1" },
+      capabilities: {},
+    });
+    return client;
+  };
+  const prompt = (client: ReturnType<typeof launch>, text: string) =>
+    client.agent.request(acp.methods.agent.session.prompt, {
+      sessionId,
+      prompt: [{ type: "text", text }],
+    });
+  const first = await start();
+  const { sessionId } = await first.agent.request(
+    acp.methods.agent.session.new,
+    { cwd },
+  );
+  await prompt(first, "[slow] never finishes");
+
+  const second = await start();
+  await second.agent.request(acp.methods.agent.session.resume, {
+    sessionId,
+    cwd,
+  });
+  // The first process still runs it.
+  await expect(prompt(second, "intrude")).rejects.toThrow(/elsewhere/);
+
+  const exited = new Promise((done) => first.child.once("exit", done));
+  first.child.kill("SIGKILL");
+  await exited;
+  const killed = Date.now();
+  await prompt(second, "carry on");
+  // The lease itself lasts 30 seconds.
+  expect(Date.now() - killed).toBeLessThan(5_000);
+  await second.waitFor(
+    () =>
+      second.updates.some(
+        ({ update }) =>
+          update.sessionUpdate === "agent_message" &&
+          update.content[0].text === "echo: carry on",
+      ),
+    "the reply",
+  );
+  expect(await second.stop()).toBe(0);
+}, 60_000);

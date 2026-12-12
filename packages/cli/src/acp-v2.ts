@@ -20,11 +20,12 @@ import {
   Runtime,
   type RuntimeOptions,
 } from "../../../packages/runtime/src/index.ts";
-import type {
-  ApprovalAnswer,
-  ModelSelection,
-  PermissionRequest,
-  Session,
+import {
+  COMMAND_TOOLS,
+  type ApprovalAnswer,
+  type ModelSelection,
+  type PermissionRequest,
+  type Session,
 } from "../../../packages/core/src/types.ts";
 import { permissionOptions } from "../../../packages/runtime/src/permissions.ts";
 import {
@@ -46,6 +47,7 @@ import { expandPromptCommand, promptCompletions } from "./prompt-commands.ts";
 import {
   OGMA_FALLBACK,
   OGMA_META,
+  OGMA_STEERED,
   OGMA_METHODS,
   registerOgmaExtensions,
 } from "./acp-v2-ogma.ts";
@@ -66,11 +68,43 @@ export type TopSession = {
   unsubscribe(): void;
   /** Whether `view.inserted` holds the keys of the stored history. */
   indexed: boolean;
+  /** Steering messages whose fate the client has not heard. */
+  steering: Set<string>;
   /** The client's system prompt, kept for a resume that omits it. */
   systemPrompt?: SessionSetup["systemPrompt"];
   /** Ends the connections to the client's MCP servers. */
   closeMcp?: () => Promise<void>;
 };
+
+/** A prompt waiting in Ogma's queue, and the requests waiting for it. */
+class QueuedPrompt {
+  private waiting = 0;
+  constructor(
+    private readonly inserted: Promise<string>,
+    private readonly withdraw: () => void,
+  ) {}
+  /**
+   * The inserted message's ID. Cancelling the last waiting request withdraws
+   * the prompt; another request with the same idempotency key keeps it.
+   */
+  wait(signal: AbortSignal) {
+    this.waiting++;
+    return new Promise<string>((resolve, reject) => {
+      const abort = () => {
+        if (--this.waiting === 0) this.withdraw();
+        else reject(acp.RequestError.requestCancelled());
+      };
+      this.inserted.then(resolve, reject).finally(() => {
+        signal.removeEventListener("abort", abort);
+      });
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    });
+  }
+}
+
+/** A refusal's reason goes to the model, in full up to this length. */
+const MAX_REASON = 4000;
 
 const invalid = (message: string) =>
   acp.RequestError.invalidParams(undefined, message);
@@ -177,6 +211,8 @@ export function createAcpV2Agent(
         : []),
       { optionId: "reject_once", name: "Deny", kind: "reject_once" },
     ];
+    const editable =
+      command !== undefined && COMMAND_TOOLS.includes(request.tool);
     view.beginWait();
     try {
       const answer = await client.request(
@@ -187,6 +223,11 @@ export function createAcpV2Agent(
           description: request.reason,
           ...(subject ? { subject } : {}),
           options: offered,
+          _meta: {
+            [OGMA_META]: {
+              accepts: editable ? ["reason", "command"] : ["reason"],
+            },
+          },
         },
         { cancellationSignal: signal, stopWaitingOnCancel: true },
       );
@@ -194,9 +235,33 @@ export function createAcpV2Agent(
       const outcome = answer.outcome;
       if (outcome.outcome !== "selected") return false;
       const option = offered.find((o) => o.optionId === outcome.optionId);
-      if (option?.kind === "allow_once") return true;
-      if (option?.kind === "allow_always") return "session";
-      return false;
+      const allowed =
+        option?.kind === "allow_once" || option?.kind === "allow_always";
+      const said = (answer._meta?.[OGMA_META] ?? {}) as {
+        reason?: unknown;
+        command?: unknown;
+      };
+      if (!allowed) {
+        const reason =
+          option && typeof said.reason === "string" ? said.reason.trim() : "";
+        return reason
+          ? { allow: false, reason: reason.slice(0, MAX_REASON) }
+          : false;
+      }
+      const session = option.kind === "allow_always";
+      if (said.command === undefined || said.command === command)
+        return session ? "session" : true;
+      // The user allowed something else than was asked: never fall back to
+      // running the original.
+      if (
+        !editable ||
+        typeof said.command !== "string" ||
+        !said.command.trim()
+      ) {
+        log(`denied ${request.tool}: the changed command cannot be used`);
+        return false;
+      }
+      return { allow: true, command: said.command, session };
     } catch (error) {
       signal.throwIfAborted();
       log(`permission request failed: ${errorMessage(error)}`);
@@ -418,16 +483,47 @@ export function createAcpV2Agent(
       session,
       selection: session.modelSelection ?? runtime.defaultSelection(),
       unsubscribe: agent.subscribe((event) => {
-        void view.handle(event);
+        const handled = view.handle(event);
         sideEffects(event);
+        const { steeringId } = event.data;
+        if (event.type === "message" && typeof steeringId === "string") {
+          entry.steering.delete(steeringId);
+          // After the `user_message` it became.
+          void handled.then(() =>
+            notifyOgma(OGMA_STEERED, {
+              sessionId: session.id,
+              steeringId,
+              state: "inserted",
+              messageId: String(event.seq),
+            }),
+          );
+        }
+        if (event.type === "run.end") void settleSteering(entry);
       }),
       indexed: false,
+      steering: new Set(),
     };
     tops.set(session.id, entry);
     // Terminals this session left running keep reporting.
     for (const terminal of runtime.terminals.list(session.id))
       if (terminal.exitCode === undefined) view.showTerminal(terminal.id);
     return entry;
+  };
+
+  /** Discards and reports the steering messages a finished run did not use. */
+  const settleSteering = async (entry: TopSession) => {
+    const agent = entry.view.agent!;
+    await agent.queueSettled();
+    for (const steeringId of [...entry.steering]) {
+      if (!entry.steering.delete(steeringId)) continue;
+      // session/cancel has already removed it.
+      await agent.removeSteering(steeringId).catch(() => {});
+      notifyOgma(OGMA_STEERED, {
+        sessionId: entry.view.id,
+        steeringId,
+        state: "discarded",
+      });
+    }
   };
 
   /** Generates and reports the session's title. */
@@ -468,6 +564,10 @@ export function createAcpV2Agent(
         sessionId: event.sessionId,
         model: event.data.model,
       });
+    if (event.type === "context.summary_model_failed")
+      log(
+        `lightModel could not summarize ${event.sessionId}; used the session's model: ${String(event.data.error)}`,
+      );
     const entry = tops.get(event.sessionId);
     if (!entry) return;
     const message = event.data.message as { role?: string; text?: string };
@@ -488,6 +588,7 @@ export function createAcpV2Agent(
   const forget = (entry: TopSession) => {
     entry.unsubscribe();
     entry.runtime.setClientSetup(entry.view.id, undefined);
+    entry.runtime.setSessionPermissionMode(entry.view.id, undefined);
     const closeMcp = entry.closeMcp;
     entry.closeMcp = undefined;
     void closeMcp?.().catch((error) => log(errorMessage(error)));
@@ -575,7 +676,7 @@ export function createAcpV2Agent(
       configId: "mode",
       name: "Permissions",
       category: "mode",
-      currentValue: runtime.permissionMode,
+      currentValue: runtime.sessionPermissionMode(entry.session.id),
       options: permissionOptions.map((option) => ({
         value: option.value,
         name: option.label,
@@ -745,67 +846,75 @@ export function createAcpV2Agent(
     };
   });
 
-  app.onRequest(acp.methods.agent.session.prompt, async ({ params }) => {
-    const entry = top(params.sessionId);
-    const view = entry.view;
-    const agent = view.agent!;
-    const key = params.idempotencyKey ?? undefined;
-    const commandId = key ? keyCommandId(view.id, key) : randomUUID();
-    if (key) {
-      await indexKeys(entry);
-      const known = view.inserted.get(commandId);
-      if (known) return { messageId: known };
-      const pending = keyed.get(commandId);
-      if (pending) return { messageId: await pending };
-    }
-    for (const block of params.prompt) {
-      const type = (block as { type?: unknown }).type;
-      if (
-        !["text", "image", "resource", "resource_link"].includes(String(type))
-      )
-        throw invalid(`Unsupported content block: ${String(type)}`);
-    }
-    let input: ReturnType<typeof promptInput>;
-    try {
-      input = promptInput(params.prompt);
-    } catch (error) {
-      throw invalid(errorMessage(error));
-    }
-    const text = await expandCommand(view.cwd, input.text);
-    const inserted = new Promise<string>((resolve, reject) =>
-      view.held.set(commandId, { resolve, reject }),
-    );
-    void inserted.catch(() => {});
-    if (key) keyed.set(commandId, inserted);
-    try {
-      const accepted = await agent.enqueuePrompt(
-        text,
-        input.images.length ? input.images : undefined,
-        { commandId },
+  app.onRequest(
+    acp.methods.agent.session.prompt,
+    async ({ params, signal }) => {
+      const entry = top(params.sessionId);
+      const view = entry.view;
+      const agent = view.agent!;
+      const key = params.idempotencyKey ?? undefined;
+      const commandId = key ? keyCommandId(view.id, key) : randomUUID();
+      if (key) {
+        await indexKeys(entry);
+        const known = view.inserted.get(commandId);
+        if (known) return { messageId: known };
+        const pending = keyed.get(commandId);
+        if (pending) return { messageId: await pending.wait(signal) };
+      }
+      for (const block of params.prompt) {
+        const type = (block as { type?: unknown }).type;
+        if (
+          !["text", "image", "resource", "resource_link"].includes(String(type))
+        )
+          throw invalid(`Unsupported content block: ${String(type)}`);
+      }
+      let input: ReturnType<typeof promptInput>;
+      try {
+        input = promptInput(params.prompt);
+      } catch (error) {
+        throw invalid(errorMessage(error));
+      }
+      const text = await expandCommand(view.cwd, input.text);
+      if (signal.aborted) throw acp.RequestError.requestCancelled();
+      const inserted = new Promise<string>((resolve, reject) =>
+        view.held.set(commandId, { resolve, reject }),
       );
-      accepted.completion.catch((error) => {
-        const held = view.held.get(commandId);
-        if (!held) return;
-        view.held.delete(commandId);
-        held.reject(
-          error instanceof Error && error.name === "AbortError"
-            ? acp.RequestError.requestCancelled()
-            : acp.RequestError.internalError(undefined, errorMessage(error)),
-        );
+      void inserted.catch(() => {});
+      let queuedId: string | undefined;
+      const prompt = new QueuedPrompt(inserted, () => {
+        // Once a run has taken the prompt it is no longer queued: the request
+        // is then answered with the message it became.
+        if (queuedId) void agent.removePending(queuedId).catch(() => {});
       });
-    } catch (error) {
-      view.held.delete(commandId);
-      keyed.delete(commandId);
-      throw acp.RequestError.internalError(undefined, errorMessage(error));
-    }
-    try {
-      return { messageId: await inserted };
-    } finally {
-      keyed.delete(commandId);
-    }
-  });
+      if (key) keyed.set(commandId, prompt);
+      try {
+        const accepted = await agent.enqueuePrompt(
+          text,
+          input.images.length ? input.images : undefined,
+          { commandId },
+        );
+        queuedId = accepted.id;
+        accepted.completion.catch((error) => {
+          const held = view.held.get(commandId);
+          if (!held) return;
+          view.held.delete(commandId);
+          held.reject(
+            error instanceof Error && error.name === "AbortError"
+              ? acp.RequestError.requestCancelled()
+              : acp.RequestError.internalError(undefined, errorMessage(error)),
+          );
+        });
+      } catch (error) {
+        view.held.delete(commandId);
+        keyed.delete(commandId);
+        throw acp.RequestError.internalError(undefined, errorMessage(error));
+      }
+      void inserted.catch(() => {}).finally(() => keyed.delete(commandId));
+      return { messageId: await prompt.wait(signal) };
+    },
+  );
   /** Keyed prompts not yet inserted, so a retry waits for the same one. */
-  const keyed = new Map<string, Promise<string>>();
+  const keyed = new Map<string, QueuedPrompt>();
 
   app.onNotification(acp.methods.agent.session.cancel, ({ params }) => {
     const view = views.get(params.sessionId);
@@ -1012,14 +1121,10 @@ export function createAcpV2Agent(
       const { runtime, selection } = entry;
       try {
         if (params.configId === "mode") {
-          await runtime.setPermissionMode(value as "ask" | "auto" | "full");
-          // The permission mode belongs to the workspace.
-          for (const other of tops.values())
-            if (other !== entry && other.runtime === runtime)
-              other.view.send({
-                sessionUpdate: "config_option_update",
-                configOptions: await configOptions(other),
-              });
+          runtime.setSessionPermissionMode(
+            entry.session.id,
+            value as "ask" | "auto" | "full",
+          );
         } else {
           const slash = params.configId === "model" ? value.indexOf("/") : -1;
           const next: ModelSelection =
@@ -1094,6 +1199,7 @@ export function createAcpV2Agent(
     runtimeFor,
     configOptions,
     tops,
+    settleSteering,
     send: (sessionId, update) => send(sessionId, update),
     retitle,
     runtimes: async () => Promise.all(runtimes.values()),

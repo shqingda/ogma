@@ -3,6 +3,7 @@ import { createStatementCache } from "./statement-cache.mjs";
 import { steeringHandlers } from "./pending-steering.mjs";
 import { executionHistoryHandlers } from "./execution-history.mjs";
 import { childTaskHandlers } from "./child-tasks.mjs";
+import { holderGone, leaseHolder } from "./lease-holder.mjs";
 import { terminalRecordHandlers } from "./terminal-records.mjs";
 import {
   questionDraftHandlers,
@@ -100,6 +101,12 @@ CREATE TABLE IF NOT EXISTS client_views(workspace TEXT NOT NULL,scope TEXT NOT N
     )
       db.exec("ALTER TABLE leases ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0");
     if (
+      !prepare("PRAGMA table_info(leases)")
+        .all()
+        .some((column) => column.name === "holder")
+    )
+      db.exec("ALTER TABLE leases ADD COLUMN holder TEXT");
+    if (
       !prepare("PRAGMA table_info(terminal_records)")
         .all()
         .some((column) => column.name === "processNote")
@@ -110,6 +117,13 @@ CREATE TABLE IF NOT EXISTS client_views(workspace TEXT NOT NULL,scope TEXT NOT N
     db.exec("ROLLBACK");
     throw error;
   }
+}
+/** The lease that keeps others out of a session, if any. */
+function heldLease(sessionId) {
+  const current = prepare(
+    "SELECT owner,epoch,expires,holder FROM leases WHERE sessionId=? AND expires>?",
+  ).get(sessionId, Date.now());
+  return current && !holderGone(current) ? current : undefined;
 }
 function assertLease(sessionId, lease) {
   const current = prepare(
@@ -123,7 +137,7 @@ function assertLease(sessionId, lease) {
       current.expires <= Date.now()
     )
       throw Error("Session lease lost; execution no longer owns this session");
-  } else if (current && current.expires > Date.now()) {
+  } else if (current && heldLease(sessionId)) {
     throw Error("Session lease required while execution is active");
   }
 }
@@ -565,10 +579,7 @@ const handlers = {
       if (!prepare("SELECT 1 FROM sessions WHERE id=?").get(id))
         throw Error("Session not found");
       if (
-        prepare("SELECT 1 FROM leases WHERE sessionId=? AND expires>?").get(
-          id,
-          Date.now(),
-        ) ||
+        heldLease(id) ||
         prepare(
           "SELECT 1 FROM jobs WHERE sessionId=? AND state='running' AND leaseUntil>?",
         ).get(id, Date.now())
@@ -617,12 +628,7 @@ const handlers = {
     try {
       if (!prepare("SELECT 1 FROM sessions WHERE id=?").get(sessionId))
         throw Error("Session not found");
-      if (
-        prepare("SELECT 1 FROM leases WHERE sessionId=? AND expires>?").get(
-          sessionId,
-          Date.now(),
-        )
-      )
+      if (heldLease(sessionId))
         throw Error("Stop the active run before changing its model settings");
       saveModel(sessionId, modelSelection);
       const session = handlers.session({ id: sessionId });
@@ -692,9 +698,7 @@ const handlers = {
   }) {
     if (
       beforeSeq !== undefined &&
-      (summary !== undefined ||
-        !Number.isSafeInteger(beforeSeq) ||
-        beforeSeq < 1)
+      (!Number.isSafeInteger(beforeSeq) || beforeSeq < 1)
     )
       throw Error("Invalid branch point");
     if (
@@ -734,11 +738,13 @@ const handlers = {
         parentId: id,
         modelSelection: source.modelSelection,
       });
-      if (summary === undefined) {
+      // A branch copies the messages before its point; a summary of the rest
+      // follows them, or stands alone when it covers the whole session.
+      if (summary === undefined || beforeSeq !== undefined)
         prepare(
           "INSERT INTO events(sessionId,type,data,timestamp) SELECT ?,type,data,timestamp FROM events WHERE sessionId=? AND type='message' AND seq<? ORDER BY seq",
         ).run(target.id, id, beforeSeq ?? Number.MAX_SAFE_INTEGER);
-      } else {
+      if (summary !== undefined) {
         const timestamp = Date.now();
         const append = prepare(
           "INSERT INTO events(sessionId,type,data,timestamp) VALUES(?,?,?,?)",
@@ -749,7 +755,10 @@ const handlers = {
           JSON.stringify({
             message: {
               role: "user",
-              text: `Continuation summary from session ${id}:\n${summary}`,
+              text:
+                beforeSeq === undefined
+                  ? `Continuation summary from session ${id}:\n${summary}`
+                  : `Summary of what followed in session ${id}, in place of those messages. Files keep the changes made there:\n${summary}`,
               timestamp,
             },
           }),
@@ -758,7 +767,10 @@ const handlers = {
         append.run(
           target.id,
           "context.compacted",
-          JSON.stringify({ source: id }),
+          JSON.stringify({
+            source: id,
+            ...(beforeSeq === undefined ? {} : { fromSeq: beforeSeq }),
+          }),
           timestamp,
         );
       }
@@ -1322,14 +1334,25 @@ const handlers = {
     );
   },
   acquireLease({ sessionId, owner }) {
+    // Processes are looked up before taking the writer lock.
+    const holder = leaseHolder(owner);
+    const blocking = prepare(
+      "SELECT owner,epoch,holder FROM leases WHERE sessionId=? AND expires>?",
+    ).get(sessionId, Date.now());
+    const gone = blocking && holderGone(blocking);
     db.exec("BEGIN IMMEDIATE");
     try {
       let lease;
+      // Ends only the lease that was looked at, never a successor's.
+      if (gone)
+        prepare(
+          "UPDATE leases SET expires=0 WHERE sessionId=? AND owner=? AND epoch=?",
+        ).run(sessionId, blocking.owner, blocking.epoch);
       if (prepare("SELECT 1 FROM sessions WHERE id=?").get(sessionId)) {
         const now = Date.now();
         lease = prepare(
-          "INSERT INTO leases(sessionId,owner,expires,epoch) VALUES(?,?,?,1) ON CONFLICT(sessionId) DO UPDATE SET owner=excluded.owner,expires=excluded.expires,epoch=leases.epoch+1 WHERE leases.expires<=? AND leases.owner<>? RETURNING owner,epoch",
-        ).get(sessionId, owner, now + 30000, now, owner);
+          "INSERT INTO leases(sessionId,owner,expires,epoch,holder) VALUES(?,?,?,1,?) ON CONFLICT(sessionId) DO UPDATE SET owner=excluded.owner,expires=excluded.expires,epoch=leases.epoch+1,holder=excluded.holder WHERE leases.expires<=? AND leases.owner<>? RETURNING owner,epoch",
+        ).get(sessionId, owner, now + 30000, holder, now, owner);
         // Repeated acquisition is idempotent while live; renewal is separate.
         lease ??= prepare(
           "SELECT owner,epoch FROM leases WHERE sessionId=? AND owner=? AND expires>?",

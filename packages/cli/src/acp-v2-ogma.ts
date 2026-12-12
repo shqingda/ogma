@@ -16,7 +16,7 @@ import type {
   AuthEvent,
   AuthPrompt,
 } from "../../../packages/provider/src/types.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage, sleep } from "../../core/src/util.ts";
 import { changeContent } from "./acp-v2-diff.ts";
 import { loadAgentRoles, MODEL_NAME } from "../../runtime/src/agent-roles.ts";
 import { ACCOUNT_LABEL } from "../../provider/src/credentials.ts";
@@ -43,6 +43,7 @@ export const OGMA_METHODS = [
   "_ogma/session/fork",
   "_ogma/session/compact",
   "_ogma/context/usage",
+  "_ogma/session/steer",
   "_ogma/session/retitle",
   "_ogma/session/rewind",
   "_ogma/resources/list",
@@ -56,6 +57,10 @@ export const OGMA_METHODS = [
 ] as const;
 /** Agent → client notification: a fallback model answered in a session. */
 export const OGMA_FALLBACK = "_ogma/session/fallback";
+/** Agent → client notification: the next piece of a side question's answer. */
+export const OGMA_SIDE_CHUNK = "_ogma/session/side_question_chunk";
+/** Agent → client notification: what became of a steering message. */
+export const OGMA_STEERED = "_ogma/session/steered";
 /** Agent → client request that asks the user during a login. */
 export const OGMA_LOGIN_PROMPT = "_ogma/accounts/prompt";
 /** Agent → client notification with login progress. */
@@ -71,6 +76,8 @@ type Dependencies = {
   configOptions(entry: TopSession): Promise<acp.SessionConfigOption[]>;
   tops: Map<string, TopSession>;
   send(sessionId: string, update: acp.SessionUpdate): void;
+  /** Reports steering messages their run ended without using. */
+  settleSteering(entry: TopSession): Promise<void>;
   /** Generates the session's title; undefined when there is nothing yet. */
   retitle(entry: TopSession, signal?: AbortSignal): Promise<string | undefined>;
   /** Every workspace's runtime on this connection. */
@@ -127,9 +134,28 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       try {
         return await handler(context);
       } catch (error) {
+        // `$/cancel_request` is answered as a cancellation, not a failure.
+        if (context.signal.aborted) throw acp.RequestError.requestCancelled();
         throw failed(error);
       }
     };
+
+  /**
+   * Refuses while the session works. The agent lets go of a run just after
+   * the client hears `idle`, so a client that acts at once waits for that.
+   */
+  const settled = async (entry: TopSession, signal: AbortSignal) => {
+    const until = Date.now() + 5000;
+    while (entry.view.state === "idle" && Date.now() < until) {
+      if (!entry.view.agent?.busy) return;
+      signal.throwIfAborted();
+      await sleep(10);
+    }
+    throw acp.RequestError.invalidRequest(
+      undefined,
+      "Stop the running work first",
+    );
+  };
 
   // Accounts: the providers Ogma can sign in to, shared by every workspace.
   app.onRequest(
@@ -330,6 +356,7 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     parser(sessionParams.extend({ focus: z.string().max(2000).optional() })),
     guard(async ({ params, signal }) => {
       const entry = top(params.sessionId);
+      await settled(entry, signal);
       const next = await entry.runtime.compact(entry.session, signal, {
         ...(params.focus ? { focus: params.focus } : {}),
       });
@@ -343,6 +370,40 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     guard(async ({ params }) => {
       const entry = top(params.sessionId);
       return { usage: await entry.view.agent!.contextUsage() };
+    }),
+  );
+
+  app.onRequest(
+    "_ogma/session/steer",
+    parser(
+      sessionParams.extend({
+        text: z
+          .string()
+          .max(100_000)
+          .refine((text) => text.trim().length > 0, "Cannot be empty"),
+      }),
+    ),
+    guard(async ({ params }) => {
+      const entry = top(params.sessionId);
+      const agent = entry.view.agent!;
+      const { runId } = agent.snapshot();
+      const before = new Set(agent.pendingSteering().map(({ id }) => id));
+      let steeringId: string;
+      try {
+        if (!runId) throw Error("No run is active; send a prompt instead");
+        // Bound to this run: it never reaches a later, unrelated one.
+        steeringId = await agent.steer(params.text, undefined, runId);
+      } catch (error) {
+        // The run ended while the message was being saved.
+        for (const item of agent.pendingSteering())
+          if (!before.has(item.id) && item.recovered)
+            await agent.removeSteering(item.id).catch(() => {});
+        throw acp.RequestError.invalidRequest(undefined, errorMessage(error));
+      }
+      entry.steering.add(steeringId);
+      if (agent.snapshot().runId !== runId || !agent.busy)
+        await deps.settleSteering(entry);
+      return { steeringId };
     }),
   );
 
@@ -365,22 +426,25 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     parser(
       sessionParams.extend({
         beforeSeq: z.number().int().positive(),
-        action: z.enum(["code", "conversation", "both"]),
+        action: z.enum(["code", "conversation", "both", "summarize"]),
       }),
     ),
     guard(async ({ params, signal }) => {
       const entry = top(params.sessionId);
-      if (entry.view.agent?.busy || entry.view.state !== "idle")
-        throw acp.RequestError.invalidRequest(
-          undefined,
-          "Stop the running work before rewinding",
-        );
+      await settled(entry, signal);
       const points = await entry.runtime.forkPoints(entry.session);
       if (!points.some((point) => point.seq === params.beforeSeq))
         throw acp.RequestError.invalidParams(
           undefined,
           "beforeSeq must name one of the session's prompts",
         );
+      // The turns from the prompt on become a summary; files stay.
+      if (params.action === "summarize") {
+        const next = await entry.runtime.compact(entry.session, signal, {
+          fromSeq: params.beforeSeq,
+        });
+        return { rolledBack: [], sessionId: next.id };
+      }
       const code =
         params.action === "conversation"
           ? { rolledBack: [] as string[] }
@@ -522,14 +586,25 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
 
   app.onRequest(
     "_ogma/session/side_question",
-    parser(sessionParams.extend({ question: z.string().min(1).max(16000) })),
-    guard(async ({ params, signal }) => {
-      const entry = top(params.sessionId);
+    parser(
+      sessionParams.extend({
+        question: z.string().min(1).max(16000),
+        questionId: z.string().min(1).max(200).optional(),
+      }),
+    ),
+    guard(async ({ params, signal, client }) => {
+      const { sessionId, questionId } = params;
+      const entry = top(sessionId);
       return {
         answer: await entry.runtime.sideQuestion(
           entry.session,
           params.question,
           signal,
+          // Only a client that named the question can tell its pieces apart.
+          questionId === undefined
+            ? undefined
+            : (text) =>
+                client.notify(OGMA_SIDE_CHUNK, { sessionId, questionId, text }),
         ),
       };
     }),

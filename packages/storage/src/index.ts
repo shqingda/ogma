@@ -352,10 +352,18 @@ export class SQLiteStore implements EventStore {
     runEnd: Record<string, unknown>,
     lease: SessionLease,
     signal: AbortSignal,
+    /** Keeps the messages before this one, with the summary after them. */
+    beforeSeq?: number,
   ) {
     return this.cancellableWrite<{ session: Session; event: AgentEvent }>(
       "deriveSession",
-      { id: parentId, childId, summary, publication: { runEnd, lease } },
+      {
+        id: parentId,
+        childId,
+        summary,
+        publication: { runEnd, lease },
+        beforeSeq,
+      },
       signal,
     );
   }
