@@ -196,6 +196,8 @@ export class Agent implements AgentBackend {
   private draining = false;
   private runActive = false;
   private runId: string | null = null;
+  /** The fallback model that answered last in this run, if any. */
+  private fallbackModel?: string;
   private steerableRunId?: string;
   private runStatus:
     "idle" | "running" | "completed" | "failed" | "cancelled" | "unknown" =
@@ -364,6 +366,7 @@ export class Agent implements AgentBackend {
       this.runActive = true;
       this.runId = typeof data.runId === "string" ? data.runId : null;
       this.runStatus = "running";
+      this.fallbackModel = undefined;
       this.streamPreview = "";
       this.streamTruncated = false;
     }
@@ -1439,6 +1442,14 @@ export class Agent implements AgentBackend {
               this.usage.output += event.usage.output;
               this.usage.cost += event.usage.cost;
               await this.recordSpend(event.usage, event.answeredBy);
+              // Front ends tell the user another model answered.
+              if (event.answeredBy && event.answeredBy !== this.fallbackModel) {
+                this.fallbackModel = event.answeredBy;
+                await this.emit("model.fallback", {
+                  ...(this.runId ? { runId: this.runId } : {}),
+                  model: event.answeredBy,
+                });
+              }
               const { provider } = this.options;
               // A fallback's tokenizer says nothing about this model's.
               if (!event.answeredBy)

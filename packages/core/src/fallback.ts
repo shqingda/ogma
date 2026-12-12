@@ -36,7 +36,10 @@ export function withFallback(
           for await (const event of adapter.stream(input)) {
             spoke = true;
             yield index >= 0 && event.type === "done"
-              ? { ...event, answeredBy: `${adapter.id}/${adapter.model}` }
+              ? {
+                  ...event,
+                  answeredBy: adapter.label ?? `${adapter.id}/${adapter.model}`,
+                }
               : event;
           }
           return;

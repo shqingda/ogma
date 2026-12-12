@@ -42,6 +42,7 @@ import {
 } from "./planning.ts";
 import type {
   AgentEvent,
+  Message,
   Tool,
   ToolContext,
   ToolResult,
@@ -62,7 +63,11 @@ import {
   readGitBranch,
   type Resources,
 } from "../../tools/src/index.ts";
-import { KeychainCredentials } from "../../provider/src/credentials.ts";
+import {
+  accountCredentials,
+  accountKey,
+  KeychainCredentials,
+} from "../../provider/src/credentials.ts";
 import type { ModelSettings } from "../../provider/src/settings.ts";
 import {
   ProviderCatalog,
@@ -138,21 +143,53 @@ function grantLabel(request: PermissionRequest) {
           : "");
   return (target ? `${request.tool}: ${target}` : request.tool).slice(0, 300);
 }
+/**
+ * A model named `provider/model` or `provider@account/model`, as a selection
+ * with no settings.
+ */
+export function namedModel(name: string): ModelSelection {
+  const slash = name.indexOf("/");
+  const [provider, account] = name.slice(0, slash).split("@") as [
+    string,
+    string?,
+  ];
+  return {
+    provider,
+    model: name.slice(slash + 1),
+    settings: {},
+    ...(account ? { account } : {}),
+  };
+}
+/** The name `namedModel` reads. */
+export function modelName(selection: Omit<ModelSelection, "settings">) {
+  return `${selection.provider}${selection.account ? `@${selection.account}` : ""}/${selection.model}`;
+}
 function sameModel(
-  a: Pick<ModelSelection, "provider" | "model" | "baseUrl">,
-  b: Pick<ModelSelection, "provider" | "model" | "baseUrl">,
+  a: Pick<ModelSelection, "provider" | "model" | "baseUrl" | "account">,
+  b: Pick<ModelSelection, "provider" | "model" | "baseUrl" | "account">,
 ) {
   return (
     a.provider === b.provider &&
     a.model === b.model &&
+    a.account === b.account &&
     (a.baseUrl ? normalizeEndpointUrl(a.baseUrl) : undefined) ===
       (b.baseUrl ? normalizeEndpointUrl(b.baseUrl) : undefined)
   );
 }
 /** `fallback` in config.json: up to four `provider/model` names. */
 export const FallbackConfig = z
-  .array(z.string().regex(/^[^/\s]+\/\S+$/, "Use provider/model"))
+  .array(
+    z.string().regex(/^[^/\s@]+(?:@[a-z0-9-]+)?\/\S+$/, "Use provider/model"),
+  )
   .max(4);
+/** `subagentModel` and `lightModel` in config.json. */
+export const ModelRoleConfig = z
+  .string()
+  .regex(
+    /^[^/\s@]+(?:@[a-z0-9-]+)?\/\S+$/,
+    "Use provider/model or provider@account/model",
+  )
+  .optional();
 
 /** `budget` in config.json. */
 export const BudgetConfig = z
@@ -357,6 +394,13 @@ export class Runtime {
   sandboxPolicy?: SandboxPolicy;
   /** `fallback` in config.json: `provider/model` names tried when the model is unavailable. */
   fallbackModels: string[] = [];
+  /** `subagentModel` in config.json: for subagents whose role names none. */
+  subagentModel?: string;
+  /**
+   * `lightModel` in config.json: a cheaper model for titles and suggested
+   * prompts; the session's own model when absent.
+   */
+  lightModel?: string;
   get spend() {
     return new PersistentSpendLedger(this.store, this.spendCaps);
   }
@@ -855,6 +899,8 @@ export class Runtime {
           ogmaHome: home,
         });
         runtime.fallbackModels = FallbackConfig.parse(config.fallback ?? []);
+        runtime.subagentModel = ModelRoleConfig.parse(config.subagentModel);
+        runtime.lightModel = ModelRoleConfig.parse(config.lightModel);
         if (config.hooks !== undefined) {
           const { Hooks, HooksConfig } = await import("./hooks.ts");
           runtime.hooks = new Hooks(HooksConfig.parse(config.hooks));
@@ -958,7 +1004,7 @@ export class Runtime {
           );
           if (unknown?.length)
             throw Error(`Unknown tools: ${unknown.join(", ")}`);
-          const modelName = model ?? role?.model;
+          const modelName = model ?? role?.model ?? runtime.subagentModel;
           if (modelName && !MODEL_NAME.test(modelName))
             throw Error("model must be provider/model");
           if (
@@ -975,13 +1021,10 @@ export class Runtime {
               ?.modelSelection;
             let selection = parent;
             if (modelName) {
-              const slash = modelName.indexOf("/");
-              const provider = modelName.slice(0, slash);
-              const same = parent?.provider === provider;
+              const named = namedModel(modelName);
+              const same = parent?.provider === named.provider;
               selection = {
-                provider,
-                model: modelName.slice(slash + 1),
-                settings: {},
+                ...named,
                 // A custom endpoint keeps its address for its other models.
                 ...(same && parent?.baseUrl ? { baseUrl: parent.baseUrl } : {}),
               };
@@ -1206,17 +1249,32 @@ export class Runtime {
       };
     }
     const custom =
-      !selection.baseUrl && this.plugins.providers.get(selection.provider);
+      !selection.baseUrl &&
+      !selection.account &&
+      this.plugins.providers.get(selection.provider);
     if (custom) return custom();
     const { createProvider } = await import("../../provider/src/index.ts");
     // Models found by an earlier /model refresh resolve like table ones.
     await this.providerCatalog().loadDiscovered();
+    const credentials = (this.credentials ??= new KeychainCredentials(
+      this.options.home!,
+    ));
+    // Another account has only its saved credential, never the environment's.
+    if (
+      selection.account !== undefined &&
+      !(await credentials.read(
+        accountKey(selection.provider, selection.account),
+      ))
+    )
+      throw Error(`${modelName(selection)} is not signed in`);
     return await createProvider({
       ...selection,
       codemode: this.codemodeEngine,
-      credentials: (this.credentials ??= new KeychainCredentials(
-        this.options.home!,
-      )),
+      credentials: accountCredentials(
+        credentials,
+        selection.provider,
+        selection.account,
+      ),
     });
   }
   async setModel(
@@ -1226,6 +1284,8 @@ export class Runtime {
     settings?: ModelSettings,
     baseUrl?: string,
     endpointCapabilities?: EndpointCapabilities,
+    /** Another account of the provider; null for its default account. */
+    account?: string | null,
   ) {
     const agent = this.agents.get(session.id);
     if (
@@ -1241,7 +1301,13 @@ export class Runtime {
       (previous.provider === provider ? previous.baseUrl : undefined);
     const defaults =
       (await readModelDefault(this.options.home!)) ?? this.defaultSelection();
-    const target = { provider, model, baseUrl: endpoint };
+    const chosen =
+      account === undefined
+        ? previous.provider === provider
+          ? previous.account
+          : undefined
+        : (account ?? undefined);
+    const target = { provider, model, baseUrl: endpoint, account: chosen };
     const inherited = sameModel(previous, target)
       ? previous
       : sameModel(defaults, target)
@@ -1250,6 +1316,7 @@ export class Runtime {
     const selection: ModelSelection = {
       provider,
       model,
+      ...(chosen ? { account: chosen } : {}),
       settings: {
         ...(settings ?? inherited?.settings),
       },
@@ -1314,15 +1381,15 @@ export class Runtime {
     const provider = withFallback(
       primary,
       this.fallbackModels
-        .filter((name) => name !== `${primary.id}/${primary.model}`)
-        .map((name) => () => {
-          const slash = name.indexOf("/");
-          return this.provider({
-            provider: name.slice(0, slash),
-            model: name.slice(slash + 1),
-            settings: {},
-          });
-        }),
+        .filter(
+          (name) =>
+            name !==
+            modelName(session.modelSelection ?? this.defaultSelection()),
+        )
+        .map((name) => async () => ({
+          ...(await this.provider(namedModel(name))),
+          label: name,
+        })),
     );
     this.lifecycle.signal.throwIfAborted();
     const [cursor, lastRunEvent] = await Promise.all([
@@ -1521,6 +1588,166 @@ export class Runtime {
     }
   }
   /** Branch the session; with `beforeSeq`, the branch ends just before that message. */
+  /**
+   * The session's user and assistant text, the opening and the latest part
+   * when it is longer than `limit` characters.
+   */
+  private async conversationText(session: Session, limit: number) {
+    const lines: string[] = [];
+    let after = 0;
+    for (let page = 0; page < 20; page++) {
+      const events = await this.store.events(session.id, after, 500);
+      for (const event of events) {
+        const message = (event.data as { message?: Message }).message;
+        if (event.type !== "message" || !message?.text) continue;
+        if (message.role === "user" || message.role === "assistant")
+          lines.push(`${message.role}: ${message.text}`);
+      }
+      if (events.length < 500) break;
+      after = events.at(-1)!.seq;
+    }
+    const text = lines.join("\n\n");
+    return text.length > limit
+      ? `${text.slice(0, limit / 2)}\n…\n${text.slice(-limit / 2)}`
+      : text;
+  }
+  /**
+   * One model call outside the session: no tools, nothing stored. `light`
+   * uses `lightModel` when configured.
+   */
+  private async complete(
+    session: Session,
+    request: { system: string; prompt: string; light: boolean },
+    signal?: AbortSignal,
+  ) {
+    const adapter = await this.provider(
+      request.light && this.lightModel
+        ? namedModel(this.lightModel)
+        : (session.modelSelection ?? this.defaultSelection()),
+    );
+    const limits = [this.lifecycle.signal, AbortSignal.timeout(120000)];
+    let reply = "";
+    for await (const event of adapter.stream({
+      system: request.system,
+      messages: [{ role: "user", text: request.prompt, timestamp: Date.now() }],
+      tools: [],
+      signal: AbortSignal.any(signal ? [signal, ...limits] : limits),
+      sessionId: session.id,
+    })) {
+      if (event.type === "text") reply += event.text;
+      else if (event.type === "done" && !reply) reply = event.message.text;
+    }
+    return reply.trim();
+  }
+  /**
+   * A short title for a session from its conversation, written by the light
+   * model; renames the session. Undefined when the conversation has no text
+   * yet or the model gave none.
+   */
+  async generateTitle(session: Session, signal?: AbortSignal) {
+    const text = await this.conversationText(session, 6000);
+    if (!text) return undefined;
+    const reply = await this.complete(
+      session,
+      {
+        system:
+          "You name conversations. Reply with the title only: at most eight words, in the conversation's language, no quotes and no full stop.",
+        prompt: `Write a concise title for this conversation:\n\n${text}`,
+        light: true,
+      },
+      signal,
+    );
+    const title = reply
+      .split("\n")[0]!
+      .replace(/^(?:title:\s*)/i, "")
+      .replace(/^["'“”‘’「」]+|["'“”‘’「」.。]+$/g, "")
+      .trim()
+      .slice(0, 80);
+    return title ? this.renameSession(session.id, title) : undefined;
+  }
+  /**
+   * The prompt the user will most likely send next, by the light model, or
+   * undefined when there is no obvious one.
+   */
+  async suggestNext(session: Session, signal?: AbortSignal) {
+    const text = await this.conversationText(session, 8000);
+    if (!text) return undefined;
+    const reply = await this.complete(
+      session,
+      {
+        system:
+          "You suggest the next prompt in a coding session. Reply with the prompt text only: at most twelve words, in the user's language, no quotes or prefix; or NONE when nothing is obvious.",
+        prompt: `The conversation so far:\n\n${text}\n\nWhat will the user most likely ask next?`,
+        light: true,
+      },
+      signal,
+    );
+    const line = reply
+      .split("\n")[0]!
+      .replace(/^["'“”]+|["'“”]+$/g, "")
+      .trim();
+    return line && line.toUpperCase() !== "NONE"
+      ? line.slice(0, 200)
+      : undefined;
+  }
+  /**
+   * Answers a question about the session aside, with the session's model:
+   * the session's history stays as it was.
+   */
+  async sideQuestion(session: Session, question: string, signal?: AbortSignal) {
+    const text = await this.conversationText(session, 24000);
+    return this.complete(
+      session,
+      {
+        system:
+          "You answer a side question about a coding session the user is in. You have no tools; answer from the conversation below and what you know, briefly.",
+        prompt: `${text ? `The conversation so far:\n\n${text}\n\n` : ""}Side question: ${question}`,
+        light: false,
+      },
+      signal,
+    );
+  }
+  /**
+   * Rolls back the file edits of every run from `fromSeq` on, newest first.
+   * Not a transaction: it stops at the first conflict and reports it.
+   */
+  async rewindCode(session: Session, fromSeq: number, signal: AbortSignal) {
+    const runs = new Set<string>();
+    let after = fromSeq - 1;
+    for (;;) {
+      const events = await this.store.events(session.id, after, 500);
+      for (const event of events)
+        if (event.type === "run.start" && typeof event.data.runId === "string")
+          runs.add(event.data.runId);
+      if (events.length < 500) break;
+      after = events.at(-1)!.seq;
+    }
+    const targets = (await this.changes.list(session.id))
+      .filter(
+        (change) =>
+          change.state === "committed" &&
+          change.runId &&
+          runs.has(change.runId),
+      )
+      .sort((a, b) => b.timestamp - a.timestamp);
+    const rolledBack: string[] = [];
+    for (const change of targets) {
+      try {
+        await this.rollbackChange(session, change.id, signal);
+      } catch (error) {
+        return {
+          rolledBack,
+          conflict: {
+            changeId: change.id,
+            path: change.path,
+            message: (error as Error).message,
+          },
+        };
+      }
+      rolledBack.push(change.id);
+    }
+    return { rolledBack };
+  }
   async fork(session: Session, beforeSeq?: number) {
     await this.session(session.id);
     return this.deriveSession(session, (childId) =>

@@ -61,6 +61,8 @@ export type ProviderEvent =
 export interface ProviderAdapter {
   id: string;
   model: string;
+  /** How fallbacks name this model when it is not `id/model`. */
+  label?: string;
   contextWindow: number;
   /** Maximum completion tokens actually requested by this adapter. */
   maxOutputTokens?: number;
@@ -163,6 +165,8 @@ export type EndpointCapabilities = {
 export type ModelSelection = {
   provider: string;
   model: string;
+  /** One of the provider's other accounts; its default account when absent. */
+  account?: string;
   settings: ModelSettings;
   baseUrl?: string;
   endpointCapabilities?: EndpointCapabilities;

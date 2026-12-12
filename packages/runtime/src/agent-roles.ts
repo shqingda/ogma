@@ -12,7 +12,9 @@ export type AgentRole = {
   path: string;
 };
 
-export const MODEL_NAME = /^[A-Za-z0-9][\w.-]{0,63}\/[^\s/][^\s]{0,199}$/;
+/** `provider/model`, or `provider@account/model` for another account. */
+export const MODEL_NAME =
+  /^[A-Za-z0-9][\w.-]{0,63}(?:@[a-z0-9]+(?:-[a-z0-9]+)*)?\/[^\s/][^\s]{0,199}$/;
 
 export async function loadAgentRoles(home: string, cwd: string) {
   const { files, problems } = await loadMarkdownDefinitions(

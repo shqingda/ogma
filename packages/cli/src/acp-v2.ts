@@ -44,12 +44,17 @@ import { connectMcpServers } from "../../tools/src/mcp.ts";
 import type { Questions } from "../../runtime/src/planning.ts";
 import { expandPromptCommand, promptCompletions } from "./prompt-commands.ts";
 import {
+  OGMA_FALLBACK,
   OGMA_META,
   OGMA_METHODS,
   registerOgmaExtensions,
 } from "./acp-v2-ogma.ts";
 
 const LIST_PAGE = 50;
+/** The `account` config value for a provider's default account. */
+const DEFAULT_ACCOUNT = "default";
+/** The title Ogma's store gives a new session. */
+const DEFAULT_TITLE = "New session";
 const EVENT_PAGE = 500;
 
 /** A session the client created or resumed on this connection. */
@@ -105,6 +110,14 @@ export function createAcpV2Agent(
   };
   /** Resolves once every queued update has been written. */
   const flush = () => outbox;
+  /** An `_ogma/*` notification, in order with the session updates. */
+  const notifyOgma = (method: string, params: Record<string, unknown>) => {
+    const target = client;
+    if (!target) return;
+    outbox = outbox
+      .then(() => target.notify(method, params))
+      .catch((error) => log(`${method} failed: ${errorMessage(error)}`));
+  };
 
   const topOf = (view: SessionView): SessionView =>
     view.parent ? topOf(view.parent) : view;
@@ -267,7 +280,10 @@ export function createAcpV2Agent(
   ) => {
     const known = views.get(event.sessionId);
     if (known) {
-      if (known.parent) void known.handle(event);
+      if (known.parent) {
+        void known.handle(event);
+        sideEffects(event);
+      }
       return;
     }
     for (const top of tops.values()) {
@@ -401,7 +417,10 @@ export function createAcpV2Agent(
       runtime,
       session,
       selection: session.modelSelection ?? runtime.defaultSelection(),
-      unsubscribe: agent.subscribe((event) => void view.handle(event)),
+      unsubscribe: agent.subscribe((event) => {
+        void view.handle(event);
+        sideEffects(event);
+      }),
       indexed: false,
     };
     tops.set(session.id, entry);
@@ -409,6 +428,61 @@ export function createAcpV2Agent(
     for (const terminal of runtime.terminals.list(session.id))
       if (terminal.exitCode === undefined) view.showTerminal(terminal.id);
     return entry;
+  };
+
+  /** Generates and reports the session's title. */
+  const retitle = async (entry: TopSession, signal?: AbortSignal) => {
+    const updated = await entry.runtime.generateTitle(entry.session, signal);
+    if (!updated) return undefined;
+    entry.session = updated;
+    entry.view.title = updated.title;
+    if (!entry.view.closed)
+      entry.view.send({
+        sessionUpdate: "session_info_update",
+        title: updated.title,
+      });
+    await flush();
+    return updated.title;
+  };
+  /**
+   * The title the store gave each untitled session from its first prompt,
+   * until a model writes a better one.
+   */
+  const provisional = new WeakMap<TopSession, string>();
+  /** After the first finished turn, a provisional title is replaced. */
+  const autoTitle = (entry: TopSession) => {
+    const expected = provisional.get(entry);
+    if (expected === undefined) return;
+    provisional.delete(entry);
+    void (async () => {
+      // The client may have named it meanwhile.
+      const stored = await entry.runtime.store.session(entry.session.id);
+      if (stored?.title !== expected || entry.view.closed) return;
+      await retitle(entry);
+    })().catch((error) => log(`title failed: ${errorMessage(error)}`));
+  };
+  /** What an event means beyond its `session/update`. */
+  const sideEffects = (event: import("../../core/src/types.ts").AgentEvent) => {
+    if (event.type === "model.fallback")
+      notifyOgma(OGMA_FALLBACK, {
+        sessionId: event.sessionId,
+        model: event.data.model,
+      });
+    const entry = tops.get(event.sessionId);
+    if (!entry) return;
+    const message = event.data.message as { role?: string; text?: string };
+    if (
+      event.type === "message" &&
+      message?.role === "user" &&
+      entry.session.title === DEFAULT_TITLE &&
+      !provisional.has(entry)
+    ) {
+      // The store names the session after this prompt (see append).
+      provisional.set(entry, String(message.text ?? "").slice(0, 80));
+      entry.session = { ...entry.session, title: provisional.get(entry)! };
+    }
+    if (event.type === "run.end" && event.data.status === "completed")
+      autoTitle(entry);
   };
 
   const forget = (entry: TopSession) => {
@@ -462,6 +536,25 @@ export function createAcpV2Agent(
         options: groups,
       },
     ];
+    // A provider with more than one account signed in offers a choice.
+    const accounts = (await catalog.accounts().catch(() => [])).filter(
+      (account) => account.providerId === selection.provider,
+    );
+    if (accounts.length || selection.account)
+      result.push({
+        type: "select",
+        configId: "account",
+        name: "Account",
+        currentValue: selection.account ?? DEFAULT_ACCOUNT,
+        options: [
+          { value: DEFAULT_ACCOUNT, name: "Default account" },
+          ...accounts.map(({ account }) => ({ value: account, name: account })),
+          ...(selection.account &&
+          !accounts.some(({ account }) => account === selection.account)
+            ? [{ value: selection.account, name: selection.account }]
+            : []),
+        ],
+      });
     const levels = (
       await catalog.capabilities(selection).catch(() => undefined)
     )?.reasoning;
@@ -936,25 +1029,33 @@ export function createAcpV2Agent(
                   model: value.slice(slash + 1),
                   settings: {},
                 }
-              : {
-                  ...selection,
-                  settings: {
-                    ...selection.settings,
-                    reasoning:
-                      value === "auto"
-                        ? undefined
-                        : (value as ModelSelection["settings"]["reasoning"]),
-                  },
-                };
-          await runtime.setModel(
+              : params.configId === "account"
+                ? { ...selection }
+                : {
+                    ...selection,
+                    settings: {
+                      ...selection.settings,
+                      reasoning:
+                        value === "auto"
+                          ? undefined
+                          : (value as ModelSelection["settings"]["reasoning"]),
+                    },
+                  };
+          const updated = await runtime.setModel(
             entry.session,
             next.provider,
             next.model,
             next.settings,
             next.baseUrl,
             next.endpointCapabilities,
+            params.configId === "account"
+              ? value === DEFAULT_ACCOUNT
+                ? null
+                : value
+              : undefined,
           );
-          entry.selection = next;
+          entry.session = updated;
+          entry.selection = updated.modelSelection ?? next;
         }
       } catch (error) {
         throw acp.RequestError.invalidRequest(undefined, errorMessage(error));
@@ -994,6 +1095,8 @@ export function createAcpV2Agent(
     configOptions,
     tops,
     send: (sessionId, update) => send(sessionId, update),
+    retitle,
+    runtimes: async () => Promise.all(runtimes.values()),
   });
 
   return {

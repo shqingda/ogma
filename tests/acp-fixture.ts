@@ -18,11 +18,21 @@ import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 //   "[read PATH]" read_file PATH
 //   "[call TOOL]" call TOOL with {"text":"hi"}
 //   "[system]"    reply with the system prompt
+//   "[delegate]"  delegate "child task" to a subagent
+// Title requests get "Fixture title", suggestion requests "run the tests",
+// side questions "side: " and the request. The "light" provider answers
+// "light: " and the last message ("Light title" for titles, NONE for
+// suggestions). The "spent" provider always fails as
+// an exhausted quota (HTTP 402), for fallback tests.
 // Anything else is echoed.
 export const fixtureModel = `export default {id:"acp-fixture",apiVersion:1,setup(host){
   host.registerProvider("fixture",async()=>({id:"fixture",model:"m",contextWindow:32000,
     async *stream({system,messages,signal}){
       signal.throwIfAborted();
+      const say=function*(text){yield {type:"text",text};yield {type:"done",message:{role:"assistant",text,timestamp:1},usage:{input:0,output:0,cost:0}};};
+      if(system.startsWith("You name conversations")) return yield* say("Fixture title");
+      if(system.startsWith("You suggest")) return yield* say("run the tests");
+      if(system.startsWith("You answer a side question")) return yield* say("side: "+messages.at(-1).text);
       const last=messages.at(-1);
       const usage={input:0,output:0,cost:0};
       const call=(name,args)=>({type:"done",message:{role:"assistant",text:"",timestamp:1,toolCalls:[{id:"call-"+messages.length,name,arguments:args}]},usage});
@@ -35,6 +45,7 @@ export const fixtureModel = `export default {id:"acp-fixture",apiVersion:1,setup
         if(t.includes("[system]")){const text="system: "+system;yield {type:"text",text};return yield {type:"done",message:{role:"assistant",text,timestamp:1},usage};}
         if(t.includes("[terminal]")) return yield call("terminal_start",{command:"sleep 600"});
         if(t.includes("[subagent]")) return yield call("subagent",{task:"[slow] child task"});
+        if(t.includes("[delegate]")) return yield call("subagent",{task:"child task"});
         if(t.includes("[slow]")) await new Promise((done,fail)=>{const timer=setTimeout(done,60000);signal.addEventListener("abort",()=>{clearTimeout(timer);fail(signal.reason)},{once:true})});
         if(t.startsWith("write ")) return yield call("write_file",{path:"out.txt",content:t.slice(6)});
       }
@@ -42,6 +53,14 @@ export const fixtureModel = `export default {id:"acp-fixture",apiVersion:1,setup
       yield {type:"text",text};
       yield {type:"done",message:{role:"assistant",text,timestamp:1},usage};
     }}));
+  host.registerProvider("light",async()=>({id:"light",model:"l",contextWindow:32000,
+    async *stream({system,messages}){
+      const text=system.startsWith("You name conversations")?"Light title":system.startsWith("You suggest")?"NONE":"light: "+messages.at(-1).text;
+      yield {type:"text",text};
+      yield {type:"done",message:{role:"assistant",text,timestamp:1},usage:{input:0,output:0,cost:0}};
+    }}));
+  host.registerProvider("spent",async()=>({id:"spent",model:"x",contextWindow:32000,
+    async *stream(){throw Object.assign(Error("402 insufficient credits"),{unavailable:true});}}));
 }};`;
 
 const cleanup: Array<() => Promise<unknown>> = [];
@@ -68,7 +87,7 @@ export async function fixtureHome() {
 /** Serves `ogma --acp` for one connection on in-memory streams. */
 export function serveInMemory(
   where: { home: string; cwd: string },
-  options: { trusted?: boolean } = {},
+  options: { trusted?: boolean; provider?: string; model?: string } = {},
 ) {
   const input = new PassThrough();
   const output = new PassThrough();
@@ -79,8 +98,8 @@ export function serveInMemory(
     {
       cwd: where.cwd,
       home: where.home,
-      provider: "fixture",
-      model: "m",
+      provider: options.provider ?? "fixture",
+      model: options.model ?? "m",
       trusted: options.trusted,
     },
     { input, output, error },
@@ -106,4 +125,144 @@ export function sdkClient(
     Readable.toWeb(served.output) as ReadableStream<Uint8Array>,
   );
   return app.connect(stream);
+}
+
+export type Update = { sessionId: string; update: Record<string, any> };
+type Asked<P, R> = {
+  params: P;
+  answer(response: R): void;
+  signal: AbortSignal;
+};
+
+/** An official SDK v2 client over `serveInMemory`, recording what it gets. */
+export async function connectV2(
+  options: {
+    where?: { root: string; home: string; cwd: string };
+    elicitation?: boolean;
+    provider?: string;
+    model?: string;
+  } = {},
+) {
+  const place = options.where ?? (await fixtureHome());
+  const served = serveInMemory(place, {
+    ...(options.provider ? { provider: options.provider } : {}),
+    ...(options.model ? { model: options.model } : {}),
+  });
+  const updates: Update[] = [];
+  const permissions: Asked<
+    acp.RequestPermissionRequest,
+    acp.RequestPermissionResponse
+  >[] = [];
+  const elicitations: Asked<
+    acp.CreateElicitationRequest,
+    acp.CreateElicitationResponse
+  >[] = [];
+  /** `_ogma/*` notifications, in order. */
+  const extensions: Array<{ method: string; params: unknown }> = [];
+  const listeners = new Set<() => void>();
+  const changed = () => listeners.forEach((listener) => listener());
+  const pending = <P, R>(list: Asked<P, R>[], cancelled: R) =>
+    (({ params, signal }: { params: P; signal: AbortSignal }) =>
+      new Promise<R>((answer) => {
+        list.push({ params, answer, signal });
+        signal.addEventListener("abort", () => answer(cancelled), {
+          once: true,
+        });
+        changed();
+      })) as never;
+  const app = acp
+    .client({ name: "ogma-setup-test" })
+    .onNotification(acp.methods.client.session.update, ({ params }) => {
+      updates.push(params as Update);
+      changed();
+    })
+    .onRequest(
+      acp.methods.client.session.requestPermission,
+      pending(permissions, { outcome: { outcome: "cancelled" } }),
+    )
+    .onRequest(
+      acp.methods.client.elicitation.create,
+      pending(elicitations, { action: "cancel" }),
+    )
+    .onNotification(
+      "_ogma/session/fallback",
+      { parse: (params: unknown) => params },
+      ({ params }) => {
+        extensions.push({ method: "_ogma/session/fallback", params });
+        changed();
+      },
+    );
+  const agent = sdkClient(served, app).agent;
+  const init = await agent.request(acp.methods.agent.initialize, {
+    protocolVersion: acp.PROTOCOL_VERSION,
+    info: { name: "ogma-setup-test", version: "1" },
+    capabilities: options.elicitation ? { elicitation: { form: {} } } : {},
+  });
+  const until = <T>(check: () => T | undefined | false, what: string) =>
+    new Promise<T>((done, fail) => {
+      const timer = setTimeout(() => {
+        listeners.delete(test);
+        fail(
+          Error(
+            `timed out waiting for ${what}; stderr: ${served.stderr.join("")}`,
+          ),
+        );
+      }, 15_000);
+      const test = () => {
+        const value = check();
+        if (value === undefined || value === false) return;
+        clearTimeout(timer);
+        listeners.delete(test);
+        done(value);
+      };
+      listeners.add(test);
+      test();
+    });
+  const of = (sessionId: string, kind: string) =>
+    updates
+      .filter(
+        (u) => u.sessionId === sessionId && u.update.sessionUpdate === kind,
+      )
+      .map((u) => u.update);
+  /** The agent's last whole message once the session is idle again. */
+  const turn = async (sessionId: string, text: string) => {
+    const from = updates.length;
+    await agent.request(acp.methods.agent.session.prompt, {
+      sessionId,
+      prompt: [{ type: "text", text }],
+    });
+    await until(
+      () =>
+        updates
+          .slice(from)
+          .some(
+            (u) =>
+              u.sessionId === sessionId &&
+              u.update.sessionUpdate === "state_update" &&
+              u.update.state === "idle",
+          ),
+      `idle after ${text}`,
+    );
+    return updates
+      .slice(from)
+      .filter(
+        (u) =>
+          u.sessionId === sessionId &&
+          u.update.sessionUpdate === "agent_message",
+      )
+      .at(-1)?.update.content[0].text as string | undefined;
+  };
+  return {
+    ...place,
+    served,
+    agent,
+    init,
+    updates,
+    permissions,
+    elicitations,
+    extensions,
+    until,
+    of,
+    turn,
+  };
 }

@@ -3,6 +3,9 @@
 // `capabilities._meta["dev.ogma/extensions"].methods`; the wire
 // format is in docs/specs/acp-ogma-extensions.md.
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
 import * as z from "zod";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 import type {
@@ -15,6 +18,15 @@ import type {
 } from "../../../packages/provider/src/types.ts";
 import { errorMessage } from "../../core/src/util.ts";
 import { changeContent } from "./acp-v2-diff.ts";
+import { loadAgentRoles, MODEL_NAME } from "../../runtime/src/agent-roles.ts";
+import { ACCOUNT_LABEL } from "../../provider/src/credentials.ts";
+import {
+  readConfigFile,
+  updateConfigFile,
+} from "../../runtime/src/config-file.ts";
+import { FallbackConfig, ModelRoleConfig } from "../../runtime/src/index.ts";
+import { createWorktree, listWorktrees } from "../../runtime/src/worktree.ts";
+import { promptCompletions } from "./prompt-commands.ts";
 import type { TopSession } from "./acp-v2.ts";
 
 /** The `_meta` key in `initialize` capabilities that lists the methods. */
@@ -31,7 +43,19 @@ export const OGMA_METHODS = [
   "_ogma/session/fork",
   "_ogma/session/compact",
   "_ogma/context/usage",
+  "_ogma/session/retitle",
+  "_ogma/session/rewind",
+  "_ogma/resources/list",
+  "_ogma/resources/reload",
+  "_ogma/settings/get",
+  "_ogma/settings/set",
+  "_ogma/session/suggest",
+  "_ogma/session/side_question",
+  "_ogma/worktree/list",
+  "_ogma/worktree/create",
 ] as const;
+/** Agent → client notification: a fallback model answered in a session. */
+export const OGMA_FALLBACK = "_ogma/session/fallback";
 /** Agent → client request that asks the user during a login. */
 export const OGMA_LOGIN_PROMPT = "_ogma/accounts/prompt";
 /** Agent → client notification with login progress. */
@@ -47,6 +71,10 @@ type Dependencies = {
   configOptions(entry: TopSession): Promise<acp.SessionConfigOption[]>;
   tops: Map<string, TopSession>;
   send(sessionId: string, update: acp.SessionUpdate): void;
+  /** Generates the session's title; undefined when there is nothing yet. */
+  retitle(entry: TopSession, signal?: AbortSignal): Promise<string | undefined>;
+  /** Every workspace's runtime on this connection. */
+  runtimes(): Promise<Runtime[]>;
 };
 
 /** Params parser that answers bad params with -32602. */
@@ -63,6 +91,18 @@ const parser = <T extends z.ZodType>(schema: T) => ({
 });
 
 const sessionParams = z.object({ sessionId: z.string().min(1) });
+/** A label for another account of a provider (see `accountKey`). */
+const accountLabel = z
+  .string()
+  .max(32)
+  .regex(ACCOUNT_LABEL, "Use lowercase letters, digits and single hyphens")
+  .refine((label) => label !== "default", "default names the default account");
+/** `provider/model` or `provider@account/model`; null clears the setting. */
+const modelSetting = z
+  .string()
+  .regex(MODEL_NAME, "Use provider/model or provider@account/model")
+  .nullable()
+  .optional();
 const changeParams = sessionParams.extend({ changeId: z.string().uuid() });
 const failed = (error: unknown) =>
   error instanceof acp.RequestError
@@ -97,7 +137,11 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     parser(z.object({}).passthrough()),
     guard(async () => {
       const runtime = await deps.runtimeFor(deps.options.cwd);
-      return { providers: await runtime.providerCatalog().providers() };
+      const catalog = runtime.providerCatalog();
+      return {
+        providers: await catalog.providers(),
+        accounts: await catalog.accounts(),
+      };
     }),
   );
 
@@ -117,50 +161,66 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       z.object({
         providerId: z.string().min(1),
         method: z.enum(["api_key", "oauth"]),
+        account: accountLabel.optional(),
       }),
     ),
     guard(async ({ params, signal, client }) => {
       const runtime = await deps.runtimeFor(deps.options.cwd);
       const loginId = randomUUID();
-      await runtime.providerCatalog().login(params.providerId, params.method, {
-        signal,
-        async prompt(prompt: AuthPrompt) {
-          const { signal: promptSignal, ...shown } = prompt;
-          const answer = await client.request<{ value?: unknown }>(
-            OGMA_LOGIN_PROMPT,
-            { loginId, providerId: params.providerId, prompt: shown },
-            {
-              cancellationSignal: promptSignal
-                ? AbortSignal.any([signal, promptSignal])
-                : signal,
-              stopWaitingOnCancel: true,
-            },
-          );
-          if (typeof answer?.value !== "string")
-            throw Error("The client returned no value");
-          return answer.value;
+      await runtime.providerCatalog().login(
+        params.providerId,
+        params.method,
+        {
+          signal,
+          async prompt(prompt: AuthPrompt) {
+            const { signal: promptSignal, ...shown } = prompt;
+            const answer = await client.request<{ value?: unknown }>(
+              OGMA_LOGIN_PROMPT,
+              { loginId, providerId: params.providerId, prompt: shown },
+              {
+                cancellationSignal: promptSignal
+                  ? AbortSignal.any([signal, promptSignal])
+                  : signal,
+                stopWaitingOnCancel: true,
+              },
+            );
+            if (typeof answer?.value !== "string")
+              throw Error("The client returned no value");
+            return answer.value;
+          },
+          notify(event: AuthEvent) {
+            void client
+              .notify(OGMA_LOGIN_EVENT, {
+                loginId,
+                providerId: params.providerId,
+                event,
+              })
+              .catch((error) => deps.log(errorMessage(error)));
+          },
         },
-        notify(event: AuthEvent) {
-          void client
-            .notify(OGMA_LOGIN_EVENT, {
-              loginId,
-              providerId: params.providerId,
-              event,
-            })
-            .catch((error) => deps.log(errorMessage(error)));
-        },
-      });
+        params.account,
+      );
       await credentialsChanged();
-      return { providerId: params.providerId };
+      return {
+        providerId: params.providerId,
+        ...(params.account ? { account: params.account } : {}),
+      };
     }),
   );
 
   app.onRequest(
     "_ogma/accounts/logout",
-    parser(z.object({ providerId: z.string().min(1) })),
+    parser(
+      z.object({
+        providerId: z.string().min(1),
+        account: accountLabel.optional(),
+      }),
+    ),
     guard(async ({ params, signal }) => {
       const runtime = await deps.runtimeFor(deps.options.cwd);
-      await runtime.providerCatalog().logout(params.providerId, signal);
+      await runtime
+        .providerCatalog()
+        .logout(params.providerId, signal, params.account);
       await credentialsChanged();
       return {};
     }),
@@ -284,5 +344,218 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       const entry = top(params.sessionId);
       return { usage: await entry.view.agent!.contextUsage() };
     }),
+  );
+
+  app.onRequest(
+    "_ogma/session/retitle",
+    parser(sessionParams),
+    guard(async ({ params, signal }) => {
+      const title = await deps.retitle(top(params.sessionId), signal);
+      if (!title)
+        throw acp.RequestError.invalidRequest(
+          undefined,
+          "The session has no conversation to title yet",
+        );
+      return { title };
+    }),
+  );
+
+  app.onRequest(
+    "_ogma/session/rewind",
+    parser(
+      sessionParams.extend({
+        beforeSeq: z.number().int().positive(),
+        action: z.enum(["code", "conversation", "both"]),
+      }),
+    ),
+    guard(async ({ params, signal }) => {
+      const entry = top(params.sessionId);
+      if (entry.view.agent?.busy || entry.view.state !== "idle")
+        throw acp.RequestError.invalidRequest(
+          undefined,
+          "Stop the running work before rewinding",
+        );
+      const points = await entry.runtime.forkPoints(entry.session);
+      if (!points.some((point) => point.seq === params.beforeSeq))
+        throw acp.RequestError.invalidParams(
+          undefined,
+          "beforeSeq must name one of the session's prompts",
+        );
+      const code =
+        params.action === "conversation"
+          ? { rolledBack: [] as string[] }
+          : await entry.runtime.rewindCode(
+              entry.session,
+              params.beforeSeq,
+              signal,
+            );
+      // A conflict leaves the conversation as it is.
+      const branch =
+        params.action !== "code" && !("conflict" in code && code.conflict)
+          ? await entry.runtime.fork(entry.session, params.beforeSeq)
+          : undefined;
+      return { ...code, ...(branch ? { sessionId: branch.id } : {}) };
+    }),
+  );
+
+  const resourceParams = parser(
+    z.object({
+      cwd: z
+        .string()
+        .refine(isAbsolute, "cwd must be an absolute path")
+        .optional(),
+    }),
+  );
+  app.onRequest(
+    "_ogma/resources/list",
+    resourceParams,
+    guard(async ({ params }) => {
+      const cwd = params.cwd ?? deps.options.cwd;
+      const home = deps.options.home ?? join(homedir(), ".ogma");
+      const runtime = await deps.runtimeFor(cwd);
+      const config = await readFile(join(home, "config.json"), "utf8")
+        .then((text) => JSON.parse(text) as Record<string, any>)
+        .catch(() => ({}) as Record<string, any>);
+      const { roles } = await loadAgentRoles(home, cwd);
+      const { commands } = await promptCompletions(home, cwd);
+      const servers = (config.mcpServers ?? {}) as Record<string, any>;
+      return {
+        skills: runtime.resources.skills.map(({ name, description, path }) => ({
+          name,
+          description,
+          path,
+        })),
+        instructions: runtime.resources.instructions,
+        roles: roles.map(({ name, description, model, tools, path }) => ({
+          name,
+          description,
+          ...(model ? { model } : {}),
+          ...(tools ? { tools } : {}),
+          path,
+        })),
+        promptTemplates: commands.map((command) => ({
+          name: command.name,
+          ...(command.description ? { description: command.description } : {}),
+        })),
+        hooks: Array.isArray(config.hooks) ? config.hooks : [],
+        // Commands and URLs only: environment values may be secrets.
+        mcpServers: Object.entries(servers).map(([name, server]) => ({
+          name,
+          ...(typeof server?.command === "string"
+            ? { command: server.command, args: server.args ?? [] }
+            : { url: String(server?.url ?? "") }),
+        })),
+      };
+    }),
+  );
+
+  app.onRequest(
+    "_ogma/resources/reload",
+    resourceParams,
+    guard(async ({ params }) => {
+      const runtime = await deps.runtimeFor(params.cwd ?? deps.options.cwd);
+      await runtime.reloadResources();
+      return {};
+    }),
+  );
+
+  // Model roles in config.json, for every workspace of this connection.
+  const home = () => deps.options.home ?? join(homedir(), ".ogma");
+  const settingsOf = async () => {
+    const config = await readConfigFile(
+      home(),
+      AbortSignal.timeout(10000),
+    ).catch(() => ({}) as Record<string, unknown>);
+    return {
+      subagentModel:
+        ModelRoleConfig.catch(undefined).parse(config.subagentModel) ?? null,
+      lightModel:
+        ModelRoleConfig.catch(undefined).parse(config.lightModel) ?? null,
+      fallback: FallbackConfig.catch([]).parse(config.fallback ?? []),
+    };
+  };
+  app.onRequest(
+    "_ogma/settings/get",
+    parser(z.object({})),
+    guard(() => settingsOf()),
+  );
+  app.onRequest(
+    "_ogma/settings/set",
+    parser(
+      z.object({
+        subagentModel: modelSetting,
+        lightModel: modelSetting,
+        fallback: FallbackConfig.optional(),
+      }),
+    ),
+    guard(async ({ params, signal }) => {
+      await updateConfigFile(home(), signal, (config) => {
+        for (const key of [
+          "subagentModel",
+          "lightModel",
+          "fallback",
+        ] as const) {
+          const value = params[key];
+          if (value === null) delete config[key];
+          else if (value !== undefined) config[key] = value;
+        }
+      });
+      const settings = await settingsOf();
+      for (const runtime of await deps.runtimes()) {
+        runtime.subagentModel = settings.subagentModel ?? undefined;
+        runtime.lightModel = settings.lightModel ?? undefined;
+        runtime.fallbackModels = settings.fallback;
+      }
+      return settings;
+    }),
+  );
+
+  app.onRequest(
+    "_ogma/session/suggest",
+    parser(sessionParams),
+    guard(async ({ params, signal }) => {
+      const entry = top(params.sessionId);
+      const suggestion = await entry.runtime.suggestNext(entry.session, signal);
+      return { suggestion: suggestion ?? null };
+    }),
+  );
+
+  app.onRequest(
+    "_ogma/session/side_question",
+    parser(sessionParams.extend({ question: z.string().min(1).max(16000) })),
+    guard(async ({ params, signal }) => {
+      const entry = top(params.sessionId);
+      return {
+        answer: await entry.runtime.sideQuestion(
+          entry.session,
+          params.question,
+          signal,
+        ),
+      };
+    }),
+  );
+
+  const worktreeParams = z.object({
+    cwd: z.string().refine(isAbsolute, "cwd must be an absolute path"),
+  });
+  const gitFailure = (error: unknown) =>
+    acp.RequestError.invalidRequest(undefined, errorMessage(error));
+  app.onRequest(
+    "_ogma/worktree/list",
+    parser(worktreeParams),
+    guard(async ({ params }) => ({
+      worktrees: await listWorktrees(params.cwd).catch((error) => {
+        throw gitFailure(error);
+      }),
+    })),
+  );
+  app.onRequest(
+    "_ogma/worktree/create",
+    parser(worktreeParams.extend({ name: z.string().min(1).max(100) })),
+    guard(async ({ params }) =>
+      createWorktree(params.cwd, params.name).catch((error) => {
+        throw gitFailure(error);
+      }),
+    ),
   );
 }
