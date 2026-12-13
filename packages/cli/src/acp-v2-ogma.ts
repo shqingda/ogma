@@ -29,7 +29,7 @@ import {
 import { FallbackConfig, ModelRoleConfig } from "@ogma/runtime";
 import { createWorktree, listWorktrees } from "@ogma/runtime/worktree";
 import { promptCompletions } from "./prompt-commands.ts";
-import type { TopSession } from "./acp-v2.ts";
+import type { TopSession } from "./acp-v2-connection.ts";
 
 /** The `_meta` key in `initialize` capabilities that lists the methods. */
 export const OGMA_META = "dev.ogma/extensions";
