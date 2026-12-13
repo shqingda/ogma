@@ -536,3 +536,32 @@ it("counts side questions toward the spend cap", async () => {
   // The reason is in the error's data.
   await expect(ask()).rejects.toMatchObject({ code: -32603 });
 }, 30_000);
+
+it("requires the exact current proposal and prepares execution without sending it", async () => {
+  const c = await connectV2();
+  const { sessionId } = await c.agent.request(acp.methods.agent.session.new, {
+    cwd: c.cwd,
+  });
+  await c.agent.request(acp.methods.agent.session.setConfigOption, {
+    sessionId,
+    configId: "plan",
+    type: "id",
+    value: "on",
+  });
+  const read = () =>
+    c.agent.request<{ plan: { id: string } }>("_ogma/plan/get", { sessionId });
+  await c.turn(sessionId, "[propose]");
+  const first = await read();
+  await c.turn(sessionId, "[propose]");
+  const next = await read();
+  const approve = (planId: string) =>
+    c.agent.request("_ogma/plan/approve", { sessionId, planId });
+  await expect(approve(first.plan.id)).rejects.toThrow(/Plan changed/);
+  expect(await approve(next.plan.id)).toMatchObject({
+    prompt: expect.stringContaining(next.plan.id),
+  });
+  expect(await read()).toMatchObject({
+    active: false,
+    progress: { steps: [{ text: "Check the file", status: "pending" }] },
+  });
+});

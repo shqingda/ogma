@@ -17,6 +17,7 @@ import type {
   AuthPrompt,
 } from "../../../packages/provider/src/types.ts";
 import { errorMessage, sleep } from "../../core/src/util.ts";
+import { planExecutionPrompt } from "../../runtime/src/planning.ts";
 import { changeContent } from "./acp-v2-diff.ts";
 import { loadAgentRoles, MODEL_NAME } from "../../runtime/src/agent-roles.ts";
 import { accountQuota } from "../../provider/src/quota.ts";
@@ -45,6 +46,8 @@ export const OGMA_METHODS = [
   "_ogma/session/fork_points",
   "_ogma/session/fork",
   "_ogma/session/clear_mode",
+  "_ogma/plan/get",
+  "_ogma/plan/approve",
   "_ogma/session/compact",
   "_ogma/context/usage",
   "_ogma/session/steer",
@@ -413,6 +416,32 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       const entry = top(params.sessionId);
       entry.runtime.setSessionPermissionMode(entry.session.id, undefined);
       return { configOptions: await deps.configOptions(entry) };
+    }),
+  );
+
+  app.onRequest(
+    "_ogma/plan/get",
+    parser(sessionParams),
+    guard(async ({ params }) => {
+      const { runtime, session } = top(params.sessionId);
+      await runtime.planning.load(session.id);
+      return {
+        ...runtime.planning.get(session.id),
+        progress: await runtime.planProgress(session.id),
+      };
+    }),
+  );
+  app.onRequest(
+    "_ogma/plan/approve",
+    parser(sessionParams.extend({ planId: z.string().uuid() })),
+    guard(async ({ params, signal }) => {
+      const entry = top(params.sessionId);
+      await settled(entry, signal);
+      const plan = await entry.runtime.approvePlan(entry.session, params.planId);
+      return {
+        prompt: planExecutionPrompt(plan),
+        configOptions: await deps.configOptions(entry),
+      };
     }),
   );
 

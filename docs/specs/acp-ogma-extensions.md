@@ -173,3 +173,8 @@ v2 的 `usage_update` 只带总数；这个方法给出明细。
 | `_ogma/worktree/create` | `{ cwd, name }` | `{ path, branch, created }`：在仓库旁边建 `仓库名-name`，分支 `name` 不存在时从 HEAD 新建 |
 
 `cwd` 不在 git 仓库里或名称不合法时回 `-32600`。要在 worktree 里工作，客户端用返回的 `path` 作为 `cwd` 调 `session/new`。
+
+### 计划审批
+
+- `_ogma/plan/get { sessionId }` 返回 `active`、当前提案 `plan?` 和执行进度 `progress`。步骤状态由模型报告，工具记录和改动计数见 `evidence`。未分配到具体步骤的记录见 `unassigned`。
+- `_ogma/plan/approve { sessionId, planId }` 仅批准空闲会话的当前版本，返回执行提示 `prompt` 与更新后的 `configOptions`。客户端另行发送提示，批准本身不触发执行，也不改变工具权限。

@@ -54,6 +54,7 @@ export default {id:"acp-fixture",apiVersion:1,setup(host){
       if(last.role==="user"){
         const t=last.text;
         if(t.includes("[fail]")) throw Error("fixture failure");
+        if(t==="[propose]") return yield call("submit_plan",{title:"Demo",steps:["Check the file"],validation:"Run tests"});
         if(t.includes("[ask]")) return yield call("ask_user",{questions:[{id:"color",question:"Pick a color",options:["red","blue"]},{id:"name",question:"Your name?"}]});
         const read=/\\[read (\\S+)\\]/.exec(t); if(read) return yield call("read_file",{path:read[1]});
         const tool=/\\[call (\\S+)\\]/.exec(t); if(tool) return yield call(tool[1],{text:"hi"});
