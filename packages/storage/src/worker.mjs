@@ -1532,6 +1532,7 @@ const handlers = {
     db.close();
   },
 };
+// 消息格式见 worker-messages.ts。新增操作时，那里的 StorageMethod 也要加上。
 parentPort.on("message", ({ id, method, args }) => {
   try {
     if (!Object.hasOwn(handlers, method))

@@ -11,6 +11,11 @@ import type {
 } from "@ogma/protocol/contracts";
 import type { Chunk } from "@ogma/tools/indexer";
 import type { Job } from "@ogma/core/jobs";
+import type {
+  StorageMethod,
+  WorkerReply,
+  WorkerRequest,
+} from "./worker-messages.ts";
 import { Worker } from "node:worker_threads";
 import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
@@ -43,6 +48,12 @@ type ToolArtifactPage = {
   after: number;
   hasMore: boolean;
 };
+/**
+ * 会话数据库在主线程的一侧。每个方法发一条消息给 Worker，等它回复。
+ *
+ * Worker 意外退出后不会重启：所有等待者立即失败，之后的调用也直接失败。
+ * 写到一半的操作是否生效无法判断，重启继续写可能重复。
+ */
 export class SQLiteStore implements EventStore {
   private pending = new Map<
     number,
@@ -52,7 +63,8 @@ export class SQLiteStore implements EventStore {
   private failure?: Error;
   private closed = false;
   private constructor(private worker: Worker) {
-    worker.on("message", ({ id, result, error }) => {
+    worker.on("message", ({ id, result, error }: WorkerReply) => {
+      if (id === undefined) return;
       const p = this.pending.get(id);
       this.pending.delete(id);
       if (error) p?.reject(new Error(error));
@@ -82,7 +94,7 @@ export class SQLiteStore implements EventStore {
     return store;
   }
   private request<T>(
-    method: string,
+    method: StorageMethod,
     args: Record<string, unknown> = {},
   ): Promise<T> {
     if (this.failure) return Promise.reject(this.failure);
@@ -92,7 +104,7 @@ export class SQLiteStore implements EventStore {
     const id = ++this.next;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ id, method, args });
+      this.worker.postMessage({ id, method, args } satisfies WorkerRequest);
     });
   }
   /** Appends one model call to the spend ledger kept across restarts. */
@@ -522,7 +534,7 @@ export class SQLiteStore implements EventStore {
     );
   }
   private async cancellableWrite<T>(
-    method: string,
+    method: StorageMethod,
     args: Record<string, unknown>,
     signal?: AbortSignal,
   ) {
