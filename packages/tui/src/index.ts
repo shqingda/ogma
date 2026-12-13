@@ -16,13 +16,10 @@ import {
   ProcessTerminal,
   Text,
   Container,
-  ScrollView,
   VStack,
   matchesKey,
   isKeyRelease,
   getKeybindings,
-  visibleWidth,
-  truncateToWidth,
   type Component,
 } from "./primitives.ts";
 import { ModelPanel } from "./model-panel.ts";
@@ -36,6 +33,10 @@ import { openImage } from "./open-image.ts";
 import { ImagePreview } from "./image-preview.ts";
 import { stashImage } from "./image-stash.ts";
 import { ApprovalPanel } from "./approval-panel.ts";
+import { ApprovalQueue } from "./approval-queue.ts";
+import { MAX_VISIBLE_ITEMS, TranscriptRows } from "./transcript-rows.ts";
+import { ScrollToEnd, TranscriptScroll } from "./transcript-scroll.ts";
+import { workbenchActions } from "./workbench-actions.ts";
 import { defaultTuiPreferences, type TuiPreferences } from "./preferences.ts";
 import { sanitize } from "./text.ts";
 export { sanitize } from "./text.ts";
@@ -50,11 +51,8 @@ import type {
 } from "@ogma/core/types";
 
 import {
-  accent,
   muted,
-  bold,
   error as errorText,
-  selected,
   setColorScheme,
   setTrueColor,
 } from "./theme.ts";
@@ -68,11 +66,6 @@ import {
   type CommandMode,
 } from "./commands.ts";
 const STREAM_PREVIEW_CHARS = 64_000;
-const MAX_VISIBLE_ITEMS = 40;
-/** Tool rows kept across all execution groups, bounding memory in long runs. */
-const MAX_TOOL_ROWS = 200;
-/** User prompts that stay loaded however long the run, newest first. */
-const KEPT_PROMPTS = 3;
 /** Command errors that are advice: shown as a notice, the draft kept. */
 const ADVICE = /^(?:Use |Finish or cancel |Cancel the active run)/;
 import {
@@ -105,88 +98,10 @@ function toolTarget(value: unknown): string {
 const attachmentsNeedQueue =
   "Attachments can't steer a running task. Press Ctrl+X then Enter to queue it; your draft is kept.";
 
-/** The transcript scroll view; it reports when the view leaves or returns to the latest line. */
-class TranscriptScroll extends ScrollView {
-  atEnd = true;
-  /** Content height before rows were inserted above the view; see keepPosition. */
-  private anchor?: number;
-  /** Rows removed above the view while rows were added below; see holdPosition. */
-  private removedAbove?: number;
-  private height = 0;
-  /** Width of the last layout, to measure rows before they are removed. */
-  width = 0;
-  override getContentWidth(width: number): number {
-    this.width = super.getContentWidth(width);
-    return this.width;
-  }
-  /** Rows are added below and `removed` rows above: keep the same lines in view. */
-  holdPosition(removed: number) {
-    this.removedAbove = (this.removedAbove ?? 0) + removed;
-  }
-  constructor(
-    content: Container,
-    private readonly onEndChange: () => void,
-    private readonly onReachTop: () => void = () => {},
-  ) {
-    super(content, { primary: true, follow: "end", scrollbar: "hidden" });
-  }
-  /** Rows are about to be added above the view: keep the same lines in view. */
-  keepPosition() {
-    this.anchor ??= this.height;
-  }
-  override updateLayout(
-    contentHeight: number,
-    viewportHeight: number,
-    requestRender: () => void,
-  ) {
-    const anchor = this.anchor;
-    this.anchor = undefined;
-    const removed = this.removedAbove;
-    this.removedAbove = undefined;
-    const top = this.scrollTop;
-    this.height = contentHeight;
-    super.updateLayout(contentHeight, viewportHeight, requestRender);
-    if (removed !== undefined)
-      // Following the end would skip the rows just added below.
-      this.scrollTo(Math.max(0, top - removed), { disableFollow: true });
-    else if (anchor !== undefined && !this.isFollowingEnd)
-      this.scrollTo(this.scrollTop + contentHeight - anchor, {
-        disableFollow: true,
-      });
-    else if (
-      anchor === undefined &&
-      this.scrollTop === 0 &&
-      contentHeight > viewportHeight
-    )
-      this.onReachTop();
-    if (this.isFollowingEnd === this.atEnd) return;
-    this.atEnd = this.isFollowingEnd;
-    this.onEndChange();
-  }
-}
-
-/**
- * Its own row under the transcript, on the terminal background, while the view
- * is above the latest line (as in Grok Build). A click returns to the end.
- */
-class ScrollToEnd implements Component {
-  constructor(private readonly scroll: ScrollView) {}
-  invalidate() {}
-  render(width: number) {
-    const label = "↓ PageDown";
-    return [
-      " ".repeat(Math.max(0, Math.floor((width - label.length) / 2))) +
-        muted(label),
-    ];
-  }
-  handleMouse(event: { type: string }) {
-    if (event.type === "click") this.scroll.scrollToEnd();
-    return { handled: true };
-  }
-}
-
 export class OgmaView {
-  readonly content = new Container();
+  /** 已加载的消息行。只保留最近一段，其余按需从存储读回。 */
+  private readonly rows = new TranscriptRows();
+  readonly content = this.rows.content;
   readonly scroll = new TranscriptScroll(
     this.content,
     () => {
@@ -264,11 +179,48 @@ export class OgmaView {
   private queuePrefix = false;
   private submitMode: "auto" | "queue" = "auto";
   private inspector = false;
-  private pendingApprovals: Array<{
-    request: PermissionRequest;
-    signal: AbortSignal;
-    resolve: (value: ApprovalAnswer) => void;
-  }> = [];
+  private readonly approvals = new ApprovalQueue({
+    disposed: () => this.disposed,
+    mustWait: () =>
+      !this.visible || (!!this.modelPanel && this.panelYieldsToApproval),
+    canPresent: () => this.visible && !this.modelPanel && !this.disposed,
+    waiting: () => {
+      this.options.onStateChange?.();
+      if (this.panelYieldsToApproval) this.modelController?.abort();
+    },
+    createPanel: (request) =>
+      new ApprovalPanel(
+        request,
+        this.options.cwd,
+        (value) => this.approvals.answer(value),
+        () => this.tui.requestRender(),
+        (width) => this.approvalRows(width),
+      ),
+    opened: (panel) => {
+      this.approvalSlot.addChild(panel);
+      if (this.visible) this.tui.setFocus(panel);
+      this.updateFooter();
+      this.options.onStateChange?.();
+      this.tui.requestRender();
+    },
+    closed: (panel) => {
+      if (this.parkedFocus === panel)
+        this.parkedFocus = this.modelPanel ?? this.editor;
+      this.approvalSlot.clear();
+      if (!this.disposed && this.visible)
+        this.tui.setFocus(this.modelPanel ?? this.editor);
+    },
+    changed: () => this.options.onStateChange?.(),
+    answered: () => {
+      this.updateFooter();
+      this.options.onStateChange?.();
+      if (!this.disposed) this.tui.requestRender();
+    },
+  });
+  /** 正在显示的审批。有它时，其他面板和快捷键都让位。 */
+  private get approval() {
+    return this.approvals.current;
+  }
   get active() {
     return this.visible;
   }
@@ -279,7 +231,7 @@ export class OgmaView {
     return this.runId;
   }
   get attentionCount() {
-    return this.pendingApprovals.length + (this.approval ? 1 : 0);
+    return this.approvals.size;
   }
   removeDraftAttachment(path: string) {
     this.attachments.remove(path);
@@ -296,11 +248,6 @@ export class OgmaView {
   private syncingImages = false;
   private imagePreview?: { component: ImagePreview; hide: () => void };
   private disposed = false;
-  private approval?: {
-    resolve: (value: ApprovalAnswer) => void;
-    cleanup: () => void;
-    panel: ApprovalPanel;
-  };
   private unsubscribe?: () => void;
   private removeInput: () => void;
   private detail = false;
@@ -313,7 +260,7 @@ export class OgmaView {
   private released = false;
   private pendingMessages = false;
   private welcome?: Text;
-  private tools = new Map<string, MessageComponent>();
+  private readonly tools = this.rows.tools;
   private activeTools = new Map<string, string>();
   private toolTargets = new Map<string, string>();
   private removeScheme?: () => void;
@@ -1105,7 +1052,7 @@ export class OgmaView {
       this.parkedFocus = this.tui.getFocusedComponent() ?? undefined;
     this.visible = active;
     if (active) {
-      this.presentApproval();
+      this.approvals.presentNext();
       this.tui.setFocus(
         this.approval?.panel ??
           this.modelPanel ??
@@ -1172,117 +1119,46 @@ export class OgmaView {
       ...workspaceTabs.filter((tab) => !!this.workspaceSources[tab]),
     ]);
     this.actions.set(
-      [
-        ...workspaceTabs
-          .filter((tab) => tab === "Conversation" || this.workspaceSources[tab])
-          .map((tab) => ({
-            id: `view.${tab}`,
-            title: `Show ${tab.toLowerCase()}`,
-            run: () => this.selectWorkspace(tab),
-          })),
-        {
-          id: "sessions",
-          title: "Switch session",
-          shortcut: "Ctrl+O",
-          run: () => this.command("/sessions"),
+      workbenchActions({
+        tabs: workspaceTabs.filter(
+          (tab) => tab === "Conversation" || !!this.workspaceSources[tab],
+        ),
+        available: this.options.availableActions,
+        showTab: (tab) => this.selectWorkspace(tab),
+        command: (text) => this.command(text),
+        inspect: () => this.inspectMessages(this.loadedMessages()),
+        draft: () => this.editor.getExpandedText(),
+        queueDraft: () => {
+          this.submitMode = "queue";
+          this.editor.onSubmit?.(this.editor.getExpandedText());
         },
-        { id: "new", title: "New session", run: () => this.command("/new") },
-        {
-          id: "close",
-          title: "Close this session view",
-          description: "Running work remains monitored",
-          run: () => this.command("/close"),
+        stopBlocked: () =>
+          !this.busy
+            ? "No run is active"
+            : this.viewStatus.connection !== "connected"
+              ? "Disconnected or synchronizing"
+              : this.options.onCancelRun && !this.runId
+                ? "Run identity is unknown; wait for synchronization"
+                : undefined,
+        stop: async () => {
+          if (this.runId && this.options.onCancelRun)
+            await this.options.onCancelRun(this.runId);
+          else this.backend?.cancel();
         },
-        {
-          id: "model",
-          title: "Models and provider accounts",
-          run: () => this.command("/model"),
-        },
-        {
-          id: "settings",
-          title: "Settings",
-          run: () => this.command("/settings"),
-        },
-        {
-          id: "permissions",
-          title: "Review permissions",
-          run: () => this.command("/permissions"),
-        },
-        {
-          id: "search",
-          title: "Search this conversation",
-          run: () => this.command("/search"),
-        },
-        {
-          id: "inspect",
-          title: "Inspect messages and execution results",
-          run: () => this.inspectMessages(this.loadedMessages()),
-        },
-        {
-          id: "queue",
-          title: "Queue draft for later",
-          shortcut: "Ctrl+X Enter",
-          enabled: () =>
-            !!this.editor.getExpandedText().trim() || "The draft is empty",
-          run: () => {
-            this.submitMode = "queue";
-            this.editor.onSubmit?.(this.editor.getExpandedText());
-          },
-        },
-        {
-          id: "stop",
-          title: "Stop current run",
-          shortcut: "Ctrl+C",
-          enabled: () =>
-            !this.busy
-              ? "No run is active"
-              : this.viewStatus.connection !== "connected"
-                ? "Disconnected or synchronizing"
-                : this.options.onCancelRun && !this.runId
-                  ? "Run identity is unknown; wait for synchronization"
-                  : true,
-          run: async () => {
-            if (this.runId && this.options.onCancelRun)
-              await this.options.onCancelRun(this.runId);
-            else this.backend?.cancel();
-          },
-        },
-        {
-          id: "latest",
-          title: "Return to latest messages",
-          run: () => {
-            this.selectWorkspace("Conversation");
-            this.scroll.scrollToEnd();
-            this.pendingMessages = false;
-            this.updateHistoryHint();
-            if (this.history.hasNewer) void this.loadHistory("latest");
-          },
-        },
-        {
-          id: "older",
-          title: "Read earlier messages",
-          run: () => this.loadHistory("older"),
-        },
-        {
-          id: "export",
-          title: "Export conversation",
-          run: () => this.command("/export"),
-        },
-        {
-          // The keyboard path to what a click on [Image #N] opens.
-          id: "image",
-          title: "Preview an attached image",
-          enabled: () => this.imageChips.length > 0 || "The draft has no image",
-          run: () => this.chooseImagePreview(),
-        },
-      ].filter(
-        (action) =>
-          action.id.startsWith("view.") ||
-          !this.options.availableActions ||
-          this.options.availableActions.includes(action.id),
-      ),
+        latest: () => this.returnToLatest(),
+        older: () => this.loadHistory("older"),
+        hasImage: () => this.imageChips.length > 0,
+        previewImage: () => this.chooseImagePreview(),
+      }),
     );
     if (reopen) this.selectWorkspace(this.frame.tab);
+  }
+  private returnToLatest() {
+    this.selectWorkspace("Conversation");
+    this.scroll.scrollToEnd();
+    this.pendingMessages = false;
+    this.updateHistoryHint();
+    if (this.history.hasNewer) void this.loadHistory("latest");
   }
   selectWorkspace(tab: WorkspaceTab) {
     if (tab !== "Conversation" && !this.workspaceSources[tab]) return;
@@ -1513,7 +1389,7 @@ export class OgmaView {
       controller.abort();
       if (this.visible)
         this.tui.setFocus(this.approval?.panel ?? previousFocus ?? this.editor);
-      this.presentApproval();
+      this.approvals.presentNext();
       this.updateFooter();
       this.tui.requestRender();
     };
@@ -1559,7 +1435,7 @@ export class OgmaView {
   }
   bind(backend: AgentBackend) {
     this.unsubscribe?.();
-    this.answer(false);
+    this.approvals.answer(false);
     this.backend = backend;
     this.busy = false;
     this.phase = "Ready";
@@ -1655,13 +1531,9 @@ export class OgmaView {
   setModel(model: string) {
     this.setStatus({ model });
   }
-  /** Storage order of the message being shown from history, if any. */
-  private showingSeq?: number;
-  private readonly seqOf = new WeakMap<Component, number>();
   private append(component: Component) {
     if (this.disposed) return;
-    if (this.showingSeq !== undefined)
-      this.seqOf.set(component, this.showingSeq);
+    this.rows.remember(component);
     if (component instanceof MessageComponent && this.welcome) {
       this.content.removeChild(this.welcome);
       this.welcome = undefined;
@@ -1684,50 +1556,9 @@ export class OgmaView {
       (group as ExecutionGroup).add(component);
       if (this.detail) (group as ExecutionGroup).setDetails(true);
     } else this.content.addChild(component);
-    // A run of tool calls is one row, so a long task keeps its prompt in
-    // reach. The recent prompts themselves are never trimmed: the oldest other
-    // rows go first, so the transcript stays bounded on a long run.
-    const kept = this.recentPrompts();
-    let toolCount = this.content.children.reduce(
-      (n, item) =>
-        n + (item instanceof ExecutionGroup ? item.messages.length : 0),
-      0,
-    );
-    while (
-      this.content.children.length > MAX_VISIBLE_ITEMS + kept.size ||
-      toolCount > MAX_TOOL_ROWS
-    ) {
-      const removed = this.content.children.find((item) => !kept.has(item));
-      if (!removed) break;
-      const group = removed instanceof ExecutionGroup ? removed : undefined;
-      if (group && toolCount > MAX_TOOL_ROWS && group.messages.length > 1) {
-        const message = group.messages.shift();
-        toolCount--;
-        for (const [id, component] of this.tools)
-          if (component === message) this.tools.delete(id);
-      } else {
-        this.content.removeChild(removed);
-        toolCount -= group?.messages.length ?? 0;
-        const gone = new Set<unknown>(group ? group.messages : [removed]);
-        for (const [id, component] of this.tools)
-          if (gone.has(component)) this.tools.delete(id);
-      }
-      this.history.hasOlder = true;
-    }
+    if (this.rows.trim()) this.history.hasOlder = true;
     this.updateHistoryHint();
     this.tui.requestRender();
-  }
-  /** The last KEPT_PROMPTS user prompts in the transcript. */
-  private recentPrompts() {
-    const prompts = new Set<unknown>();
-    const children = this.content.children;
-    for (let i = children.length - 1; i >= 0; i--) {
-      const item = children[i];
-      if (item instanceof MessageComponent && item.role === "user")
-        prompts.add(item);
-      if (prompts.size === KEPT_PROMPTS) break;
-    }
-    return prompts;
   }
   notice(text: string) {
     this.append(new Text(muted(sanitize(text.slice(0, 4000))), 3, 1));
@@ -1833,7 +1664,7 @@ export class OgmaView {
     this.historyLoading = true;
     this.updateHistoryHint();
     try {
-      const before = this.shownSeq("first");
+      const before = this.rows.shownSeq("first");
       const page = await (before === undefined
         ? this.options.onHistory("older")
         : this.options.onHistory("older", before));
@@ -1848,24 +1679,8 @@ export class OgmaView {
       for (const item of kept)
         if (item !== welcome) this.content.addChild(item);
       for (const [id, component] of keptTools) this.tools.set(id, component);
-      let trimmed = false;
-      const count = () =>
-        this.content.children.reduce(
-          (n, item) =>
-            n + (item instanceof ExecutionGroup ? item.messages.length : 1),
-          0,
-        );
       // A running reply stays loaded: nothing newer is dropped while busy.
-      while (!this.busy && count() > MAX_VISIBLE_ITEMS) {
-        const last = this.content.children.at(-1)!;
-        const message =
-          last instanceof ExecutionGroup ? last.messages.pop() : last;
-        if (!(last instanceof ExecutionGroup) || !last.messages.length)
-          this.content.removeChild(last);
-        for (const [id, component] of this.tools)
-          if (component === message) this.tools.delete(id);
-        trimmed = true;
-      }
+      const trimmed = !this.busy && this.rows.dropNewest();
       this.history = {
         hasOlder: page.hasOlder,
         hasNewer: this.history.hasNewer || trimmed,
@@ -1889,23 +1704,11 @@ export class OgmaView {
     const start = Math.max(0, messages.length + from);
     try {
       for (let i = start; i < messages.length; i++) {
-        this.showingSeq = seqs?.[i];
+        this.rows.showingSeq = seqs?.[i];
         this.showMessage(messages[i]!);
       }
     } finally {
-      this.showingSeq = undefined;
-    }
-  }
-
-  /** The storage order of the oldest or newest message shown from history. */
-  private shownSeq(end: "first" | "last") {
-    const rows = this.content.children.flatMap((item) =>
-      item instanceof ExecutionGroup ? [item, ...item.messages] : [item],
-    );
-    if (end === "last") rows.reverse();
-    for (const row of rows) {
-      const seq = this.seqOf.get(row);
-      if (seq !== undefined) return seq;
+      this.rows.showingSeq = undefined;
     }
   }
 
@@ -1921,7 +1724,7 @@ export class OgmaView {
       !this.options.onHistory
     )
       return;
-    const after = this.shownSeq("last");
+    const after = this.rows.shownSeq("last");
     // Without a position, the page after an unknown point is the latest one.
     if (after === undefined) return this.loadHistory("latest");
     this.historyLoading = true;
@@ -1932,38 +1735,10 @@ export class OgmaView {
       // Rows can go above the view twice: append keeps recent rows bounded,
       // and this keeps MAX_VISIBLE_ITEMS. Measure both to hold the position.
       const width = this.scroll.width || 80;
-      const before = [...this.content.children];
-      const heights = new Map(
-        before.map((row) => [row, row.render(width).length]),
-      );
+      const measure = this.rows.measureAbove(width);
       this.showPage(page.messages, page.seqs, -MAX_VISIBLE_ITEMS / 2);
-      const count = () =>
-        this.content.children.reduce(
-          (n, item) =>
-            n + (item instanceof ExecutionGroup ? item.messages.length : 1),
-          0,
-        );
-      while (count() > MAX_VISIBLE_ITEMS) {
-        const first = this.content.children[0]!;
-        this.content.removeChild(first);
-        const messages =
-          first instanceof ExecutionGroup
-            ? [first, ...first.messages]
-            : [first];
-        for (const [id, component] of this.tools)
-          if (messages.includes(component)) this.tools.delete(id);
-      }
-      const still = new Set(this.content.children);
-      let removed = 0;
-      let trimmed = false;
-      before.forEach((row, i) => {
-        const height = heights.get(row)!;
-        if (!still.has(row)) {
-          removed += height;
-          trimmed = true;
-        } else if (i < before.length - 1)
-          removed += Math.max(0, height - row.render(width).length);
-      });
+      this.rows.dropOldest();
+      const { removed, trimmed } = measure();
       this.history = {
         hasOlder: this.history.hasOlder || trimmed,
         hasNewer: page.hasNewer,
@@ -2616,96 +2391,20 @@ export class OgmaView {
   ): Promise<ApprovalAnswer> {
     if (signal.aborted || this.disposed) return Promise.resolve(false);
     this.ring();
-    return this.openApproval(request, signal);
+    return this.approvals.open(request, signal);
   }
-  private openApproval(
-    request: PermissionRequest,
-    signal: AbortSignal,
-  ): Promise<ApprovalAnswer> {
-    if (signal.aborted || this.disposed) return Promise.resolve(false);
-    if (
-      !this.visible ||
-      this.approval ||
-      (this.modelPanel && this.panelYieldsToApproval)
-    ) {
-      return new Promise((resolve) => {
-        const pending = { request, signal, resolve };
-        this.pendingApprovals.push(pending);
-        signal.addEventListener(
-          "abort",
-          () => {
-            const index = this.pendingApprovals.indexOf(pending);
-            if (index >= 0) {
-              this.pendingApprovals.splice(index, 1);
-              resolve(false);
-              this.options.onStateChange?.();
-            }
-          },
-          { once: true },
-        );
-        this.options.onStateChange?.();
-        if (this.panelYieldsToApproval) this.modelController?.abort();
-      });
-    }
-    return new Promise((resolve) => {
-      const abort = () => this.answer(false);
-      signal.addEventListener("abort", abort, { once: true });
-      const panel = new ApprovalPanel(
-        request,
-        this.options.cwd,
-        (value) => this.answer(value),
-        () => this.tui.requestRender(),
-        (width) =>
-          Math.max(
-            0,
-            this.tui.terminal.rows -
-              this.header.render(width).length -
-              this.historyHint.render(width).length -
-              (this.tui.terminal.rows < 18
-                ? 0
-                : this.editor.render(width).length) -
-              Math.min(2, this.inputError.render(width).length) -
-              this.footer.render(width).length -
-              1,
-          ),
-      );
-      this.approval = {
-        resolve,
-        cleanup: () => signal.removeEventListener("abort", abort),
-        panel,
-      };
-      this.approvalSlot.addChild(panel);
-      if (this.visible) this.tui.setFocus(panel);
-      this.updateFooter();
-      this.options.onStateChange?.();
-      this.tui.requestRender();
-    });
-  }
-  private presentApproval() {
-    if (!this.visible || this.approval || this.modelPanel || this.disposed)
-      return;
-    const pending = this.pendingApprovals.shift();
-    if (pending)
-      void this.openApproval(pending.request, pending.signal).then(
-        pending.resolve,
-      );
-  }
-  private answer(value: ApprovalAnswer) {
-    const approval = this.approval;
-    this.approval = undefined;
-    if (approval) {
-      if (this.parkedFocus === approval.panel)
-        this.parkedFocus = this.modelPanel ?? this.editor;
-      this.approvalSlot.clear();
-      if (!this.disposed && this.visible)
-        this.tui.setFocus(this.modelPanel ?? this.editor);
-      approval.cleanup();
-      approval.resolve(value);
-    }
-    this.presentApproval();
-    this.updateFooter();
-    this.options.onStateChange?.();
-    if (!this.disposed) this.tui.requestRender();
+  /** 审批面板最多能占几行：整屏减去仍要显示的部分。 */
+  private approvalRows(width: number) {
+    return Math.max(
+      0,
+      this.tui.terminal.rows -
+        this.header.render(width).length -
+        this.historyHint.render(width).length -
+        (this.tui.terminal.rows < 18 ? 0 : this.editor.render(width).length) -
+        Math.min(2, this.inputError.render(width).length) -
+        this.footer.render(width).length -
+        1,
+    );
   }
   dispose() {
     if (this.idleWarm) clearTimeout(this.idleWarm);
@@ -2717,13 +2416,12 @@ export class OgmaView {
     this.removeScheme?.();
     if (this.disposed) return;
     this.disposed = true;
-    for (const pending of this.pendingApprovals.splice(0))
-      pending.resolve(false);
+    this.approvals.rejectWaiting();
     for (const page of this.pages.values()) page.dispose();
     this.editor.dispose();
     this.removeInput();
     this.unsubscribe?.();
-    this.answer(false);
+    this.approvals.answer(false);
     this.content.clear();
     this.tools.clear();
     this.toolTargets.clear();

@@ -6,7 +6,6 @@ import {
   visibleWidth,
   type Component,
   type TUI,
-  type TuiMouseEvent,
 } from "./primitives.ts";
 import { accent, bold, muted, neutralSelected as selected } from "./theme.ts";
 import { sanitize } from "./text.ts";
@@ -28,7 +27,7 @@ export type WorkspaceSession = {
   attention?: number;
   current?: boolean;
 };
-type WorkbenchAction = {
+export type WorkbenchAction = {
   id: string;
   title: string;
   description?: string;

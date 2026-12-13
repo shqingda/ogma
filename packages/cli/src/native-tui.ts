@@ -216,14 +216,10 @@ export async function nativeTui(
       }
     },
   );
-  const { matchesKey } = await import("@ogma/tui/primitives");
-  removeWorkspaceInput = tui.addInputListener((data) => {
-    if (workspace.switching && matchesKey(data, "ctrl+d")) {
-      exit();
-      return { consume: true };
-    }
-    return undefined;
-  });
+  const { exitWhileSwitching } = await import("./tui-startup.ts");
+  removeWorkspaceInput = tui.addInputListener(
+    exitWhileSwitching(workspace, exit),
+  );
   async function createSession(id: string): Promise<WorkspaceHandle> {
     const runtime = await runtimeFor(id);
     handleRuntimes.set(id, runtime);
@@ -872,15 +868,8 @@ export async function nativeTui(
           }
           case "init":
           case "review": {
-            const { initPrompt, reviewPrompt, checkGitRef } =
-              await import("@ogma/tui/work-prompts");
-            const base = arg.trim();
-            if (command === "init" && base) throw Error("Use /init");
-            await agent.prompt(
-              command === "init"
-                ? initPrompt()
-                : reviewPrompt(base ? checkGitRef(base) : undefined),
-            );
+            const { workPrompt } = await import("@ogma/tui/work-prompts");
+            await agent.prompt(workPrompt(command, arg));
             return;
           }
           case "compact":
@@ -1151,13 +1140,13 @@ export async function nativeTui(
   try {
     await workspace.open(initialSession.id);
     if (exiting) return;
-    const { ripgrepNotice } = await import("./requirements.ts");
-    const missing = await ripgrepNotice();
-    if (missing) workspace.current?.view.notice(missing);
-    const { promptCompletions } = await import("./prompt-commands.ts");
-    const { notice } = await promptCompletions(options.home, options.cwd);
-    if (notice) workspace.current?.view.notice(notice);
-    if (keyNotice) workspace.current?.view.notice(keyNotice);
+    const { startupNotices } = await import("./tui-startup.ts");
+    for (const text of await startupNotices(
+      options.home,
+      options.cwd,
+      keyNotice,
+    ))
+      workspace.current?.view.notice(text);
     process.once("SIGTERM", exit);
     process.once("SIGHUP", exit);
     runtime.startJobs();

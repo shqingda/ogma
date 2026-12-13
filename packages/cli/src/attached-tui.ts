@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { SessionWorkspace, type WorkspaceHandle } from "./session-workspace.ts";
 import { attachedBackgroundSettled } from "./session-monitor.ts";
+import { savedClientIds, type SavedWorkspace } from "./saved-workspace.ts";
 import { parseManualCommand } from "@ogma/tui/manual-command";
 import type { AttachedWorkflows } from "./attached-workflows.ts";
 import { openPluginExecution } from "@ogma/tui/plugin-execution";
@@ -55,45 +56,13 @@ export async function attachTui(options: AttachOptions) {
     await transport.close();
     throw error;
   });
-  type SavedWorkspace = {
-    sessions?: Array<{ id: string; clientId: string }>;
-    open?: string[];
-    selected?: string;
-  };
   const saved = (await workspaceFiles.workspace().catch(async (error) => {
     await transport.close();
     throw error;
   })) as SavedWorkspace | null;
-  const known = new Map<string, string>();
+  let known: Map<string, string>;
   try {
-    if (
-      saved !== null &&
-      (typeof saved !== "object" ||
-        Array.isArray(saved) ||
-        (saved.sessions !== undefined && !Array.isArray(saved.sessions)) ||
-        (saved.open !== undefined &&
-          (!Array.isArray(saved.open) ||
-            saved.open.length > 8 ||
-            saved.open.some((id) => typeof id !== "string"))) ||
-        (saved.selected !== undefined && typeof saved.selected !== "string"))
-    )
-      throw Error("Invalid saved workspace");
-    const scopes = new Set<string>();
-    for (const entry of saved?.sessions ?? []) {
-      if (
-        known.size >= 1024 ||
-        typeof entry?.id !== "string" ||
-        !entry.id ||
-        entry.id.length > 128 ||
-        typeof entry.clientId !== "string" ||
-        !/^[A-Za-z0-9_-]{1,64}$/.test(entry.clientId) ||
-        known.has(entry.id) ||
-        scopes.has(entry.clientId)
-      )
-        throw Error("Invalid saved workspace sessions");
-      known.set(entry.id, entry.clientId);
-      scopes.add(entry.clientId);
-    }
+    known = savedClientIds(saved);
   } catch (error) {
     await transport.close();
     throw error;
@@ -236,14 +205,10 @@ export async function attachTui(options: AttachOptions) {
       (workspace.current as AttachedHandle | undefined)?.refreshWorkflow();
     },
   );
-  const { matchesKey } = await import("@ogma/tui/primitives");
-  removeWorkspaceInput = tui.addInputListener((data) => {
-    if (workspace.switching && matchesKey(data, "ctrl+d")) {
-      leave();
-      return { consume: true };
-    }
-    return undefined;
-  });
+  const { exitWhileSwitching } = await import("./tui-startup.ts");
+  removeWorkspaceInput = tui.addInputListener(
+    exitWhileSwitching(workspace, leave),
+  );
   try {
     const primary = await workspace.open("__initial");
     for (const id of (workspacePreferences.resumeOnStart
@@ -274,16 +239,13 @@ export async function attachTui(options: AttachOptions) {
     )
       await open(saved.selected);
     if (exiting) return;
-    const { ripgrepNotice } = await import("./requirements.ts");
-    const missing = await ripgrepNotice();
-    if (missing) workspace.current?.view.notice(missing);
-    const { promptCompletions } = await import("./prompt-commands.ts");
-    const { notice } = await promptCompletions(
+    const { startupNotices } = await import("./tui-startup.ts");
+    for (const text of await startupNotices(
       transport.endpoint.home,
       transport.endpoint.cwd,
-    );
-    if (notice) workspace.current?.view.notice(notice);
-    if (keyNotice) workspace.current?.view.notice(keyNotice);
+      keyNotice,
+    ))
+      workspace.current?.view.notice(text);
     process.once("SIGTERM", leave);
     process.once("SIGHUP", leave);
     tui.start();
@@ -1013,15 +975,9 @@ async function createAttachedSession(
           return;
         case "/init":
         case "/review": {
-          const { initPrompt, reviewPrompt, checkGitRef } =
-            await import("@ogma/tui/work-prompts");
-          const base = rest.trim();
-          if (command === "/init" && base) throw Error("Use /init");
+          const { workPrompt } = await import("@ogma/tui/work-prompts");
           await client.request("prompt", {
-            text:
-              command === "/init"
-                ? initPrompt()
-                : reviewPrompt(base ? checkGitRef(base) : undefined),
+            text: workPrompt(command === "/init" ? "init" : "review", rest),
           });
           return;
         }

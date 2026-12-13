@@ -38,3 +38,12 @@ export function reviewPrompt(base?: string) {
     "If there are no changes, say so. If you find nothing wrong, say so and say what you checked.",
   ].join("\n");
 }
+
+/** `/init` 或 `/review` 及其参数对应的提示词。 */
+export function workPrompt(command: "init" | "review", arg: string) {
+  const base = arg.trim();
+  if (command === "init" && base) throw Error("Use /init");
+  return command === "init"
+    ? initPrompt()
+    : reviewPrompt(base ? checkGitRef(base) : undefined);
+}
