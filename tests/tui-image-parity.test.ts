@@ -1,7 +1,6 @@
 // Ogma's terminal capabilities and image encoding against pi-tui 1.5.2's:
 // the same environments, images, sizes and lines must give the same results.
-import { homedir } from "node:os";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
 const pi = await piTui("dist/terminal-image.js");
 import * as own from "../packages/tui/src/terminal/image.ts";
@@ -147,6 +146,16 @@ afterAll(() => {
   own.resetCapabilitiesCache();
 });
 
+/**
+ * 录制 pi-tui 输出时的家目录。录制不能重做，里面的路径就是这台电脑的，
+ * 所以回放时也要用它，否则换个用户名就会失败。
+ */
+const RECORDED_HOME = vi.hoisted(() => "/Users/shqingda");
+vi.mock("node:os", async (original) => ({
+  ...(await original<typeof import("node:os")>()),
+  homedir: () => RECORDED_HOME,
+}));
+
 describe("terminal image", () => {
   it("detects the same capabilities", () => {
     for (const env of ENVIRONMENTS)
@@ -283,7 +292,7 @@ describe("terminal image", () => {
   });
 
   it("writes the same fallback text", () => {
-    const home = homedir();
+    const home = RECORDED_HOME;
     for (const hyperlinks of [false, true]) {
       const caps = { images: null, trueColor: true, hyperlinks };
       pi.setCapabilities(caps);
