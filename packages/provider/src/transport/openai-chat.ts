@@ -37,13 +37,7 @@ import {
   type TransportModel,
 } from "./shared.ts";
 
-export {
-  clampThinkingLevel,
-  estimateInputTokens,
-  parseToolArguments,
-  simpleOptions,
-  supportedThinkingLevels,
-} from "./shared.ts";
+export { simpleOptions } from "./shared.ts";
 import {
   AbortedError,
   formatProviderError,

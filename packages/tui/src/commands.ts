@@ -364,8 +364,6 @@ export const commandSpecs = [
   },
 ] as const satisfies readonly CommandSpec[];
 
-export type CommandName = (typeof commandSpecs)[number]["name"];
-
 const specsFor = (mode: CommandMode) =>
   commandSpecs.filter((spec) =>
     (spec.modes as readonly CommandMode[]).includes(mode),

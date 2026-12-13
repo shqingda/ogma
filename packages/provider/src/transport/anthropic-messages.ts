@@ -789,12 +789,6 @@ function setThreadState(sessionId: string, state: ThreadState) {
   }
 }
 
-/** Forgets a session's thread, or every session's. */
-export function clearThreadState(sessionId?: string) {
-  if (sessionId === undefined) threadStates.clear();
-  else threadStates.delete(sessionId);
-}
-
 /**
  * Hash of what a `continue` builds on: the fixed request settings and the
  * messages the server holds, normalized so equivalent messages hash alike

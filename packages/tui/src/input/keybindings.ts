@@ -32,10 +32,16 @@ export const TUI_KEYBINDINGS = {
     ["alt+right", "ctrl+right", "alt+f"],
     "Move cursor word right",
   ),
-  "tui.editor.cursorLineStart": binding(["home", "ctrl+a"], "Move to line start"),
+  "tui.editor.cursorLineStart": binding(
+    ["home", "ctrl+a"],
+    "Move to line start",
+  ),
   "tui.editor.cursorLineEnd": binding(["end", "ctrl+e"], "Move to line end"),
   "tui.editor.jumpForward": binding("ctrl+]", "Jump forward to character"),
-  "tui.editor.jumpBackward": binding("ctrl+alt+]", "Jump backward to character"),
+  "tui.editor.jumpBackward": binding(
+    "ctrl+alt+]",
+    "Jump backward to character",
+  ),
   "tui.editor.pageUp": binding(["pageUp", "ctrl+pageUp"], "Page up"),
   "tui.editor.pageDown": binding(["pageDown", "ctrl+pageDown"], "Page down"),
   "tui.editor.deleteCharBackward": binding(
@@ -71,7 +77,10 @@ export const TUI_KEYBINDINGS = {
   "tui.select.cancel": binding(["escape", "ctrl+c"], "Cancel selection"),
   // These shadow the unmodified editor bindings on the alternate screen.
   "tui.altScreen.pageUp": binding("pageUp", "Scroll viewport up one page"),
-  "tui.altScreen.pageDown": binding("pageDown", "Scroll viewport down one page"),
+  "tui.altScreen.pageDown": binding(
+    "pageDown",
+    "Scroll viewport down one page",
+  ),
   "tui.altScreen.halfPageUp": binding([], "Scroll viewport up half a page"),
   "tui.altScreen.halfPageDown": binding([], "Scroll viewport down half a page"),
   "tui.altScreen.lineUp": binding([], "Scroll viewport up one line"),
@@ -101,7 +110,6 @@ export const TUI_KEYBINDINGS = {
   "tui.altScreen.bottom": binding("ctrl+end", "Scroll viewport to bottom"),
 } satisfies Record<string, KeybindingDefinition>;
 
-export type Keybinding = keyof typeof TUI_KEYBINDINGS;
 export type KeybindingsConfig = Partial<Record<string, string | string[]>>;
 
 /** The keys in order, each once. */
