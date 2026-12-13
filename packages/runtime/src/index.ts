@@ -72,6 +72,7 @@ import {
   findRepositoryRoot,
   loadInstructions,
   readGitBranch,
+  type ClientSkills,
   type Resources,
 } from "@ogma/tools";
 import {
@@ -255,7 +256,9 @@ export class Runtime {
       AbortSignal.any([this.lifecycle.signal, AbortSignal.timeout(180_000)]),
     ).request(request as import("./market.ts").MarketRequest);
   }
-  async reloadResources() {
+  /** 客户端上次给的技能设置。没给过时只加载 Ogma 自己找到的技能。 */
+  private clientSkills?: ClientSkills;
+  async reloadResources(clientSkills = this.clientSkills) {
     this.resourcesIdle();
     const config = JSON.parse(
       await readResourceConfigText(this.options.home!, this.lifecycle.signal),
@@ -268,9 +271,11 @@ export class Runtime {
       },
       installedSkillDirectories(this.options.home!, config),
       this.options.home,
+      clientSkills,
     );
     const branch = await repositoryBranch(this.options.cwd);
     this.resourcesIdle();
+    this.clientSkills = clientSkills;
     this.instructions = instructions;
     this.gitBranch = branch;
     this.resources.skills = resources.skills;

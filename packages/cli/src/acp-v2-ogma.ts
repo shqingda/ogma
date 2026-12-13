@@ -8,24 +8,15 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import * as z from "zod";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
-import type {
-  Runtime,
-  RuntimeOptions,
-} from "@ogma/runtime";
-import type {
-  AuthEvent,
-  AuthPrompt,
-} from "@ogma/provider/types";
+import type { Runtime, RuntimeOptions } from "@ogma/runtime";
+import type { AuthEvent, AuthPrompt } from "@ogma/provider/types";
 import { errorMessage, sleep } from "@ogma/core/util";
 import { planExecutionPrompt } from "@ogma/runtime/planning";
 import { changeContent } from "./acp-v2-diff.ts";
 import { loadAgentRoles, MODEL_NAME } from "@ogma/runtime/agent-roles";
 import { accountQuota } from "@ogma/provider/quota";
 import { ACCOUNT_LABEL } from "@ogma/provider/credentials";
-import {
-  readConfigFile,
-  updateConfigFile,
-} from "@ogma/runtime/config-file";
+import { readConfigFile, updateConfigFile } from "@ogma/runtime/config-file";
 import { FallbackConfig, ModelRoleConfig } from "@ogma/runtime";
 import { createWorktree, listWorktrees } from "@ogma/runtime/worktree";
 import { promptCompletions } from "./prompt-commands.ts";
@@ -437,7 +428,10 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     guard(async ({ params, signal }) => {
       const entry = top(params.sessionId);
       await settled(entry, signal);
-      const plan = await entry.runtime.approvePlan(entry.session, params.planId);
+      const plan = await entry.runtime.approvePlan(
+        entry.session,
+        params.planId,
+      );
       return {
         prompt: planExecutionPrompt(plan),
         configOptions: await deps.configOptions(entry),
@@ -556,11 +550,24 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     }),
   );
 
-  const resourceParams = parser(
-    z.object({
-      cwd: z
-        .string()
-        .refine(isAbsolute, "cwd must be an absolute path")
+  const resourceFields = z.object({
+    cwd: z
+      .string()
+      .refine(isAbsolute, "cwd must be an absolute path")
+      .optional(),
+  });
+  const resourceParams = parser(resourceFields);
+  const reloadParams = parser(
+    resourceFields.extend({
+      skills: z
+        .object({
+          directories: z
+            .array(
+              z.string().refine(isAbsolute, "directories must be absolute"),
+            )
+            .max(100),
+          disabled: z.array(z.string().min(1)).max(1000),
+        })
         .optional(),
     }),
   );
@@ -609,10 +616,10 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
 
   app.onRequest(
     "_ogma/resources/reload",
-    resourceParams,
+    reloadParams,
     guard(async ({ params }) => {
       const runtime = await deps.runtimeFor(params.cwd ?? deps.options.cwd);
-      await runtime.reloadResources();
+      await runtime.reloadResources(params.skills);
       return {};
     }),
   );

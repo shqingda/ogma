@@ -205,6 +205,52 @@ it("lists skills, roles, prompt templates, hooks and MCP servers", async () => {
   ).rejects.toMatchObject({ code: -32602 });
 }, 30_000);
 
+it("loads the skills a client manages and leaves out the disabled ones", async () => {
+  const place = await fixtureHome();
+  const skill = async (folder: string, name: string, description: string) => {
+    const directory = join(folder, name);
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, "SKILL.md"),
+      `---\nname: ${name}\ndescription: ${description}\n---\n`,
+    );
+    return directory;
+  };
+  const found = join(place.cwd, ".agents/skills");
+  await skill(found, "keep", "found");
+  await skill(found, "both", "found");
+  await skill(found, "off", "found");
+  const directories = [
+    await skill(join(place.home, "managed"), "both", "managed"),
+    await skill(join(place.home, "managed"), "extra", "managed"),
+  ];
+  const c = await connectV2({ where: place });
+  const listed = async () => {
+    const { skills } = await c.agent.request<{
+      skills: { name: string; description: string }[];
+    }>("_ogma/resources/list", { cwd: place.cwd });
+    const names = ["keep", "both", "off", "extra"];
+    return skills
+      .filter((s) => names.includes(s.name))
+      .map((s) => `${s.name}: ${s.description}`)
+      .sort();
+  };
+  const reload = (params: object) =>
+    c.agent.request("_ogma/resources/reload", { cwd: place.cwd, ...params });
+  expect(await listed()).toEqual(["both: found", "keep: found", "off: found"]);
+  await reload({ skills: { directories, disabled: ["off"] } });
+  const managed = ["both: managed", "extra: managed", "keep: found"];
+  expect(await listed()).toEqual(managed);
+  // Reloading without them keeps what the client set.
+  await reload({});
+  expect(await listed()).toEqual(managed);
+  await reload({ skills: { directories: [], disabled: [] } });
+  expect(await listed()).toEqual(["both: found", "keep: found", "off: found"]);
+  await expect(
+    reload({ skills: { directories: ["relative"], disabled: [] } }),
+  ).rejects.toMatchObject({ code: -32602 });
+}, 30_000);
+
 it("lists other accounts and checks their labels", async () => {
   const c = await connectV2();
   const listed = await c.agent.request<{ accounts: unknown[] }>(

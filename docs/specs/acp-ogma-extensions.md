@@ -71,12 +71,12 @@
 
 账号是 Ogma 数据目录的全局状态，不属于某个会话。
 
-| 方法                    | 参数                                                     | 结果                                                                                                                                                                                                |
-| ----------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `_ogma/accounts/quota` | `{providerId, account?}` | 当前账号的订阅剩余百分比 `remainingPct`、`plan?`、`resetAt?` 或余额 `currency`、`remaining`、`total?`。金额按原币种，百分比未知为 -1。无接口或暂时不可读时返回 `status: unsupported / unavailable`。 |
-| `_ogma/accounts/list`   | `{}`                                                     | `{ providers, accounts }`：`providers` 是 `ProviderCatalog.providers()` 的结果，含每个 provider 的登录方式和默认账号是否已配置；`accounts` 是另外的账号 `[{ providerId, account, credentialType }]` |
-| `_ogma/accounts/login`  | `{ providerId, method: "api_key" \| "oauth", account? }` | `{ providerId, account? }`                                                                                                                                                                          |
-| `_ogma/accounts/logout` | `{ providerId, account? }`                               | `{}`                                                                                                                                                                                                |
+| 方法                    | 参数                                                     | 结果                                                                                                                                                                                                 |
+| ----------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_ogma/accounts/quota`  | `{providerId, account?}`                                 | 当前账号的订阅剩余百分比 `remainingPct`、`plan?`、`resetAt?` 或余额 `currency`、`remaining`、`total?`。金额按原币种，百分比未知为 -1。无接口或暂时不可读时返回 `status: unsupported / unavailable`。 |
+| `_ogma/accounts/list`   | `{}`                                                     | `{ providers, accounts }`：`providers` 是 `ProviderCatalog.providers()` 的结果，含每个 provider 的登录方式和默认账号是否已配置；`accounts` 是另外的账号 `[{ providerId, account, credentialType }]`  |
+| `_ogma/accounts/login`  | `{ providerId, method: "api_key" \| "oauth", account? }` | `{ providerId, account? }`                                                                                                                                                                           |
+| `_ogma/accounts/logout` | `{ providerId, account? }`                               | `{}`                                                                                                                                                                                                 |
 
 一个 provider 可以登录多个账号。不给 `account` 是它的默认账号（环境变量里的密钥也算默认账号）；给了就是另一个账号，标签由 1–32 个小写字母、数字和单个连字符组成，`default` 保留。另外的账号只用自己保存的凭据，不读环境变量。
 
@@ -158,12 +158,14 @@ v2 的 `usage_update` 只带总数；这个方法给出明细。
 
 ## 资源
 
-| 方法                     | 参数       | 结果                                                                  |
-| ------------------------ | ---------- | --------------------------------------------------------------------- |
-| `_ogma/resources/list`   | `{ cwd? }` | `{ skills, instructions, roles, promptTemplates, hooks, mcpServers }` |
-| `_ogma/resources/reload` | `{ cwd? }` | `{}`：重新读取技能、指令文件等                                        |
+| 方法                     | 参数                | 结果                                                                  |
+| ------------------------ | ------------------- | --------------------------------------------------------------------- |
+| `_ogma/resources/list`   | `{ cwd? }`          | `{ skills, instructions, roles, promptTemplates, hooks, mcpServers }` |
+| `_ogma/resources/reload` | `{ cwd?, skills? }` | `{}`：重新读取技能、指令文件等                                        |
 
 `cwd` 缺省时是 agent 启动时的工作区。`mcpServers` 只列出名称和命令或 URL，不含环境变量与请求头（可能有密钥）。编辑这些资源是文件操作：客户端改完文件后调用 `_ogma/resources/reload`。
+
+`skills` 是 `{ directories, disabled }`，给自己管理技能的客户端用。`directories` 是要加上的技能目录的绝对路径，同名时优先于 Ogma 自己找到的。`disabled` 是停用的技能目录名，从哪里找到都不加载。设置只对这个工作区有效，保留到连接结束，省略 `skills` 时沿用上次的。有任务在运行时会报错，等空闲后重试。
 
 ## worktree
 

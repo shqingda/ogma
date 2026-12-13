@@ -486,6 +486,11 @@ export function codingPlugin(options: {
 }
 type SkillResource = { name: string; description: string; path: string };
 export type Resources = { skills: SkillResource[]; instructions: string[] };
+/**
+ * 客户端管理的技能。`directories` 是要加上的技能目录，同名时优先；
+ * `disabled` 是停用的技能目录名，从哪里找到都不加载。
+ */
+export type ClientSkills = { directories: string[]; disabled: string[] };
 /** Combined character budget shared by every instruction file. */
 const INSTRUCTION_BUDGET = 32000;
 type InstructionFile = { label: string; path: string; text: string };
@@ -567,6 +572,7 @@ export async function loadInstructions(
   report?: (resources: Resources) => void,
   installedSkills: readonly string[] = [],
   home?: string,
+  client: ClientSkills = { directories: [], disabled: [] },
 ) {
   const sections: string[] = [];
   const resources: Resources = { skills: [], instructions: [] };
@@ -590,7 +596,8 @@ export async function loadInstructions(
     sections.push(`${file.label}:\n${kept.get(file)}`);
     resources.instructions.push(file.path);
   }
-  const seen = new Set<string>();
+  // A disabled name counts as seen, so no copy of that skill loads.
+  const seen = new Set(client.disabled);
   const folders = [
     join(cwd, ".agents/skills"),
     join(cwd, ".ogma/skills"),
@@ -598,15 +605,16 @@ export async function loadInstructions(
     join(homedir(), ".ogma/skills"),
   ];
   // Registered directories share one batch instead of one reader per skill.
-  for (const folder of [...folders, undefined]) {
+  for (const source of [client.directories, ...folders, installedSkills]) {
     try {
-      const root = folder ? await realpath(folder) : undefined;
+      const root =
+        typeof source === "string" ? await realpath(source) : undefined;
       const directories = root
         ? (await readdir(root, { withFileTypes: true }))
             .filter((entry) => entry.isDirectory())
             .slice(0, 100)
             .map((entry) => join(root, entry.name))
-        : installedSkills.slice(0, 100);
+        : (source as readonly string[]).slice(0, 100);
       const discovered = await Promise.all(
         directories.map(async (directory) => {
           try {
