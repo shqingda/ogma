@@ -1,7 +1,6 @@
 import type { PendingPrompt, PendingPromptStore } from "./pending-prompts.ts";
 import { SteeringQueue, type PendingSteeringStore } from "./steering-queue.ts";
 import { randomUUID } from "node:crypto";
-import * as z from "zod";
 import {
   calibrateTokens,
   checkpointMessage,
@@ -17,9 +16,6 @@ import type {
   FileInput,
   Message,
   PermissionRequest,
-  Plugin,
-  PluginCommand,
-  PluginView,
   ProviderAdapter,
   Session,
   Tool,
@@ -31,139 +27,12 @@ import type {
 } from "./types.ts";
 import { COMMAND_TOOLS, type DetailedAnswer } from "./types.ts";
 import { abortableStream, errorMessage } from "./util.ts";
+import { DeltaBuffer } from "./delta-buffer.ts";
+import { truncatedResult, unresolvedCalls } from "./history-rules.ts";
+import type { ToolRegistry } from "./tool-registry.ts";
 export * from "./types.ts";
-export class ToolRegistry {
-  private tools = new Map<string, Tool>();
-  register(tool: Tool) {
-    this.registerAll([tool]);
-  }
-  registerAll(tools: Tool[]) {
-    const names = new Set<string>();
-    for (const tool of tools) {
-      if (this.tools.has(tool.name) || names.has(tool.name))
-        throw Error(`Duplicate tool: ${tool.name}`);
-      names.add(tool.name);
-    }
-    for (const tool of tools) this.tools.set(tool.name, tool);
-  }
-  get(name: string) {
-    return this.tools.get(name);
-  }
-  names() {
-    return new Set(this.tools.keys());
-  }
-  remove(name: string) {
-    this.tools.delete(name);
-  }
-  search(query: string) {
-    const matches = [...this.tools.values()]
-      .filter((t) =>
-        (t.name + " " + t.description)
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      )
-      .slice(0, 12);
-    for (const t of matches) t.deferred = false;
-    return this.definitions().filter((t) =>
-      matches.some((m) => m.name === t.name),
-    );
-  }
-  definitions() {
-    return [...this.tools.values()]
-      .filter((t) => !t.deferred)
-      .map((t) => ({
-        name: t.name,
-        description: t.description,
-        parameters:
-          t.parameters ?? (z.toJSONSchema(t.schema) as Record<string, unknown>),
-      }));
-  }
-}
-export class PluginHost {
-  readonly observedTools = new WeakSet<Tool>();
-  readonly providers = new Map<string, () => Promise<ProviderAdapter>>();
-  readonly views = new Map<string, PluginView>();
-  private eventListeners: Array<(e: AgentEvent) => void> = [];
-  dispatch(event: AgentEvent) {
-    for (const listener of this.eventListeners) listener(event);
-  }
-  readonly commands = new Map<string, PluginCommand>();
-  private cleanups: Array<() => Promise<void>> = [];
-  constructor(readonly tools: ToolRegistry) {}
-  async load(plugin: Plugin, observeChanges = false) {
-    if (plugin.apiVersion !== 1)
-      throw Error(`Unsupported plugin API: ${plugin.id}`);
-    const ownedTools = new Map<string, Tool>(),
-      commands = new Set(this.commands.keys()),
-      providers = new Set(this.providers.keys()),
-      views = new Set(this.views.keys()),
-      listenerCount = this.eventListeners.length;
-    try {
-      const cleanup = await plugin.setup({
-        registerProvider: (id, factory) => {
-          if (this.providers.has(id)) throw Error(`Duplicate provider: ${id}`);
-          this.providers.set(id, factory);
-        },
-        onEvent: (listener) => {
-          this.eventListeners.push(async (event) => {
-            try {
-              await listener(event);
-            } catch (error) {
-              console.error(
-                `Plugin ${plugin.id} event handler failed on ${event.type}: ${String(error)}`,
-              );
-            }
-          });
-        },
-        registerView: (id, render) => {
-          if (this.views.has(id)) throw Error(`Duplicate view: ${id}`);
-          this.views.set(id, render);
-        },
-        registerTool: (t) => {
-          this.tools.register(t);
-          ownedTools.set(t.name, t);
-          if (observeChanges) this.observedTools.add(t);
-        },
-        registerTools: (tools) => {
-          this.tools.registerAll(tools);
-          for (const tool of tools) ownedTools.set(tool.name, tool);
-          if (observeChanges)
-            for (const tool of tools) this.observedTools.add(tool);
-        },
-        unregisterTools: (names) => {
-          for (const name of names)
-            if (!ownedTools.has(name))
-              throw Error(`Tool not owned by ${plugin.id}: ${name}`);
-          for (const name of names) {
-            const tool = ownedTools.get(name)!;
-            if (this.tools.get(name) === tool) this.tools.remove(name);
-            this.observedTools.delete(tool);
-            ownedTools.delete(name);
-          }
-        },
-        registerCommand: (n, r) => {
-          if (this.commands.has(n)) throw Error(`Duplicate command: ${n}`);
-          this.commands.set(n, r);
-        },
-      });
-      if (cleanup) this.cleanups.push(cleanup);
-    } catch (e) {
-      for (const [name, tool] of ownedTools)
-        if (this.tools.get(name) === tool) this.tools.remove(name);
-      for (const name of this.commands.keys())
-        if (!commands.has(name)) this.commands.delete(name);
-      for (const name of this.providers.keys())
-        if (!providers.has(name)) this.providers.delete(name);
-      for (const name of this.views.keys())
-        if (!views.has(name)) this.views.delete(name);
-      this.eventListeners.length = listenerCount;
-      throw e;
-    }
-  }
-  async close() {
-    await Promise.allSettled(this.cleanups.reverse().map((f) => f()));
-  }
-}
+export { ToolRegistry } from "./tool-registry.ts";
+export { PluginHost } from "./plugin-host.ts";
 type CompactOptions = {
   scope?: string;
   commandId?: string;
@@ -190,6 +59,20 @@ class CommandChanged extends Error {
   }
 }
 
+/**
+ * 一个会话的执行者。会话的运行状态只归它管，别处只读 `snapshot()`。
+ *
+ * 读懂它先看三件事：
+ * - 排队：提问先写进数据库再进内存队列，`drain` 一次取一条交给 `run`。
+ *   所有改队列的操作都经过 `queueOperation`，串行执行，数据库和内存不会错位。
+ * - 租约：`run` 开始时拿到会话租约，每次写入都带着它。租约丢失说明另一个
+ *   进程接管了会话，这里立即停下。
+ * - 取消：`cancel` 只发信号并清空队列。真正结束由 `run` 的收尾写下 `run.end`，
+ *   它落盘之后才释放租约。
+ *
+ * `cancelEpoch` 和 `scopeEpochs` 处理取消与排队交错的情况：取出提问后发现
+ * 期间发生过取消，就不再执行。
+ */
 export class Agent implements AgentBackend {
   private listeners = new Set<(e: AgentEvent) => void>();
   private controller?: AbortController;
@@ -1396,25 +1279,8 @@ export class Agent implements AgentBackend {
         this.options.session.id,
         this.activeLease,
       );
-      const serializedData = JSON.stringify(result.data);
-      const data =
-        result.data !== null &&
-        typeof result.data === "object" &&
-        (Object.getPrototypeOf(result.data) === Object.prototype ||
-          Object.getPrototypeOf(result.data) === null) &&
-        serializedData !== undefined &&
-        Buffer.byteLength(serializedData) <= 8192
-          ? result.data
-          : undefined;
       const artifact = await this.options.saveArtifact?.(callId, result);
-      result = {
-        images: result.images,
-        text:
-          result.text.slice(0, 48000) +
-          `\n[Output truncated${artifact ? `; complete result: ${artifact}` : ""}]`,
-        isError: result.isError,
-        data: artifact ? { ...data, artifact } : data,
-      };
+      result = truncatedResult(result, artifact);
     }
     await this.emit("tool.end", {
       callId,
@@ -1443,16 +1309,10 @@ export class Agent implements AgentBackend {
       const { messages: prior } = await this.options.store.contextHistory(
         this.options.session.id,
       );
-      const unresolved = new Map<string, { name: string }>();
-      for (const m of prior) {
-        for (const c of m.toolCalls ?? [])
-          unresolved.set(c.id, { name: c.name });
-        if (m.callId) unresolved.delete(m.callId);
-      }
-      for (const [callId, call] of unresolved)
+      for (const [callId, name] of unresolvedCalls(prior))
         await this.message({
           role: "tool",
-          name: call.name,
+          name,
           callId,
           text: "Interrupted operation. Its outcome is unknown. Inspect current state before retrying; do not replay automatically.",
           isError: true,
@@ -1487,37 +1347,9 @@ export class Agent implements AgentBackend {
           signal,
         );
         let final: Message | undefined;
-        let delta = "";
-        let thinking = "";
-        let lastFlush = performance.now();
-        // Leave room for the TUI's 16 ms frame after coalescing. A timer flushes
-        // text that would otherwise wait when the provider stream pauses.
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let emitted: Promise<void> = Promise.resolve();
-        const flush = () => {
-          clearTimeout(timer);
-          timer = undefined;
-          emitted = emitted.then(async () => {
-            if (thinking) {
-              const text = thinking;
-              thinking = "";
-              await this.emit("thinking.delta", { text });
-            }
-            if (delta) {
-              const text = delta;
-              delta = "";
-              await this.emit("text.delta", { text });
-            }
-            lastFlush = performance.now();
-          });
-          return emitted;
-        };
-        const schedule = () => {
-          const waited = performance.now() - lastFlush;
-          if (waited >= 12) return flush();
-          timer ??= setTimeout(() => void flush().catch(() => {}), 12 - waited);
-          return emitted;
-        };
+        const deltas = new DeltaBuffer((type, text) =>
+          this.emit(type, { text }),
+        );
         await this.checkExecution(signal);
         // Steering can arrive while building context, before sampling can be interrupted.
         if (this.steering.ready && !this.queueHolds) continue;
@@ -1536,8 +1368,6 @@ export class Agent implements AgentBackend {
         this.preemptSampling = () => {
           if (this.steering.ready && !this.queueHolds) sampling.abort();
         };
-        let said = "",
-          thought = "";
         const streamSignal = AbortSignal.any([signal, sampling.signal]);
         try {
           const stream = this.options.provider.stream({
@@ -1549,16 +1379,9 @@ export class Agent implements AgentBackend {
           });
           for await (const event of abortableStream(stream, streamSignal)) {
             if (event.type === "text") {
-              // Keep thinking before the text that follows it.
-              if (thinking) await flush();
-              delta += event.text;
-              said += event.text;
-              await schedule();
+              await deltas.text(event.text);
             } else if (event.type === "thinking") {
-              if (delta) await flush();
-              thinking += event.text;
-              thought += event.text;
-              await schedule();
+              await deltas.thinking(event.text);
             } else if (event.type === "done") {
               final = event.message;
               this.usage.input += event.usage.input;
@@ -1585,25 +1408,22 @@ export class Agent implements AgentBackend {
           }
         } catch (error) {
           if (signal.aborted || !sampling.signal.aborted) {
-            flushFailedStream = flush;
+            flushFailedStream = () => deltas.flush();
             throw error;
           }
         } finally {
           this.preemptSampling = undefined;
-          clearTimeout(timer);
-          timer = undefined;
-          // A timer flush already in progress must finish before the run ends.
-          await emitted.catch(() => {});
+          await deltas.settle();
         }
-        await flush();
+        await deltas.flush();
         signal.throwIfAborted();
         if (sampling.signal.aborted && !final) {
           // Unfinished tool calls are dropped; finished text stays in history.
-          if (said.trim())
+          if (deltas.said.trim())
             await this.message({
               role: "assistant",
-              text: said,
-              thinking: thought || undefined,
+              text: deltas.said,
+              thinking: deltas.thought || undefined,
               timestamp: Date.now(),
             });
           await this.emit("sampling.preempted", { runId });
