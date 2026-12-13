@@ -81,6 +81,20 @@ Run-bound steering adds negotiated optional `expectedRunId` validation inside Ag
 
 ProviderCatalog keeps credential ownership at the selected Ogma home; Models/Providers share one center and call the existing login/logout APIs. CLI Markdown retains its lazy import path.
 
+代码位置：
+
+| 内容                     | 文件                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent 的执行循环         | `packages/core/src/index.ts`                                                                                                                                      |
+| 工具与插件登记、流式合并 | `packages/core/src/tool-registry.ts`、`plugin-host.ts`、`delta-buffer.ts`                                                                                         |
+| Runtime 组装             | `packages/runtime/src/index.ts`（`Runtime.open`），各组工具在同目录的 `*-tools.ts` 和 `delegation.ts`                                                             |
+| 存储线程的消息类型       | `packages/storage/src/worker-messages.ts`                                                                                                                         |
+| ACP v2                   | `packages/cli/src/acp-v2.ts` 登记方法；连接、会话、提示、审批、回放和配置在 `acp-v2-*.ts`                                                                         |
+| 共享主机的 RPC           | `packages/cli/src/rpc.ts` 组装；客户端状态、排队、审批、回执和命令在 `rpc-*.ts`                                                                                   |
+| 终端界面                 | `packages/tui/src/index.ts`（`OgmaView`）；消息行、滚动、审批和动作表在 `transcript-rows.ts`、`transcript-scroll.ts`、`approval-queue.ts`、`workbench-actions.ts` |
+
+包之间用 `@ogma/<包>` 引用，并在各自的 `package.json` 声明：运行时用到的放 `dependencies`，只用类型的放 `devDependencies`。公共类型放在拥有这份约定的包里。
+
 CLI migration: active `apps/cli` paths moved to `packages/cli`; the package name, `ogma` binary and `dist/ogma.mjs` remain unchanged. Historical validation/diff records retain old paths. Official `node-forge` 1.4.4 is pinned and verified against its release integrity and complete file manifest. The retired 1.4.0 backport files were removed on 2026-11-23; Git history keeps them.
 
 ## Commands, steering and project runtimes (2026-11-01)

@@ -3,6 +3,10 @@
 // Ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
 // ../LICENSE.pi-tui). Ogma changes: `segment` is protected so ActivityEditor
 // can merge image tokens, and four non-null assertions satisfy noUncheckedIndexedAccess.
+//
+// 导读：按键从 `handleInput` 进入，`layoutText` 把文本折成屏幕行，`render` 画出来。
+// 修改文本前先 `pushUndoSnapshot`；补全是异步的，用 `isAutocompleteRequestCurrent`
+// 丢弃过期结果。代码跟随上游，便于对照更新；Ogma 自己的行为写在 ActivityEditor。
 import type {
   AutocompleteProvider,
   AutocompleteSuggestions,

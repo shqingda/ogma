@@ -13,6 +13,9 @@
 // downgrade), tool choice, metadata and temperature. Ogma does not support
 // Claude subscription tokens (they need the Claude Code identity) or workload
 // identity federation; see resolveAnthropicAuth.
+//
+// 导读：`buildAnthropicParams` 生成请求，`readMessageEvents` 逐条读出事件，
+// `streamAnthropic` 把事件拼成一条助手消息。
 import type {
   AssistantMessage,
   Diagnostic,

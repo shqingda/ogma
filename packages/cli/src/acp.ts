@@ -8,6 +8,10 @@
 // starts a new Ogma session in the given workspace. session/load is not
 // offered. MCP servers that the client sends are not connected; Ogma uses the
 // servers in config.json (`ogma mcp add`).
+//
+// 导读：这是 ACP v1，单独一套实现，不与 acp-v2*.ts 共用代码，因为两版的消息和
+// 回执时机都不同。`promptInput` 把客户端内容转成 Ogma 的输入，`sessionUpdate`
+// 把 Ogma 事件翻译成通知，其余是方法分发。新功能加在 v2，这里只保持兼容。
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Readable, Writable } from "node:stream";

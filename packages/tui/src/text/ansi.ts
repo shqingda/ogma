@@ -3,6 +3,9 @@
 // Behaviour matches pi-tui 1.5.2 (MIT, Copyright (c) 2025 Mario Zechner; see
 // ../LICENSE.pi-tui), from which it is ported, so text wraps exactly as
 // before; tests/tui-text-parity.test.ts compares the two.
+//
+// 导读：`wrapTextWithAnsi` 折行并把样式带到下一行，`compositeTuiLine` 把一行叠到
+// 另一行上。折行后每行都要能单独输出，所以行尾关掉样式，下一行开头重新打开。
 import {
   ansiCodeLength,
   cjkBreakRegex,

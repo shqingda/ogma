@@ -4,6 +4,9 @@
 // of one event are joined with \n; an empty line dispatches the event; lines
 // starting with ':' are comments. As in the OpenAI SDK, an event left without
 // its closing blank line when the stream ends is dropped.
+//
+// 导读：各 Provider 共用。网络分块的边界是任意的，一行或一个汉字都可能被切开，
+// 所以先凑成完整的行，再凑成完整的事件。
 
 import { ProviderError, errorText } from "./http.ts";
 

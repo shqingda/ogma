@@ -8,6 +8,9 @@
 // not implemented: Ogma's tools never ask for it, so a `strict` flag is sent
 // as false where pi-ai would. Custom endpoints always use the plain OpenAI
 // dialect.
+//
+// 导读：`resolveCompat` 先判断服务端的差异，`buildChatRequest` 据此生成请求，
+// `streamChatCompletions` 把分段结果拼成一条助手消息。
 import type {
   AssistantMessage,
   ImageContent,

@@ -5,6 +5,9 @@
 // emphasis; rendering is ported from pi-tui 1.5.2 (MIT, Copyright (c) 2025
 // Mario Zechner; see ../LICENSE.pi-tui) and gives the same lines
 // (tests/tui-markdown-parity.test.ts).
+//
+// 导读：`render` 先用 marked 解析，再逐块转成终端行，按文本和宽度缓存。行的内容由
+// 对照测试固定，改动排版前先看上面那个测试文件。
 import { createRequire } from "node:module";
 import type {
   Marked,

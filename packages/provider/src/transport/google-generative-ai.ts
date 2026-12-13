@@ -11,6 +11,9 @@
 // tools with constrained sampling (and so `toolConfig`), tool choice,
 // temperature and custom thinking budgets. As with pi-ai, failed requests are
 // not retried.
+//
+// 导读：`buildGoogleParams` 生成请求，`readGooglePayloads` 读出每段数据，
+// `streamGoogle` 拼成一条助手消息。
 import type {
   AssistantMessage,
   TextContent,

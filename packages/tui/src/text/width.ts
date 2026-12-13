@@ -3,6 +3,10 @@
 // (MIT, Copyright (c) 2025 Mario Zechner; see ../LICENSE.pi-tui), from
 // which the width rules are taken, so lines lay out exactly as before;
 // tests/tui-text-parity.test.ts compares the two on a shared corpus.
+//
+// 导读：`visibleWidth` 量宽度，`truncateToWidth` 截断，`sliceByColumn` 按列取一段。
+// 都以“用户看到的一个字符”（grapheme）为单位，并跳过颜色等转义序列。纯 ASCII 走
+// 快速路径，因为每帧都会大量调用。
 import { eastAsianWidth } from "./east-asian-width.ts";
 
 export const graphemeSegmenter = new Intl.Segmenter(undefined, {

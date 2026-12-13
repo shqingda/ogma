@@ -6,6 +6,8 @@
 // pi-ai that only serve those (tool search items, custom tool calls) are left
 // out; tool changes through `additional_tools`, mid-conversation effort
 // updates (`configuration_update`) and the ChatGPT sign-in field rules are kept.
+//
+// 导读：`buildResponsesRequest` 生成请求，`streamResponses` 按事件类型拼成一条助手消息。
 import type {
   AssistantMessage,
   TextContent,

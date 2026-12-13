@@ -47,13 +47,14 @@ node --test labs/03-runner.mjs
 | 内容 | 文件 |
 | --- | --- |
 | Agent 循环、工具调用、排队、取消 | `packages/core/src/index.ts` |
+| 工具登记与查找 | `packages/core/src/tool-registry.ts` |
 | 消息与 Provider 类型 | `packages/core/src/types.ts` |
 | 上下文裁剪与摘要 | `packages/core/src/context.ts` |
 | 任务图 | `packages/core/src/task-graph.ts` |
 | Pi 模型适配 | `packages/provider/src/index.ts` |
 | 文件、搜索、进程、终端工具 | `packages/tools/src/` |
 | 安全文件操作（C） | `packages/tools/native/secure-file.c` |
-| 子 Agent、MCP 接入、运行时 | `packages/runtime/src/index.ts`、`packages/tools/src/mcp.ts` |
+| 子 Agent、MCP 接入、运行时 | `packages/runtime/src/delegation.ts`、`packages/tools/src/mcp.ts`、`packages/runtime/src/index.ts` |
 | SQLite 存储 | `packages/storage/src/worker.mjs` |
 | RPC 协议 | `packages/protocol/src/index.ts` |
 
