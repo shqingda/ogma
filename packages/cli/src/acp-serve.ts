@@ -64,6 +64,41 @@ export function v1Connector(
   };
 }
 
+/**
+ * The bytes of `input` as a web stream that never pauses it.
+ * With `Readable.toWeb`, Bun 1.4.5 on a busy machine sometimes left a
+ * request unread in stdin, and the client waited for its answer forever;
+ * Node did not. `toWeb` pauses and resumes its source around the chunks,
+ * the likely cause, so this only listens. What queues here is what the
+ * client has sent and Ogma has not read yet.
+ */
+export function flowingInput(input: Readable): ReadableStream<Uint8Array> {
+  let ended = false;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      const end = (error?: Error) => {
+        if (ended) return;
+        ended = true;
+        if (error) controller.error(error);
+        else controller.close();
+      };
+      input.on("data", (chunk: Uint8Array | string) => {
+        if (ended) return;
+        controller.enqueue(
+          typeof chunk === "string" ? Buffer.from(chunk) : chunk,
+        );
+      });
+      input.once("end", () => end());
+      input.once("close", () => end());
+      input.once("error", end);
+    },
+    cancel() {
+      ended = true;
+      input.destroy();
+    },
+  });
+}
+
 export async function serveAcpRouter(
   options: Omit<RuntimeOptions, "approve">,
   transport: AcpTransport = {
@@ -76,7 +111,7 @@ export async function serveAcpRouter(
   const v2 = createAcpV2Agent(options, log);
   const stream = acp.ndJsonStream(
     Writable.toWeb(transport.output) as WritableStream<Uint8Array>,
-    Readable.toWeb(transport.input) as ReadableStream<Uint8Array>,
+    flowingInput(transport.input),
   );
   const connection = acp
     .agentProtocolRouter()
