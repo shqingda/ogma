@@ -1,4 +1,4 @@
-import type { Agent } from "../../core/src/index.ts";
+import type { Agent } from "@ogma/core";
 import type { Runtime } from "./index.ts";
 export type ExecutionKind =
   "queue" | "terminals" | "children" | "steering" | "history";

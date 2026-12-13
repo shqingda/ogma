@@ -29,7 +29,7 @@ import {
   CLAUDE_SUBSCRIPTION_UNSUPPORTED,
   type BuiltinProvider,
 } from "./providers.ts";
-import type { ModelSelection } from "../../core/src/types.ts";
+import type { ModelSelection } from "@ogma/core/types";
 import * as z from "zod";
 import {
   ModelPreferenceStore,

@@ -1,5 +1,5 @@
-import type { ResourceInstall } from "../../runtime/src/resources.ts";
-import type { MarketRequest } from "../../runtime/src/market.ts";
+import type { ResourceInstall } from "@ogma/runtime/resources";
+import type { MarketRequest } from "@ogma/runtime/market";
 
 /** /market: search by default; install needs --trusted, as /resources install does. */
 export async function marketCommand(

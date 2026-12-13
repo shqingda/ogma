@@ -3,5 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    "./connection": "./src/connection.ts"
+  },
+  "dependencies": {
+    "@ogma/core": "workspace:*",
+    "@ogma/protocol": "workspace:*"
+  }
 }

@@ -1,10 +1,10 @@
 import type { PlanProgress } from "./planning.ts";
 import type { ChangeReview } from "./change-review.ts";
-import type { SQLiteStore } from "../../storage/src/index.ts";
+import type { SQLiteStore } from "@ogma/storage";
 import {
   toolEvidenceSchema,
   type StepEvidence,
-} from "../../core/src/change-evidence.ts";
+} from "@ogma/core/change-evidence";
 
 export async function planEvidence(
   root: string,

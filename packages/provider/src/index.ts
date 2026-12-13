@@ -19,7 +19,7 @@ import type {
   Message,
   ProviderEvent,
   EndpointCapabilities,
-} from "../../core/src/types.ts";
+} from "@ogma/core/types";
 import type {
   AssistantMessage,
   CredentialStore,
@@ -29,7 +29,7 @@ import type {
   TranscriptMessage,
   TransportEvent,
 } from "./types.ts";
-import { sleep } from "../../core/src/util.ts";
+import { sleep } from "@ogma/core/util";
 const emptyUsage = {
   input: 0,
   output: 0,

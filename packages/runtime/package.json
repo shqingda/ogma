@@ -3,5 +3,32 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts",
+    "./agent-roles": "./src/agent-roles.ts",
+    "./attachments": "./src/attachments.ts",
+    "./change-review": "./src/change-review.ts",
+    "./clipboard-image": "./src/clipboard-image.ts",
+    "./config-file": "./src/config-file.ts",
+    "./execution-history": "./src/execution-history.ts",
+    "./execution-items": "./src/execution-items.ts",
+    "./market": "./src/market.ts",
+    "./permissions": "./src/permissions.ts",
+    "./plan-text": "./src/plan-text.ts",
+    "./planning": "./src/planning.ts",
+    "./prompt-templates": "./src/prompt-templates.ts",
+    "./resources": "./src/resources.ts",
+    "./session-artifacts": "./src/session-artifacts.ts",
+    "./session-export": "./src/session-export.ts",
+    "./worktree": "./src/worktree.ts"
+  },
+  "dependencies": {
+    "@ogma/core": "workspace:*",
+    "@ogma/provider": "workspace:*",
+    "@ogma/storage": "workspace:*",
+    "@ogma/tools": "workspace:*"
+  },
+  "devDependencies": {
+    "@ogma/protocol": "workspace:*"
+  }
 }

@@ -1,6 +1,6 @@
-import type { Session } from "../../core/src/types.ts";
+import type { Session } from "@ogma/core/types";
 import type { OgmaView } from "./index.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 
 /** What each TUI mode supplies; local guards and host epochs stay inside these calls. */
 export type SessionBackend = {

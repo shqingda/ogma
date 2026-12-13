@@ -130,6 +130,26 @@ export const rpcTransientMethods: ReadonlySet<string> = new Set([
   ...rpcReadMethods,
   "questions.draft.save",
 ]);
+/** Structured questions from `ask_user`. */
+export type Questions = {
+  id: string;
+  question: string;
+  options?: string[] | undefined;
+}[];
+/**
+ * 等待用户回答的一组问题，跨重启保存。
+ *
+ * 类型放在协议包：Runtime 提问，Storage 落盘，CLI 展示，三方都认这一份。
+ * 放在 Runtime 会让 Storage 反过来依赖它的使用者。
+ */
+export type PendingQuestion = {
+  id: string;
+  sessionId: string;
+  executionSessionId: string;
+  scope: string;
+  hostInstanceId: string;
+  questions: Questions;
+};
 /** Partial UI state only; restoring a draft never submits any answers. */
 export type QuestionDraft = {
   answers: Record<string, string>;

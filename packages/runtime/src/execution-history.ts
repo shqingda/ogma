@@ -1,5 +1,5 @@
-import type { AgentEvent } from "../../core/src/types.ts";
-import type { SQLiteStore } from "../../storage/src/index.ts";
+import type { AgentEvent } from "@ogma/core/types";
+import type { SQLiteStore } from "@ogma/storage";
 import type { ExecutionItem } from "./execution-items.ts";
 
 export type ExecutionHistoryCursor = { snapshot?: number; before?: number };

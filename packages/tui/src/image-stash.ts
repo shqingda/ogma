@@ -10,8 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, isAbsolute, join } from "node:path";
-import { sensitivePath } from "../../tools/src/workspace.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import { sensitivePath } from "@ogma/tools/workspace";
+import { sha256Hex } from "@ogma/core/util";
 
 /** Provider uploads stop at 4 MiB; larger pastes are re-encoded on macOS. */
 const sendLimit = 4 * 1024 * 1024;

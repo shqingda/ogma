@@ -12,19 +12,16 @@ import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Readable, Writable } from "node:stream";
 import metadata from "../../../package.json" with { type: "json" };
-import {
-  Runtime,
-  type RuntimeOptions,
-} from "../../../packages/runtime/src/index.ts";
-import type { Agent } from "../../../packages/core/src/index.ts";
+import { Runtime, type RuntimeOptions } from "@ogma/runtime";
+import type { Agent } from "@ogma/core";
 import type {
   AgentEvent,
   ApprovalAnswer,
   ImageInput,
   PermissionRequest,
   Session,
-} from "../../../packages/core/src/types.ts";
-import { errorMessage } from "../../core/src/util.ts";
+} from "@ogma/core/types";
+import { errorMessage } from "@ogma/core/util";
 
 export const ACP_PROTOCOL_VERSION = 1;
 const MAX_LINE = 32 * 1024 * 1024;

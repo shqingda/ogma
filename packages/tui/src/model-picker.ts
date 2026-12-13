@@ -3,16 +3,16 @@ import type {
   ProviderCatalog,
   ProviderChoice,
   ModelChoice,
-} from "../../provider/src/catalog.ts";
+} from "@ogma/provider/catalog";
 import type {
   ModelPreferences,
   ModelReference,
-} from "../../provider/src/model-preferences.ts";
-import type { AuthPrompt, AuthType } from "../../provider/src/types.ts";
-import type { ModelSelection } from "../../core/src/types.ts";
+} from "@ogma/provider/model-preferences";
+import type { AuthPrompt, AuthType } from "@ogma/provider/types";
+import type { ModelSelection } from "@ogma/core/types";
 import type { OgmaView } from "./index.ts";
 import type { PanelItem } from "./model-panel.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 
 export type ModelPickerCatalog = Pick<
   ProviderCatalog,

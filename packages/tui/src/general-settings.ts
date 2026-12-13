@@ -1,6 +1,6 @@
 import type { OgmaView } from "./index.ts";
 import type { TuiPreferences } from "./preferences.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 export async function openGeneralSettings(
   view: OgmaView,
   current: TuiPreferences,

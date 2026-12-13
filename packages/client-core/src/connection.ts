@@ -1,9 +1,6 @@
 import { ClientState, type ExecutionState } from "./index.ts";
-import {
-  rpcTransientMethods,
-  type RpcMethod,
-} from "../../protocol/src/contracts.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { rpcTransientMethods, type RpcMethod } from "@ogma/protocol/contracts";
+import { errorMessage } from "@ogma/core/util";
 
 type ClientCommand = {
   id: string;

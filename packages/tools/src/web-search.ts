@@ -4,7 +4,7 @@
 // API: anything that is neither results nor a clear "no results" is an error,
 // never an empty answer.
 import * as z from "zod";
-import type { Plugin, ToolContext } from "../../core/src/types.ts";
+import type { Plugin, ToolContext } from "@ogma/core/types";
 import {
   decode,
   decodeEntities,

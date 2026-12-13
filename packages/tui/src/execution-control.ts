@@ -1,5 +1,5 @@
-import type { Agent } from "../../core/src/index.ts";
-import type { Runtime } from "../../runtime/src/index.ts";
+import type { Agent } from "@ogma/core";
+import type { Runtime } from "@ogma/runtime";
 import type { OgmaView } from "./index.ts";
 import {
   readExecutionHistory,
@@ -10,8 +10,8 @@ import {
   executionItems,
   type ExecutionKind as Kind,
   type ExecutionItem as Item,
-} from "../../runtime/src/execution-items.ts";
-import { errorMessage } from "../../core/src/util.ts";
+} from "@ogma/runtime/execution-items";
+import { errorMessage } from "@ogma/core/util";
 type LocalSource = {
   agent: Pick<
     Agent,

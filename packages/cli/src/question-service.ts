@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import * as z from "zod";
-import type { Runtime } from "../../../packages/runtime/src/index.ts";
-import type { Questions } from "../../../packages/runtime/src/planning.ts";
-import type { PendingQuestion } from "../../../packages/runtime/src/pending-questions.ts";
+import type { Runtime } from "@ogma/runtime";
+import type { Questions } from "@ogma/runtime/planning";
+import type { PendingQuestion } from "@ogma/protocol/contracts";
 const draftRevisionSchema = z.number().int().nonnegative().safe();
 const draftSchema = z.strictObject({
   answers: z.record(z.string().min(1).max(80), z.string().min(1).max(100000)),

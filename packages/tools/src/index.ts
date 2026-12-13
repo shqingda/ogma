@@ -4,7 +4,7 @@ import { relative, isAbsolute, join, basename, dirname } from "node:path";
 import { homedir } from "node:os";
 import * as z from "zod";
 import type { ChangeJournal } from "./changes.ts";
-import type { Plugin } from "../../core/src/types.ts";
+import type { Plugin } from "@ogma/core/types";
 import { resolvePath, allowedPath, updateTextFile } from "./workspace.ts";
 import {
   readFileBytes,
@@ -69,7 +69,7 @@ export function codingPlugin(options: {
     apiVersion: 1,
     setup(host) {
       const update = (
-        ctx: import("../../core/src/types.ts").ToolContext,
+        ctx: import("@ogma/core/types").ToolContext,
         path: string,
         replace: (current: string | undefined) => string,
       ) =>

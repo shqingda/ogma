@@ -2,7 +2,7 @@ import type { OgmaView } from "./index.ts";
 import {
   permissionOptions,
   type PermissionMode,
-} from "../../runtime/src/permissions.ts";
+} from "@ogma/runtime/permissions";
 
 /** Operations "Allow for this session" remembered, and how to forget them. */
 export type SessionGrants = {

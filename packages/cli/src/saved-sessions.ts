@@ -2,8 +2,8 @@ import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { SQLiteStore } from "../../storage/src/index.ts";
-import { sanitize } from "../../tui/src/text.ts";
+import { SQLiteStore } from "@ogma/storage";
+import { sanitize } from "@ogma/tui/text";
 
 const oneLine = (text: string) =>
   sanitize(text.replace(/[\t\r\n\u2028\u2029]+/g, " "));
@@ -105,7 +105,7 @@ export async function exportSavedSession(options: {
         `Session belongs to a different workspace: ${JSON.stringify(session.cwd)}. Select it with --cwd.`,
       );
     const { writeSessionExport } =
-      await import("../../runtime/src/session-export.ts");
+      await import("@ogma/runtime/session-export");
     return await writeSessionExport(
       store,
       home,

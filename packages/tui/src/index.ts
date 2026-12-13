@@ -9,7 +9,7 @@ import {
 } from "./workbench.ts";
 import { ObjectPage, type ObjectSource } from "./object-page.ts";
 import { AttachmentStrip } from "./attachment-strip.ts";
-import { parseFileReferences } from "../../core/src/file-references.ts";
+import { parseFileReferences } from "@ogma/core/file-references";
 import { FileAutocompleteProvider } from "./file-autocomplete.ts";
 import {
   TuiAltScreen,
@@ -47,7 +47,7 @@ import type {
   FileInput,
   PermissionRequest,
   ApprovalAnswer,
-} from "../../core/src/types.ts";
+} from "@ogma/core/types";
 
 import {
   accent,
@@ -80,7 +80,7 @@ import {
   MessageComponent,
   warmTextShaping,
 } from "./messages.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 export { MessageComponent, warmTextShaping } from "./messages.ts";
 export type HistoryDirection = "older" | "newer" | "latest";
 type HistoryPage = {

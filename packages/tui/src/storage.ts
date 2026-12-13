@@ -1,5 +1,5 @@
 export type StoragePreview = Awaited<
-  ReturnType<import("../../runtime/src/index.ts").Runtime["previewCleanup"]>
+  ReturnType<import("@ogma/runtime").Runtime["previewCleanup"]>
 >;
 export async function storageCommand(
   argument: string,

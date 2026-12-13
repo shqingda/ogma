@@ -25,8 +25,8 @@ const execute = promisify(execFile);
 import {
   changeOriginSchema,
   type ChangeOrigin,
-} from "../../core/src/change-evidence.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+} from "@ogma/core/change-evidence";
+import { sha256Hex } from "@ogma/core/util";
 const digest = z
   .string()
   .regex(/^[a-f0-9]{64}$/)

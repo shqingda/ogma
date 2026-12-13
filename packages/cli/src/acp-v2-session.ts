@@ -8,9 +8,9 @@
 import { constants } from "node:os";
 import { resolve } from "node:path";
 import type * as acp from "@agentclientprotocol/sdk/experimental/v2";
-import type { Runtime } from "../../../packages/runtime/src/index.ts";
-import type { Agent } from "../../../packages/core/src/index.ts";
-import type { AgentEvent, Message } from "../../../packages/core/src/types.ts";
+import type { Runtime } from "@ogma/runtime";
+import type { Agent } from "@ogma/core";
+import type { AgentEvent, Message } from "@ogma/core/types";
 import { toolKind } from "./acp.ts";
 import { toolCallDiff } from "./acp-v2-diff.ts";
 

@@ -16,24 +16,17 @@ import { createHash, randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 import metadata from "../../../package.json" with { type: "json" };
-import {
-  Runtime,
-  type RuntimeOptions,
-} from "../../../packages/runtime/src/index.ts";
+import { Runtime, type RuntimeOptions } from "@ogma/runtime";
 import {
   COMMAND_TOOLS,
   type ApprovalAnswer,
   type ModelSelection,
   type PermissionRequest,
   type Session,
-} from "../../../packages/core/src/types.ts";
-import { permissionOptions } from "../../../packages/runtime/src/permissions.ts";
-import {
-  checkGitRef,
-  initPrompt,
-  reviewPrompt,
-} from "../../tui/src/work-prompts.ts";
-import { errorMessage } from "../../core/src/util.ts";
+} from "@ogma/core/types";
+import { permissionOptions } from "@ogma/runtime/permissions";
+import { checkGitRef, initPrompt, reviewPrompt } from "@ogma/tui/work-prompts";
+import { errorMessage } from "@ogma/core/util";
 import { promptInput } from "./acp.ts";
 import { SessionView, type ViewContext } from "./acp-v2-session.ts";
 import {
@@ -41,8 +34,8 @@ import {
   sessionSetup,
   type SessionSetup,
 } from "./acp-v2-setup.ts";
-import { connectMcpServers } from "../../tools/src/mcp.ts";
-import type { Questions } from "../../runtime/src/planning.ts";
+import { connectMcpServers } from "@ogma/tools/mcp";
+import type { Questions } from "@ogma/runtime/planning";
 import { expandPromptCommand, promptCompletions } from "./prompt-commands.ts";
 import {
   OGMA_FALLBACK,
@@ -341,7 +334,7 @@ export function createAcpV2Agent(
   /** Child events arrive through the runtime's observer. */
   const busEvent = (
     runtime: Runtime,
-    event: import("../../core/src/types.ts").AgentEvent,
+    event: import("@ogma/core/types").AgentEvent,
   ) => {
     const known = views.get(event.sessionId);
     if (known) {
@@ -435,7 +428,7 @@ export function createAcpV2Agent(
     const previous = entry.closeMcp;
     entry.closeMcp = undefined;
     await previous?.();
-    let tools: import("../../core/src/types.ts").Tool[] = [];
+    let tools: import("@ogma/core/types").Tool[] = [];
     if (setup.servers.length) {
       const connected = await connectMcpServers(setup.servers, {
         prefix: `mcp${++mcpCount}_`,
@@ -558,7 +551,7 @@ export function createAcpV2Agent(
     })().catch((error) => log(`title failed: ${errorMessage(error)}`));
   };
   /** What an event means beyond its `session/update`. */
-  const sideEffects = (event: import("../../core/src/types.ts").AgentEvent) => {
+  const sideEffects = (event: import("@ogma/core/types").AgentEvent) => {
     if (event.type === "model.fallback")
       notifyOgma(OGMA_FALLBACK, {
         sessionId: event.sessionId,

@@ -1,33 +1,29 @@
-import type { DisplayChange } from "../../../packages/tui/src/change-review.ts";
-import type { ReviewEntry } from "../../../packages/runtime/src/change-review.ts";
-import type { ClientConnection } from "../../../packages/client-core/src/connection.ts";
-import type { OgmaView } from "../../../packages/tui/src/index.ts";
+import type { DisplayChange } from "@ogma/tui/change-review";
+import type { ReviewEntry } from "@ogma/runtime/change-review";
+import type { ClientConnection } from "@ogma/client-core/connection";
+import type { OgmaView } from "@ogma/tui";
 import type {
   RpcMethod,
   QuestionDraftSnapshot,
   QuestionDraftSaveResult,
-} from "../../../packages/protocol/src/contracts.ts";
-import { QuestionDraftSaver } from "../../../packages/tui/src/question-drafts.ts";
-import { openChangeReview } from "../../../packages/tui/src/change-review.ts";
-import { openExecutionControl } from "../../../packages/tui/src/execution-control.ts";
+} from "@ogma/protocol/contracts";
+import { QuestionDraftSaver } from "@ogma/tui/question-drafts";
+import { openChangeReview } from "@ogma/tui/change-review";
+import { openExecutionControl } from "@ogma/tui/execution-control";
 import {
   browseExecutionHistory,
   type ExecutionHistorySource,
-} from "../../../packages/tui/src/execution-history.ts";
+} from "@ogma/tui/execution-history";
 import {
   answerQuestion,
   reviewPlan,
   browsePlanHistory,
   browsePlanProgress,
   confirmLeavePlan,
-} from "../../../packages/tui/src/planning.ts";
-import type { FileChange } from "../../../packages/tools/src/changes.ts";
-import type {
-  Plan,
-  PlanProgress,
-  Questions,
-} from "../../../packages/runtime/src/planning.ts";
-import type { ExecutionItem } from "../../../packages/runtime/src/execution-items.ts";
+} from "@ogma/tui/planning";
+import type { FileChange } from "@ogma/tools/changes";
+import type { Plan, PlanProgress, Questions } from "@ogma/runtime/planning";
+import type { ExecutionItem } from "@ogma/runtime/execution-items";
 export class AttachedWorkflows {
   private modal?: string;
   private question?: { id: string; recovered: boolean; abort: AbortController };
@@ -283,7 +279,7 @@ export class AttachedWorkflows {
   async command(
     command: string,
     arg: string,
-    filter: import("../../../packages/runtime/src/change-review.ts").ReviewFilter = {},
+    filter: import("@ogma/runtime/change-review").ReviewFilter = {},
   ) {
     const id = this.client.state.session?.id;
     if (!id) throw Error("No session selected");

@@ -14,7 +14,7 @@
 // warning and changes nothing.
 import { spawn } from "node:child_process";
 import * as z from "zod";
-import { cleanProcessEnv } from "../../tools/src/process.ts";
+import { cleanProcessEnv } from "@ogma/tools/process";
 
 export const HooksConfig = z
   .array(

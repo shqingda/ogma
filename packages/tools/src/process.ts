@@ -3,10 +3,10 @@ import { createWriteStream, type WriteStream } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import type { ToolContext, ToolResult } from "../../core/src/types.ts";
+import type { ToolContext, ToolResult } from "@ogma/core/types";
 import { ProcessGroup } from "./process-group.ts";
 import { ProcessObservation } from "./process-observation.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 import { withRoots, type SandboxPolicy } from "./sandbox-policy.ts";
 export function cleanProcessEnv() {
   return Object.fromEntries(

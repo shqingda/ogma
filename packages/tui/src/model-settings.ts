@@ -1,7 +1,7 @@
 import type { OgmaView } from "./index.ts";
-import type { ProviderCatalog } from "../../provider/src/catalog.ts";
-import type { ModelSelection, ModelSettings } from "../../core/src/types.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import type { ProviderCatalog } from "@ogma/provider/catalog";
+import type { ModelSelection, ModelSettings } from "@ogma/core/types";
+import { errorMessage } from "@ogma/core/util";
 type ModelControl = "context-window" | "thinking" | "speed";
 export function parseModelControl(field: ModelControl, argument: string) {
   const tokens = argument.trim().split(/\s+/).filter(Boolean);

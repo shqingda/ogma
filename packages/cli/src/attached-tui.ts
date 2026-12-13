@@ -1,27 +1,24 @@
 import { randomUUID } from "node:crypto";
 import { SessionWorkspace, type WorkspaceHandle } from "./session-workspace.ts";
 import { attachedBackgroundSettled } from "./session-monitor.ts";
-import { parseManualCommand } from "../../../packages/tui/src/manual-command.ts";
+import { parseManualCommand } from "@ogma/tui/manual-command";
 import type { AttachedWorkflows } from "./attached-workflows.ts";
-import { openPluginExecution } from "../../../packages/tui/src/plugin-execution.ts";
-import { commandNames } from "../../../packages/tui/src/commands.ts";
-import { SharedHostClient } from "../../../packages/host/src/client.ts";
-import { ClientFiles } from "../../../packages/host/src/client-files.ts";
-import { ClientConnection } from "../../../packages/client-core/src/connection.ts";
-import { rpcTransientMethods } from "../../protocol/src/contracts.ts";
-import type {
-  OgmaView,
-  HistoryDirection,
-} from "../../../packages/tui/src/index.ts";
-import { DraftSaver } from "../../../packages/tui/src/drafts.ts";
-import { preparePrompt } from "../../../packages/runtime/src/attachments.ts";
+import { openPluginExecution } from "@ogma/tui/plugin-execution";
+import { commandNames } from "@ogma/tui/commands";
+import { SharedHostClient } from "@ogma/host/client";
+import { ClientFiles } from "@ogma/host/client-files";
+import { ClientConnection } from "@ogma/client-core/connection";
+import { rpcTransientMethods } from "@ogma/protocol/contracts";
+import type { OgmaView, HistoryDirection } from "@ogma/tui";
+import { DraftSaver } from "@ogma/tui/drafts";
+import { preparePrompt } from "@ogma/runtime/attachments";
 import type {
   AgentBackend,
   AgentEvent,
   Message,
   MessagePage,
-} from "../../../packages/core/src/types.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+} from "@ogma/core/types";
+import { sha256Hex } from "@ogma/core/util";
 
 type AttachOptions = {
   cwd: string;
@@ -36,14 +33,14 @@ type AttachedHandle = WorkspaceHandle & {
     method: "session.delete" | "session.rename",
     params: Record<string, unknown>,
   ): Promise<any>;
-  session(): import("../../core/src/types.ts").Session;
+  session(): import("@ogma/core/types").Session;
   refreshWorkflow(): void;
 };
 export async function attachTui(options: AttachOptions) {
   if (!process.stdin.isTTY || !process.stdout.isTTY)
     throw Error("--attach requires a terminal");
   const [{ createTerminal }, transport] = await Promise.all([
-    import("../../tui/src/index.ts"),
+    import("@ogma/tui"),
     SharedHostClient.connect({
       ...options,
       clientId: options.clientId ?? "main",
@@ -101,10 +98,9 @@ export async function attachTui(options: AttachOptions) {
     await transport.close();
     throw error;
   }
-  const { loadKeybindingsFile } =
-    await import("../../tui/src/keybindings-file.ts");
+  const { loadKeybindingsFile } = await import("@ogma/tui/keybindings-file");
   const keyNotice = await loadKeybindingsFile(transport.endpoint.home);
-  const { parseTuiPreferences } = await import("../../tui/src/preferences.ts");
+  const { parseTuiPreferences } = await import("@ogma/tui/preferences");
   let workspacePreferences = await workspaceFiles
     .preferences()
     .then((value) => parseTuiPreferences(value ?? {}))
@@ -174,7 +170,7 @@ export async function attachTui(options: AttachOptions) {
             limit: 1,
           });
           const session = (
-            matches as import("../../core/src/types.ts").Session[]
+            matches as import("@ogma/core/types").Session[]
           ).find((s) => s.id === id);
           if (!session)
             throw Error(
@@ -240,7 +236,7 @@ export async function attachTui(options: AttachOptions) {
       (workspace.current as AttachedHandle | undefined)?.refreshWorkflow();
     },
   );
-  const { matchesKey } = await import("../../tui/src/primitives.ts");
+  const { matchesKey } = await import("@ogma/tui/primitives");
   removeWorkspaceInput = tui.addInputListener((data) => {
     if (workspace.switching && matchesKey(data, "ctrl+d")) {
       leave();
@@ -303,10 +299,10 @@ export async function attachTui(options: AttachOptions) {
 async function createAttachedSession(
   options: AttachOptions,
   owner: {
-    tui: import("../../tui/src/primitives.ts").TuiAltScreen;
+    tui: import("@ogma/tui/primitives").TuiAltScreen;
     workspace: SessionWorkspace;
     leave(): void;
-    open(id: string): Promise<import("../../core/src/types.ts").Session>;
+    open(id: string): Promise<import("@ogma/core/types").Session>;
     close(id: string): Promise<void>;
     mutateSession(
       id: string,
@@ -316,9 +312,9 @@ async function createAttachedSession(
     removed(id: string): Promise<void>;
     prepareRemoval(id: string): Promise<boolean>;
     preferenceFiles: ClientFiles;
-    preferences(): import("../../tui/src/preferences.ts").TuiPreferences;
+    preferences(): import("@ogma/tui/preferences").TuiPreferences;
     preferencesChanged(
-      value: import("../../tui/src/preferences.ts").TuiPreferences,
+      value: import("@ogma/tui/preferences").TuiPreferences,
     ): void;
     transport?: SharedHostClient;
   },
@@ -330,10 +326,7 @@ async function createAttachedSession(
     runtime: transport,
     view: [ui, workflowsModule],
   } = await openInteractive(
-    Promise.all([
-      import("../../../packages/tui/src/index.ts"),
-      import("./attached-workflows.ts"),
-    ]),
+    Promise.all([import("@ogma/tui"), import("./attached-workflows.ts")]),
     owner.transport
       ? Promise.resolve(owner.transport)
       : SharedHostClient.connect({
@@ -366,9 +359,7 @@ async function createAttachedSession(
   let workflows: AttachedWorkflows | undefined;
   let navigation:
     import("./attached-navigation.ts").AttachedNavigation | undefined;
-  let catalog:
-    | import("../../../packages/provider/src/catalog.ts").ProviderCatalog
-    | undefined;
+  let catalog: import("@ogma/provider/catalog").ProviderCatalog | undefined;
   const configure = async (command: string, arg: string) => {
     if (!navigation) {
       const { AttachedNavigation } = await import("./attached-navigation.ts");
@@ -381,8 +372,8 @@ async function createAttachedSession(
           if (!catalog) {
             const [{ ProviderCatalog }, { KeychainCredentials }] =
               await Promise.all([
-                import("../../../packages/provider/src/catalog.ts"),
-                import("../../../packages/provider/src/credentials.ts"),
+                import("@ogma/provider/catalog"),
+                import("@ogma/provider/credentials"),
               ]);
             catalog = new ProviderCatalog(
               transport.endpoint.home,
@@ -891,8 +882,7 @@ async function createAttachedSession(
       return content.data;
     },
     onCommand: async (text) => {
-      const { parseCommand } =
-        await import("../../../packages/tui/src/commands.ts");
+      const { parseCommand } = await import("@ogma/tui/commands");
       const parsed = parseCommand(text);
       const command = `/${parsed.name}`;
       const rest = parsed.arg;
@@ -901,7 +891,7 @@ async function createAttachedSession(
           if (!client.supports("messages.search"))
             throw Error("Upgrade the host to search message history.");
           const { openMessageSearch } =
-            await import("../../../packages/tui/src/message-search.ts");
+            await import("@ogma/tui/message-search");
           const sessionId = client.state.session?.id;
           if (!sessionId) throw Error("No session selected");
           await openMessageSearch(
@@ -912,12 +902,12 @@ async function createAttachedSession(
                 sessionId,
                 query,
                 before,
-              })) as import("../../../packages/protocol/src/contracts.ts").MessageSearchPage,
+              })) as import("@ogma/protocol/contracts").MessageSearchPage,
             async (request) =>
               (await client.request("messages.content", {
                 sessionId,
                 ...request,
-              })) as import("../../../packages/tui/src/message-search.ts").SearchContent,
+              })) as import("@ogma/tui/message-search").SearchContent,
           );
           return;
         }
@@ -931,8 +921,7 @@ async function createAttachedSession(
           owner.leave();
           return;
         case "/help": {
-          const { commandHelp } =
-            await import("../../../packages/tui/src/commands.ts");
+          const { commandHelp } = await import("@ogma/tui/commands");
           return commandHelp("attached");
         }
         case "/context": {
@@ -947,13 +936,12 @@ async function createAttachedSession(
           await view.showContextUsage(
             (await client.request("context.usage", {
               sessionId: id,
-            })) as import("../../../packages/tui/src/context-usage.ts").ContextUsage,
+            })) as import("@ogma/tui/context-usage").ContextUsage,
           );
           return;
         }
         case "/storage": {
-          const { storageCommand } =
-            await import("../../../packages/tui/src/storage.ts");
+          const { storageCommand } = await import("@ogma/tui/storage");
           const id = client.status.session?.id;
           if (!id || !client.status.canAct)
             throw Error("Select a connected host session first");
@@ -968,7 +956,7 @@ async function createAttachedSession(
             preview: async () =>
               (await client.request("storage.preview", {
                 sessionId: id,
-              })) as import("../../../packages/tui/src/storage.ts").StoragePreview,
+              })) as import("@ogma/tui/storage").StoragePreview,
             clean: async (token) =>
               (await client.request("storage.cleanup", {
                 sessionId: id,
@@ -1026,7 +1014,7 @@ async function createAttachedSession(
         case "/init":
         case "/review": {
           const { initPrompt, reviewPrompt, checkGitRef } =
-            await import("../../../packages/tui/src/work-prompts.ts");
+            await import("@ogma/tui/work-prompts");
           const base = rest.trim();
           if (command === "/init" && base) throw Error("Use /init");
           await client.request("prompt", {
@@ -1039,7 +1027,7 @@ async function createAttachedSession(
         }
         case "/fork": {
           const { chooseForkPoint, parseForkArgument } =
-            await import("../../tui/src/fork-picker.ts");
+            await import("@ogma/tui/fork-picker");
           const original = sessionId!;
           // An older host branches only the whole conversation.
           const choice =
@@ -1144,8 +1132,8 @@ async function createAttachedSession(
   view.warmWhenIdle(() => {
     void Promise.all([
       import("./attached-navigation.ts"),
-      import("../../../packages/provider/src/catalog.ts"),
-      import("../../../packages/provider/src/credentials.ts"),
+      import("@ogma/provider/catalog"),
+      import("@ogma/provider/credentials"),
     ]).catch(() => {});
   });
   view.setActive(false);
@@ -1183,7 +1171,7 @@ async function createAttachedSession(
       clientId: transport.clientId,
       mutateSession: (method, params) => client.request(method, params),
       session: () =>
-        client.status.session as import("../../core/src/types.ts").Session,
+        client.status.session as import("@ogma/core/types").Session,
       title: () => client.status.session?.title ?? fixedId,
       provider: () => client.status.session?.modelSelection?.provider,
       attention: () => workflows?.attentionCount ?? 0,

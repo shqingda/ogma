@@ -5,8 +5,8 @@
 // always win. A template is text the user sends; it runs nothing by itself.
 import { readdir, realpath } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { resolvePath } from "../../tools/src/workspace.ts";
-import { readTextFile } from "../../tools/src/secure-files.ts";
+import { resolvePath } from "@ogma/tools/workspace";
+import { readTextFile } from "@ogma/tools/secure-files";
 
 export type PromptTemplate = {
   name: string;

@@ -1,5 +1,5 @@
 import type { OgmaView } from "./index.ts";
-import type { MessageSearchPage } from "../../protocol/src/contracts.ts";
+import type { MessageSearchPage } from "@ogma/protocol/contracts";
 
 export type SearchContent = { data: string; nextOffset: number | null };
 /** Both backends forward this as `messages.content` params. */

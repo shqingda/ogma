@@ -12,7 +12,7 @@ import {
   type Permission,
   rpcMethods,
   rpcTransientMethods as transient,
-} from "../../protocol/src/contracts.ts";
+} from "@ogma/protocol/contracts";
 
 const MAX_RECEIPTS = 64;
 const MAX_BUFFER = 128;

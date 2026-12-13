@@ -1,5 +1,5 @@
-import type { Agent } from "../../core/src/index.ts";
-import type { SQLiteStore } from "../../storage/src/index.ts";
+import type { Agent } from "@ogma/core";
+import type { SQLiteStore } from "@ogma/storage";
 
 /** Delegated task history and live control share one subtree boundary. */
 export class ChildTasks {

@@ -1,6 +1,6 @@
-import type { Command } from "../../../packages/protocol/src/index.ts";
-import { rpcReadMethods } from "../../../packages/protocol/src/contracts.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import type { Command } from "@ogma/protocol";
+import { rpcReadMethods } from "@ogma/protocol/contracts";
+import { sha256Hex } from "@ogma/core/util";
 
 // Autosaved question drafts use their own revision CAS, not task receipts.
 // This classification does not grant read-only clients mutation permission.

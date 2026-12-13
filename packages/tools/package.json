@@ -3,5 +3,26 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts",
+    "./change-observations": "./src/change-observations.ts",
+    "./changes": "./src/changes.ts",
+    "./codemode": "./src/codemode.ts",
+    "./image-mime": "./src/image-mime.ts",
+    "./indexer": "./src/indexer.ts",
+    "./lsp": "./src/lsp.ts",
+    "./mcp": "./src/mcp.ts",
+    "./process": "./src/process.ts",
+    "./sandbox-policy": "./src/sandbox-policy.ts",
+    "./sandbox-runner": "./src/sandbox-runner.mjs",
+    "./secure-files": "./src/secure-files.ts",
+    "./terminal": "./src/terminal.ts",
+    "./web-fetch": "./src/web-fetch.ts",
+    "./web-search": "./src/web-search.ts",
+    "./workspace": "./src/workspace.ts"
+  },
+  "dependencies": {
+    "@ogma/core": "workspace:*"
+  }
 }

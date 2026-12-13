@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { randomUUID } from "node:crypto";
 import { constants as osConstants } from "node:os";
-import type { Plugin, ToolContext } from "../../core/src/types.ts";
+import type { Plugin, ToolContext } from "@ogma/core/types";
 import type { IPty } from "node-pty";
 
 type PtyLike = Pick<IPty, "pid" | "write" | "onData" | "onExit">;
@@ -107,7 +107,7 @@ import {
   sandboxRunnerArgs,
 } from "./process.ts";
 import { withRoots, type SandboxPolicy } from "./sandbox-policy.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 type TerminalRecord = {
   pty: PtyLike;
   processes: ProcessObservation;

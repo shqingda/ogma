@@ -1,4 +1,4 @@
-import type { OgmaView } from "../../tui/src/index.ts";
+import type { OgmaView } from "@ogma/tui";
 
 const attachUsage =
   'Use /attach PATH, then add your question and send. You can also type @file or @"path with spaces" directly.';
@@ -6,8 +6,7 @@ const attachUsage =
 /** /attach for both clients. Quoted or shell-escaped drag-and-drop paths are accepted. */
 export async function attachPath(view: OgmaView, arg: string) {
   if (!arg.trim()) return attachUsage;
-  const { attachmentReference } =
-    await import("../../runtime/src/attachments.ts");
+  const { attachmentReference } = await import("@ogma/runtime/attachments");
   view.editor.setText(attachmentReference(arg) + " ");
   return "Attachment added. Add your question and press Enter.";
 }
@@ -19,8 +18,8 @@ export async function pasteClipboardImage(
 ) {
   const draft = view.editor.getExpandedText();
   const [{ saveClipboardImage }, { attachmentReference }] = await Promise.all([
-    import("../../runtime/src/clipboard-image.ts"),
-    import("../../runtime/src/attachments.ts"),
+    import("@ogma/runtime/clipboard-image"),
+    import("@ogma/runtime/attachments"),
   ]);
   const path = await saveClipboardImage();
   if (!unchanged() || view.editor.getExpandedText() !== draft)
@@ -36,8 +35,7 @@ export async function previewWithApproval(
   path: string,
   signal: AbortSignal,
 ) {
-  const { previewAttachment } =
-    await import("../../runtime/src/attachments.ts");
+  const { previewAttachment } = await import("@ogma/runtime/attachments");
   return previewAttachment(path, {
     cwd: options.cwd,
     signal,

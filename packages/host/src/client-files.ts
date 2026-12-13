@@ -2,8 +2,8 @@ import { constants } from "node:fs";
 import { open, mkdir, lstat, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { IntentStore, Intent } from "../../client-core/src/connection.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import type { IntentStore, Intent } from "@ogma/client-core/connection";
+import { sha256Hex } from "@ogma/core/util";
 
 /** Private per-workspace/per-view files. Payloads are never automatically sent. */
 export class ClientFiles implements IntentStore {

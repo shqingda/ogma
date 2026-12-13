@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, open, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { Session } from "../../core/src/types.ts";
-import type { SQLiteStore } from "../../storage/src/index.ts";
+import type { Session } from "@ogma/core/types";
+import type { SQLiteStore } from "@ogma/storage";
 import {
   exportFileAttachments,
   exportImageAttachment,

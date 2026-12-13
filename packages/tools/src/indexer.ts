@@ -4,8 +4,8 @@ import { runProcess, resolvePath } from "./index.ts";
 import { sensitivePath } from "./workspace.ts";
 import { readFileBytes, isFileTooLarge } from "./secure-files.ts";
 import { cleanProcessEnv } from "./process.ts";
-import type { Plugin, ToolContext } from "../../core/src/types.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import type { Plugin, ToolContext } from "@ogma/core/types";
+import { sha256Hex } from "@ogma/core/util";
 export type Chunk = {
   id: string;
   workspace: string;

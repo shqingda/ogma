@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 const cliArgs = process.argv.slice(2);
 if (cliArgs[0] === "update") {
   try {
@@ -148,8 +148,7 @@ async function main() {
   if (values.demo && endpointOptions)
     throw Error("--demo uses the offline model; omit custom endpoint options");
   if (values.models) {
-    const { listModels } =
-      await import("../../../packages/provider/src/index.ts");
+    const { listModels } = await import("@ogma/provider");
     for (const m of await listModels())
       console.log(`${m.provider}/${m.id}\t${m.context}`);
     return;
@@ -177,13 +176,12 @@ async function main() {
     );
   }
   let endpointCapabilities:
-    | import("../../../packages/core/src/types.ts").EndpointCapabilities
-    | undefined;
+    import("@ogma/core/types").EndpointCapabilities | undefined;
   if (values["endpoint-capabilities"] !== undefined) {
     if (!values["base-url"])
       throw Error("--endpoint-capabilities requires an explicit --base-url");
     const { endpointCapabilitiesSchema } =
-      await import("../../../packages/provider/src/settings.ts");
+      await import("@ogma/provider/settings");
     endpointCapabilities = endpointCapabilitiesSchema.parse(
       JSON.parse(values["endpoint-capabilities"]),
     );
@@ -211,10 +209,8 @@ async function main() {
     const apiKey = process.env[values["endpoint-key-env"]];
     if (!apiKey?.trim())
       throw Error("Endpoint API key environment variable is empty or unset");
-    const { KeychainCredentials } =
-      await import("../../../packages/provider/src/credentials.ts");
-    const { saveEndpointApiKey } =
-      await import("../../../packages/provider/src/endpoint.ts");
+    const { KeychainCredentials } = await import("@ogma/provider/credentials");
+    const { saveEndpointApiKey } = await import("@ogma/provider/endpoint");
     const { homedir } = await import("node:os");
     const { join } = await import("node:path");
     await saveEndpointApiKey(
@@ -249,7 +245,7 @@ async function main() {
     await (await import("./acp-serve.ts")).serveAcpRouter(options);
     return;
   }
-  const { Runtime } = await import("../../../packages/runtime/src/index.ts");
+  const { Runtime } = await import("@ogma/runtime");
   if (prompt !== undefined) {
     const runtime = await Runtime.open({
       ...options,

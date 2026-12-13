@@ -242,25 +242,127 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
 
-  packages/cli: {}
+  packages/cli:
+    dependencies:
+      '@ogma/client-core':
+        specifier: workspace:*
+        version: link:../client-core
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ogma/host':
+        specifier: workspace:*
+        version: link:../host
+      '@ogma/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@ogma/provider':
+        specifier: workspace:*
+        version: link:../provider
+      '@ogma/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@ogma/storage':
+        specifier: workspace:*
+        version: link:../storage
+      '@ogma/tools':
+        specifier: workspace:*
+        version: link:../tools
+      '@ogma/tui':
+        specifier: workspace:*
+        version: link:../tui
 
-  packages/client-core: {}
+  packages/client-core:
+    dependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ogma/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   packages/core: {}
 
-  packages/host: {}
+  packages/host:
+    dependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ogma/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      '@ogma/client-core':
+        specifier: workspace:*
+        version: link:../client-core
 
-  packages/protocol: {}
+  packages/protocol:
+    devDependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
 
-  packages/provider: {}
+  packages/provider:
+    dependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
 
-  packages/runtime: {}
+  packages/runtime:
+    dependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ogma/provider':
+        specifier: workspace:*
+        version: link:../provider
+      '@ogma/storage':
+        specifier: workspace:*
+        version: link:../storage
+      '@ogma/tools':
+        specifier: workspace:*
+        version: link:../tools
+    devDependencies:
+      '@ogma/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
-  packages/storage: {}
+  packages/storage:
+    devDependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ogma/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@ogma/tools':
+        specifier: workspace:*
+        version: link:../tools
 
-  packages/tools: {}
+  packages/tools:
+    dependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
 
-  packages/tui: {}
+  packages/tui:
+    dependencies:
+      '@ogma/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ogma/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@ogma/tools':
+        specifier: workspace:*
+        version: link:../tools
+    devDependencies:
+      '@ogma/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@ogma/provider':
+        specifier: workspace:*
+        version: link:../provider
 
 packages:
 

@@ -3,5 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts",
+    "./change-diff": "./src/change-diff.ts",
+    "./change-evidence": "./src/change-evidence.ts",
+    "./fallback": "./src/fallback.ts",
+    "./file-references": "./src/file-references.ts",
+    "./jobs": "./src/jobs.ts",
+    "./pending-prompts": "./src/pending-prompts.ts",
+    "./spend": "./src/spend.ts",
+    "./steering-queue": "./src/steering-queue.ts",
+    "./task-graph": "./src/task-graph.ts",
+    "./types": "./src/types.ts",
+    "./util": "./src/util.ts"
+  }
 }

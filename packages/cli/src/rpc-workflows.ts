@@ -1,11 +1,11 @@
 import { QuestionService } from "./question-service.ts";
 import { randomUUID } from "node:crypto";
 import * as z from "zod";
-import type { Runtime } from "../../../packages/runtime/src/index.ts";
-import type { Agent, Session } from "../../../packages/core/src/index.ts";
-import type { Questions } from "../../../packages/runtime/src/planning.ts";
-import { executionItems } from "../../../packages/runtime/src/execution-items.ts";
-import { changeDiff } from "../../../packages/core/src/change-diff.ts";
+import type { Runtime } from "@ogma/runtime";
+import type { Agent, Session } from "@ogma/core";
+import type { Questions } from "@ogma/runtime/planning";
+import { executionItems } from "@ogma/runtime/execution-items";
+import { changeDiff } from "@ogma/core/change-diff";
 const kindSchema = z.enum([
   "queue",
   "terminals",

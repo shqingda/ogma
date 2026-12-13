@@ -1,9 +1,9 @@
 import * as z from "zod";
-import type { Runtime } from "../../../packages/runtime/src/index.ts";
-import type { ModelSelection } from "../../../packages/core/src/types.ts";
-import { permissionModeSchema } from "../../../packages/runtime/src/permissions.ts";
-import { validateCapabilitySettings } from "../../../packages/provider/src/settings.ts";
-export { modelSettingsSchema } from "../../../packages/provider/src/settings.ts";
+import type { Runtime } from "@ogma/runtime";
+import type { ModelSelection } from "@ogma/core/types";
+import { permissionModeSchema } from "@ogma/runtime/permissions";
+import { validateCapabilitySettings } from "@ogma/provider/settings";
+export { modelSettingsSchema } from "@ogma/provider/settings";
 export async function validateSettings(
   runtime: Runtime,
   selection: ModelSelection,

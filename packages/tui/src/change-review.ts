@@ -1,13 +1,13 @@
-import type { ReviewEntry } from "../../runtime/src/change-review.ts";
+import type { ReviewEntry } from "@ogma/runtime/change-review";
 import { realpath } from "node:fs/promises";
 import { relative } from "node:path";
-import type { FileChange } from "../../tools/src/changes.ts";
+import type { FileChange } from "@ogma/tools/changes";
 import type { OgmaView } from "./index.ts";
 
-import { changeDiff } from "../../core/src/change-diff.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { changeDiff } from "@ogma/core/change-diff";
+import { errorMessage } from "@ogma/core/util";
 export type DisplayChange = FileChange | ReviewEntry;
-export { changeDiff } from "../../core/src/change-diff.ts";
+export { changeDiff } from "@ogma/core/change-diff";
 /**
  * Committed changes from the newest through `id`, newest first. Rolling them
  * back in this order lets each step pass the single-change conflict check.

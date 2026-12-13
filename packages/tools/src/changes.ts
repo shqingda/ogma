@@ -1,7 +1,7 @@
 import {
   changeOriginSchema,
   type ChangeOrigin,
-} from "../../core/src/change-evidence.ts";
+} from "@ogma/core/change-evidence";
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -13,7 +13,7 @@ import {
   SecureFileError,
 } from "./secure-files.ts";
 import { updateTextFile } from "./workspace.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import { sha256Hex } from "@ogma/core/util";
 
 const recordSchema = z.object({
   id: z.string().uuid(),

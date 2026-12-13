@@ -1,13 +1,10 @@
 import * as z from "zod";
 import { RpcWorkflows } from "./rpc-workflows.ts";
-import { planExecutionPrompt } from "../../../packages/runtime/src/planning.ts";
+import { planExecutionPrompt } from "@ogma/runtime/planning";
 import { commandDigest, isMutation } from "./rpc-receipts.ts";
 import { randomUUID } from "node:crypto";
 import type { Readable, Writable } from "node:stream";
-import {
-  Runtime,
-  type RuntimeOptions,
-} from "../../../packages/runtime/src/index.ts";
+import { Runtime, type RuntimeOptions } from "@ogma/runtime";
 import {
   Command,
   JsonLines,
@@ -15,20 +12,16 @@ import {
   publicEvent,
   publicSession,
   isControlMethod,
-} from "../../../packages/protocol/src/index.ts";
-import type {
-  Session,
-  Agent,
-  PermissionRequest,
-} from "../../../packages/core/src/index.ts";
+} from "@ogma/protocol";
+import type { Session, Agent, PermissionRequest } from "@ogma/core";
 import {
   rpcReadMethods,
   HelloParams,
   rpcCapabilities,
   RunCancelParams,
   SteerParams,
-} from "../../../packages/protocol/src/contracts.ts";
-import { errorMessage } from "../../core/src/util.ts";
+} from "@ogma/protocol/contracts";
+import { errorMessage } from "@ogma/core/util";
 const integer = (
   value: unknown,
   fallback: number,
@@ -60,7 +53,7 @@ type ScopeState = {
 };
 type SharedRpcOptions = {
   instanceId: string;
-  store: import("../../../packages/storage/src/index.ts").SQLiteStore;
+  store: import("@ogma/storage").SQLiteStore;
   localScope(scope: string): boolean;
   beforeClose?(): Promise<void>;
 };
@@ -933,7 +926,7 @@ export async function serveRpc(
             .parse(p.images);
           if (images?.length) {
             const { validateImageInputs } =
-              await import("../../../packages/runtime/src/attachments.ts");
+              await import("@ogma/runtime/attachments");
             validateImageInputs(images);
           }
           const files = z
@@ -952,7 +945,7 @@ export async function serveRpc(
             .parse(p.files);
           if (files?.length) {
             const { validateFileInputs } =
-              await import("../../../packages/runtime/src/attachments.ts");
+              await import("@ogma/runtime/attachments");
             validateFileInputs(files);
           }
           if (!text.trim() && !images?.length && !files?.length)

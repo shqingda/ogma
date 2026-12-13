@@ -7,7 +7,7 @@ import type {
   CredentialInfo,
   AuthOperationOptions,
 } from "./types.ts";
-import { sha256Hex, sleep } from "../../core/src/util.ts";
+import { sha256Hex, sleep } from "@ogma/core/util";
 export class KeychainCredentials implements CredentialStore {
   private namespace: string;
   private cache: Record<string, CredentialInfo> = {};

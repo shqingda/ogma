@@ -1,38 +1,28 @@
 import { randomUUID } from "node:crypto";
-import { pluginResult } from "../../../packages/tui/src/plugin-execution.ts";
-import type { ClientConnection } from "../../../packages/client-core/src/connection.ts";
-import type { ClientFiles } from "../../../packages/host/src/client-files.ts";
-import type { OgmaView } from "../../../packages/tui/src/index.ts";
-import type {
-  Session,
-  ModelSelection,
-  ModelSettings,
-} from "../../../packages/core/src/types.ts";
+import { pluginResult } from "@ogma/tui/plugin-execution";
+import type { ClientConnection } from "@ogma/client-core/connection";
+import type { ClientFiles } from "@ogma/host/client-files";
+import type { OgmaView } from "@ogma/tui";
+import type { Session, ModelSelection, ModelSettings } from "@ogma/core/types";
 import {
   rpcReadMethods,
   type DurableCommandReceipt,
   type RpcMethod,
-} from "../../../packages/protocol/src/contracts.ts";
-import { sessionCommand } from "../../../packages/tui/src/sessions.ts";
-import { openModelPicker } from "../../../packages/tui/src/model-picker.ts";
-import {
-  openModelControl,
-  openModelSettings,
-} from "../../../packages/tui/src/model-settings.ts";
-import { openGeneralSettings } from "../../../packages/tui/src/general-settings.ts";
-import { openPermissions } from "../../../packages/tui/src/permissions.ts";
+} from "@ogma/protocol/contracts";
+import { sessionCommand } from "@ogma/tui/sessions";
+import { openModelPicker } from "@ogma/tui/model-picker";
+import { openModelControl, openModelSettings } from "@ogma/tui/model-settings";
+import { openGeneralSettings } from "@ogma/tui/general-settings";
+import { openPermissions } from "@ogma/tui/permissions";
 import {
   permissionModeSchema,
   type PermissionMode,
-} from "../../../packages/runtime/src/permissions.ts";
+} from "@ogma/runtime/permissions";
 import {
   parseTuiPreferences,
   type TuiPreferences,
-} from "../../../packages/tui/src/preferences.ts";
-import type {
-  ProviderCatalog,
-  ModelChoice,
-} from "../../../packages/provider/src/catalog.ts";
+} from "@ogma/tui/preferences";
+import type { ProviderCatalog, ModelChoice } from "@ogma/provider/catalog";
 import type { ResourceEntry } from "./rpc-configuration.ts";
 
 export class AttachedNavigation {
@@ -252,8 +242,7 @@ export class AttachedNavigation {
       return;
     }
     if (command === "/market") {
-      const { marketCommand } =
-        await import("../../../packages/tui/src/resources.ts");
+      const { marketCommand } = await import("@ogma/tui/resources");
       this.view.notice(
         await marketCommand(arg, (request) =>
           this.request("resources.market", request),
@@ -262,8 +251,7 @@ export class AttachedNavigation {
       return;
     }
     if (command === "/resources") {
-      const { resourceCommand } =
-        await import("../../../packages/tui/src/resources.ts");
+      const { resourceCommand } = await import("@ogma/tui/resources");
       const result = await resourceCommand(arg, {
         reload: () => this.request("resources.reload"),
         install: (request) => this.request("resources.install", request),
@@ -527,7 +515,7 @@ export class AttachedNavigation {
         this.request<
           Awaited<
             ReturnType<
-              import("../../../packages/provider/src/catalog.ts").ProviderCatalog["capabilities"]
+              import("@ogma/provider/catalog").ProviderCatalog["capabilities"]
             >
           >
         >("model.capabilities", {

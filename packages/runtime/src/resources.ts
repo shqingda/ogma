@@ -6,7 +6,7 @@ import {
   readTextFile,
   replaceTextFile,
   SecureFileError,
-} from "../../tools/src/secure-files.ts";
+} from "@ogma/tools/secure-files";
 
 const object = z.record(z.string(), z.unknown());
 const trustedPaths = z

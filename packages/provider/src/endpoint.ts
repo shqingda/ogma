@@ -1,11 +1,11 @@
-import type { ModelSelection } from "../../core/src/types.ts";
+import type { ModelSelection } from "@ogma/core/types";
 import { endpointCapabilitiesSchema, reasoningLevels } from "./settings.ts";
 import type {
   AuthOperationOptions,
   CredentialStore,
   ProviderModel,
 } from "./types.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import { sha256Hex } from "@ogma/core/util";
 import { authError } from "./auth.ts";
 
 export function normalizeEndpointUrl(baseUrl: string): string {

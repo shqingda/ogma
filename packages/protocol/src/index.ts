@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import type { AgentEvent, Message, Session } from "../../core/src/types.ts";
+import type { AgentEvent, Message, Session } from "@ogma/core/types";
 import { rpcMethods } from "./contracts.ts";
 export { protocolVersion } from "./contracts.ts";
 export const isControlMethod = (method: string) =>

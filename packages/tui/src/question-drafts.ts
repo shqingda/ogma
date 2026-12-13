@@ -2,7 +2,7 @@ import type {
   QuestionDraft,
   QuestionDraftSnapshot,
   QuestionDraftSaveResult,
-} from "../../protocol/src/contracts.ts";
+} from "@ogma/protocol/contracts";
 
 /** One question panel owns one revision stream. Conflicts require reopening. */
 export class QuestionDraftSaver {

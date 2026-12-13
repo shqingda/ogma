@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 export function cliBuildOptions() {
@@ -19,6 +20,16 @@ export function cliBuildOptions() {
     minifyIdentifiers: true,
     metafile: true,
     plugins: [
+      {
+        // `packages: "external"` 会把所有包名都留给运行时解析，包括我们自己的工作区包。
+        // 发布产物里没有 packages/，所以按各包的 exports 找到源码并打进来。
+        name: "workspace-packages",
+        setup(build) {
+          build.onResolve({ filter: /^@ogma\// }, ({ path, importer }) => ({
+            path: createRequire(importer).resolve(path),
+          }));
+        },
+      },
       {
         name: "startup-js-dependencies",
         setup(build) {

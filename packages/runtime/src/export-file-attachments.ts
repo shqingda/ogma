@@ -1,6 +1,6 @@
 import { mkdir, open, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
-import type { SQLiteStore } from "../../storage/src/index.ts";
+import type { SQLiteStore } from "@ogma/storage";
 import type { FileHandle } from "node:fs/promises";
 import { validateFileInputs } from "./attachments.ts";
 

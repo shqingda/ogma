@@ -1,11 +1,8 @@
 import { supportedThinkingLevels } from "./transport/shared.ts";
 import type { ProviderModel } from "./types.ts";
-import type {
-  EndpointCapabilities,
-  ModelSettings,
-} from "../../core/src/types.ts";
+import type { EndpointCapabilities, ModelSettings } from "@ogma/core/types";
 import * as z from "zod";
-export type { ModelSettings } from "../../core/src/types.ts";
+export type { ModelSettings } from "@ogma/core/types";
 export function isBuiltinDemo(
   selection:
     { provider?: string; model?: string; baseUrl?: string } | undefined,

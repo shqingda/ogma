@@ -1,9 +1,5 @@
-import { planText } from "../../runtime/src/plan-text.ts";
-import type {
-  Plan,
-  PlanProgress,
-  Questions,
-} from "../../runtime/src/planning.ts";
+import { planText } from "@ogma/runtime/plan-text";
+import type { Plan, PlanProgress, Questions } from "@ogma/runtime/planning";
 import type { OgmaView } from "./index.ts";
 import type { QuestionDraftSaver } from "./question-drafts.ts";
 export async function askQuestions(
@@ -304,7 +300,7 @@ export async function browsePlanHistory(
   source: {
     list(
       before?: number,
-    ): Promise<import("../../runtime/src/planning.ts").PlanHistory>;
+    ): Promise<import("@ogma/runtime/planning").PlanHistory>;
     detail(id: string): Promise<Plan>;
   },
 ) {
@@ -400,7 +396,7 @@ export async function browsePlanProgress(
     changes(planId: string, step: number): Promise<void>;
     tool(
       planId: string,
-      tool: import("../../core/src/change-evidence.ts").ToolEvidence,
+      tool: import("@ogma/core/change-evidence").ToolEvidence,
       offset: number,
       limit: number,
       signal: AbortSignal,
@@ -489,7 +485,7 @@ export async function browsePlanProgress(
 }
 
 function evidenceText(
-  evidence: import("../../core/src/change-evidence.ts").StepEvidence,
+  evidence: import("@ogma/core/change-evidence").StepEvidence,
 ) {
   return (
     `${evidence.reliable} reliable edits · ${evidence.observed} observed differences · ${evidence.tools.length} tool results\n\n` +

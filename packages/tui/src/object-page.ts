@@ -20,7 +20,7 @@ import {
   error as errorText,
 } from "./theme.ts";
 import { sanitize } from "./text.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 
 const singleLine = (text: string) =>
   sanitize(text.replace(/[\t\r\n\u2028\u2029]+/g, " "));

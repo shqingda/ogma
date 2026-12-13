@@ -3,5 +3,42 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts",
+    "./change-review": "./src/change-review.ts",
+    "./commands": "./src/commands.ts",
+    "./context-usage": "./src/context-usage.ts",
+    "./drafts": "./src/drafts.ts",
+    "./execution-control": "./src/execution-control.ts",
+    "./execution-history": "./src/execution-history.ts",
+    "./fork-picker": "./src/fork-picker.ts",
+    "./general-settings": "./src/general-settings.ts",
+    "./keybindings-file": "./src/keybindings-file.ts",
+    "./manual-command": "./src/manual-command.ts",
+    "./message-search": "./src/message-search.ts",
+    "./model-picker": "./src/model-picker.ts",
+    "./model-settings": "./src/model-settings.ts",
+    "./object-page": "./src/object-page.ts",
+    "./permissions": "./src/permissions.ts",
+    "./planning": "./src/planning.ts",
+    "./plugin-execution": "./src/plugin-execution.ts",
+    "./preferences": "./src/preferences.ts",
+    "./primitives": "./src/primitives.ts",
+    "./question-drafts": "./src/question-drafts.ts",
+    "./resources": "./src/resources.ts",
+    "./sessions": "./src/sessions.ts",
+    "./storage": "./src/storage.ts",
+    "./text": "./src/text.ts",
+    "./work-prompts": "./src/work-prompts.ts",
+    "./workbench": "./src/workbench.ts"
+  },
+  "dependencies": {
+    "@ogma/core": "workspace:*",
+    "@ogma/runtime": "workspace:*",
+    "@ogma/tools": "workspace:*"
+  },
+  "devDependencies": {
+    "@ogma/protocol": "workspace:*",
+    "@ogma/provider": "workspace:*"
+  }
 }

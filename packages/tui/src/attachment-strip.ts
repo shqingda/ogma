@@ -1,7 +1,7 @@
 import {
   fileReferenceRanges,
   type FileReference,
-} from "../../core/src/file-references.ts";
+} from "@ogma/core/file-references";
 import {
   matchesKey,
   truncateToWidth,

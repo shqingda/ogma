@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { mkdir, realpath, lstat, open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { sha256Hex } from "../../core/src/util.ts";
+import { sha256Hex } from "@ogma/core/util";
 
 export async function hostEndpoint(options: { cwd: string; home?: string }) {
   const home = options.home ?? join(homedir(), ".ogma");

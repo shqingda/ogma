@@ -1,11 +1,7 @@
-import type { ChangeObservations } from "../../tools/src/change-observations.ts";
+import type { ChangeObservations } from "@ogma/tools/change-observations";
 import { randomUUID } from "node:crypto";
-import type {
-  PluginHost,
-  Session,
-  PluginExecutionContext,
-} from "../../core/src/index.ts";
-import type { SQLiteStore } from "../../storage/src/index.ts";
+import type { PluginHost, Session, PluginExecutionContext } from "@ogma/core";
+import type { SQLiteStore } from "@ogma/storage";
 import type { Planning } from "./planning.ts";
 
 export type PluginInvocation = { invocationId?: string; scope?: string };
@@ -110,8 +106,7 @@ export class PluginExecutions {
       committing: false,
     };
     this.active.set(session.id, run);
-    let plan:
-      import("../../core/src/change-evidence.ts").PlanReference | undefined;
+    let plan: import("@ogma/core/change-evidence").PlanReference | undefined;
     let lost = false;
     const checkpoint = async () => {
       controller.signal.throwIfAborted();

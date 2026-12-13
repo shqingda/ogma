@@ -7,8 +7,8 @@
 // array (a batch) with a single -32600, for v1 clients too.
 import { PassThrough, Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
-import type { RuntimeOptions } from "../../../packages/runtime/src/index.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import type { RuntimeOptions } from "@ogma/runtime";
+import { errorMessage } from "@ogma/core/util";
 import { serveAcp } from "./acp.ts";
 import { createAcpV2Agent } from "./acp-v2.ts";
 

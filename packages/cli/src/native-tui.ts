@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
-import { openPluginExecution } from "../../tui/src/plugin-execution.ts";
-import { parseManualCommand } from "../../tui/src/manual-command.ts";
-import { Runtime, type RuntimeOptions } from "../../runtime/src/index.ts";
-import type { EndpointCapabilities } from "../../core/src/types.ts";
+import { openPluginExecution } from "@ogma/tui/plugin-execution";
+import { parseManualCommand } from "@ogma/tui/manual-command";
+import { Runtime, type RuntimeOptions } from "@ogma/runtime";
+import type { EndpointCapabilities } from "@ogma/core/types";
 import { SessionWorkspace, type WorkspaceHandle } from "./session-workspace.ts";
 import { backgroundWorkSettled } from "./session-monitor.ts";
 
@@ -28,7 +28,7 @@ export async function nativeTui(
   let exiting = false;
   let removeWorkspaceInput = () => {};
   const { loadPermissionMode, permissionOptions } =
-    await import("../../../packages/runtime/src/permissions.ts");
+    await import("@ogma/runtime/permissions");
   const { homedir } = await import("node:os");
   const { join } = await import("node:path");
   const permissionMode = await loadPermissionMode(
@@ -38,14 +38,13 @@ export async function nativeTui(
   const { openInteractive } = await import("./interactive-startup.ts");
   // Start the storage worker before evaluating the TUI's synchronous module
   // graph, so schema initialization can progress while the main thread loads UI.
-  const { SQLiteStore } =
-    await import("../../../packages/storage/src/index.ts");
+  const { SQLiteStore } = await import("@ogma/storage");
   const startupStore = await SQLiteStore.open(
     join(options.home ?? join(homedir(), ".ogma"), "sessions.sqlite"),
   );
   let runtime: Runtime;
   const opened = await openInteractive(
-    import("../../../packages/tui/src/index.ts"),
+    import("@ogma/tui"),
     Runtime.open(
       {
         ...options,
@@ -75,10 +74,9 @@ export async function nativeTui(
     () => workspace.current!.view,
   );
   const { loadTuiPreferences, saveTuiPreferences } =
-    await import("../../../packages/tui/src/preferences.ts");
+    await import("@ogma/tui/preferences");
   let preferences = await loadTuiPreferences(runtime.options.home!);
-  const { loadKeybindingsFile } =
-    await import("../../../packages/tui/src/keybindings-file.ts");
+  const { loadKeybindingsFile } = await import("@ogma/tui/keybindings-file");
   const keyNotice = await loadKeybindingsFile(runtime.options.home!);
   const { selectInitialSession } = await import("./startup.ts");
   let initialSession: Awaited<ReturnType<typeof runtime.session>>;
@@ -218,7 +216,7 @@ export async function nativeTui(
       }
     },
   );
-  const { matchesKey } = await import("../../tui/src/primitives.ts");
+  const { matchesKey } = await import("@ogma/tui/primitives");
   removeWorkspaceInput = tui.addInputListener((data) => {
     if (workspace.switching && matchesKey(data, "ctrl+d")) {
       exit();
@@ -231,12 +229,12 @@ export async function nativeTui(
     handleRuntimes.set(id, runtime);
     const options = runtime.options;
     const localQuestions = projectQuestions.get(options.cwd)!;
-    let view: import("../../tui/src/index.ts").OgmaView;
+    let view: import("@ogma/tui").OgmaView;
     let session = await runtime.session(id);
     let disposed = false;
     let agent = await runtime.agent(session);
     let promptWork: Promise<void> | undefined;
-    const { DraftSaver } = await import("../../../packages/tui/src/drafts.ts");
+    const { DraftSaver } = await import("@ogma/tui/drafts");
     const draftSessionId = session.id;
     const drafts = new DraftSaver(
       (id, text) => runtime.store.saveDraft(id, text),
@@ -298,8 +296,7 @@ export async function nativeTui(
         await runtime.planning.load(session.id, true);
         const state = runtime.planning.get(session.id);
         if (!state.active || !state.plan) return;
-        const { reviewPlan } =
-          await import("../../../packages/tui/src/planning.ts");
+        const { reviewPlan } = await import("@ogma/tui/planning");
         const result = await reviewPlan(view, state.plan);
         if (result.action === "keep") {
           view.notice("Plan kept read-only. Use /plan to review again.");
@@ -312,8 +309,7 @@ export async function nativeTui(
         }
         const approved = await runtime.approvePlan(session, result.id);
         updateStatus();
-        const { planExecutionPrompt } =
-          await import("../../../packages/runtime/src/planning.ts");
+        const { planExecutionPrompt } = await import("@ogma/runtime/planning");
         view.notice(
           "Plan approved. Starting execution under the current permissions.",
         );
@@ -378,7 +374,7 @@ export async function nativeTui(
     const { promptCompletions, expandPromptCommand } =
       await import("./prompt-commands.ts");
     const prompts = await promptCompletions(options.home, options.cwd);
-    const { commandNames } = await import("../../tui/src/commands.ts");
+    const { commandNames } = await import("@ogma/tui/commands");
     const nativeCommands = new Set(commandNames("native"));
     view = new OgmaView(tui, {
       active: false,
@@ -475,15 +471,13 @@ export async function nativeTui(
       onCancelRun: (runId) => agent.cancelRun(runId),
       onHistory: history,
       onCommand: async (text) => {
-        const { parseCommand } =
-          await import("../../../packages/tui/src/commands.ts");
+        const { parseCommand } = await import("@ogma/tui/commands");
         const { name: command, arg } = parseCommand(text);
         const reviewChanges = async (
-          filter: import("../../../packages/runtime/src/change-review.ts").ReviewFilter = {},
+          filter: import("@ogma/runtime/change-review").ReviewFilter = {},
         ) => {
-          const { openChangeReview } =
-            await import("../../../packages/tui/src/change-review.ts");
-          let reviewRows: import("../../../packages/runtime/src/change-review.ts").ReviewEntry[] =
+          const { openChangeReview } = await import("@ogma/tui/change-review");
+          let reviewRows: import("@ogma/runtime/change-review").ReviewEntry[] =
             [];
           let warnings: string[] = [];
           await openChangeReview(view, {
@@ -507,7 +501,7 @@ export async function nativeTui(
           });
         };
         const applyActiveModel = async (
-          settings: import("../../../packages/core/src/types.ts").ModelSettings,
+          settings: import("@ogma/core/types").ModelSettings,
         ) => {
           await bind(
             await runtime.setModel(
@@ -520,7 +514,7 @@ export async function nativeTui(
         };
         const configureSettings = async () => {
           const { openGeneralSettings } =
-            await import("../../../packages/tui/src/general-settings.ts");
+            await import("@ogma/tui/general-settings");
           await openGeneralSettings(view, preferences, applyPreferences);
         };
         const configureControl = async (
@@ -530,8 +524,7 @@ export async function nativeTui(
             throw Error(
               "Finish or cancel the run before changing model settings.",
             );
-          const { openModelControl } =
-            await import("../../../packages/tui/src/model-settings.ts");
+          const { openModelControl } = await import("@ogma/tui/model-settings");
           const active = agent.options.session.modelSelection!;
           const defaults =
             (await runtime.providerCatalog().readDefault()) ??
@@ -553,7 +546,7 @@ export async function nativeTui(
               "Finish or cancel the run before changing model settings.",
             );
           const { openModelSettings } =
-            await import("../../../packages/tui/src/model-settings.ts");
+            await import("@ogma/tui/model-settings");
           await openModelSettings(
             view,
             runtime.providerCatalog(),
@@ -574,7 +567,7 @@ export async function nativeTui(
           }
           case "search": {
             const { openMessageSearch } =
-              await import("../../../packages/tui/src/message-search.ts");
+              await import("@ogma/tui/message-search");
             const { libraryRequest } = await import("./rpc-library.ts");
             const id = session.id;
             await openMessageSearch(
@@ -588,15 +581,14 @@ export async function nativeTui(
                   "messages.content",
                   request,
                   () => runtime.session(id),
-                )) as import("../../../packages/tui/src/message-search.ts").SearchContent,
+                )) as import("@ogma/tui/message-search").SearchContent,
             );
             return;
           }
           case "plan": {
             if (arg.trim() === "progress") {
               const id = session.id;
-              const { browsePlanProgress } =
-                await import("../../../packages/tui/src/planning.ts");
+              const { browsePlanProgress } = await import("@ogma/tui/planning");
               await browsePlanProgress(
                 view,
                 async () => {
@@ -623,8 +615,7 @@ export async function nativeTui(
             }
             if (arg.trim() === "history") {
               const id = session.id;
-              const { browsePlanHistory } =
-                await import("../../../packages/tui/src/planning.ts");
+              const { browsePlanHistory } = await import("@ogma/tui/planning");
               await browsePlanHistory(view, {
                 list: async (before) => {
                   await runtime.planning.load(id, true);
@@ -640,8 +631,7 @@ export async function nativeTui(
               );
             await runtime.planning.load(session.id, true);
             if (arg.trim() === "cancel") {
-              const { confirmLeavePlan } =
-                await import("../../../packages/tui/src/planning.ts");
+              const { confirmLeavePlan } = await import("@ogma/tui/planning");
               await confirmLeavePlan(view, async () => {
                 await runtime.setPlanning(session, false);
                 updateStatus();
@@ -672,7 +662,7 @@ export async function nativeTui(
               const history = /^history(?:\s+(.+))?$/u.exec(arg.trim());
               if (history) {
                 const { browseExecutionHistory } =
-                  await import("../../../packages/tui/src/execution-history.ts");
+                  await import("@ogma/tui/execution-history");
                 const id = session.id;
                 await browseExecutionHistory(
                   view,
@@ -687,7 +677,7 @@ export async function nativeTui(
                 return;
               }
               const { openExecutionControl } =
-                await import("../../../packages/tui/src/execution-control.ts");
+                await import("@ogma/tui/execution-control");
               await openExecutionControl(
                 view,
                 {
@@ -719,12 +709,11 @@ export async function nativeTui(
               throw Error(
                 "Finish or cancel the run before changing permissions.",
               );
-            const { openPermissions } =
-              await import("../../../packages/tui/src/permissions.ts");
+            const { openPermissions } = await import("@ogma/tui/permissions");
             const { permissionModeSchema, permissionOptions } =
-              await import("../../../packages/runtime/src/permissions.ts");
+              await import("@ogma/runtime/permissions");
             const apply = async (
-              mode: import("../../../packages/runtime/src/permissions.ts").PermissionMode,
+              mode: import("@ogma/runtime/permissions").PermissionMode,
             ) => {
               await runtime.setPermissionMode(mode);
               updateStatus();
@@ -769,8 +758,7 @@ export async function nativeTui(
             await configureControl(command);
             return;
           case "storage": {
-            const { storageCommand } =
-              await import("../../../packages/tui/src/storage.ts");
+            const { storageCommand } = await import("@ogma/tui/storage");
             const id = session.id;
             return storageCommand(arg, {
               preview: () => runtime.previewCleanup(id),
@@ -778,13 +766,11 @@ export async function nativeTui(
             });
           }
           case "market": {
-            const { marketCommand } =
-              await import("../../../packages/tui/src/resources.ts");
+            const { marketCommand } = await import("@ogma/tui/resources");
             return marketCommand(arg, (request) => runtime.market(request));
           }
           case "resources": {
-            const { resourceCommand } =
-              await import("../../../packages/tui/src/resources.ts");
+            const { resourceCommand } = await import("@ogma/tui/resources");
             const result = await resourceCommand(arg, {
               reload: () => runtime.reloadResources(),
               install: (request) => runtime.installResource(request),
@@ -796,7 +782,7 @@ export async function nativeTui(
           }
           case "status": {
             const { sandboxStatus, resolveSandboxPolicy } =
-              await import("../../tools/src/sandbox-policy.ts");
+              await import("@ogma/tools/sandbox-policy");
             return `Model (active): ${agent.options.provider.id}/${agent.options.provider.model}\nContext budget: ${agent.options.provider.contextWindow}\nReasoning: ${agent.options.session.modelSelection?.settings.reasoning ?? "auto"}\nSpeed: ${agent.options.session.modelSelection?.settings.speed ?? "default"}\nPermissions: ${runtime.permissionMode}\nSession: ${session.id}\nWorkspace: ${session.cwd}\nSkills: ${runtime.resources.skills.length}\nInput/output: ${agent.usage.input}/${agent.usage.output}\nEstimated API cost: $${agent.usage.cost.toFixed(4)}\nAgent budget: $${agent.budget.maxCost}; ${agent.budget.modelCallsLeft} model calls remain (this Agent only).\nFallback models: ${runtime.fallbackModels.join(", ") || "none"}\nSandbox: ${sandboxStatus(runtime.sandboxPolicy ?? resolveSandboxPolicy({}, { ogmaHome: runtime.options.home! }))}\n${await runtime.spend.describe().catch(() => "Spend ledger unavailable")}`;
           }
           case "quit":
@@ -818,8 +804,7 @@ export async function nativeTui(
             return attachPath(view, arg);
           }
           case "help": {
-            const { commandHelp } =
-              await import("../../../packages/tui/src/commands.ts");
+            const { commandHelp } = await import("@ogma/tui/commands");
             return commandHelp("native");
           }
           case "close":
@@ -830,8 +815,7 @@ export async function nativeTui(
             await bind(await runtime.session());
             return;
           case "worktree": {
-            const { worktreeCommand } =
-              await import("../../../packages/runtime/src/worktree.ts");
+            const { worktreeCommand } = await import("@ogma/runtime/worktree");
             return await worktreeCommand(session.cwd, arg);
           }
           case "rename":
@@ -844,8 +828,7 @@ export async function nativeTui(
           case "delete":
           case "sessions": {
             let replacementPrepared = false;
-            const { sessionCommand } =
-              await import("../../../packages/tui/src/sessions.ts");
+            const { sessionCommand } = await import("@ogma/tui/sessions");
             await sessionCommand(view, command, arg, {
               current: () => session.id,
               listAll: (offset, limit, query) =>
@@ -890,7 +873,7 @@ export async function nativeTui(
           case "init":
           case "review": {
             const { initPrompt, reviewPrompt, checkGitRef } =
-              await import("../../../packages/tui/src/work-prompts.ts");
+              await import("@ogma/tui/work-prompts");
             const base = arg.trim();
             if (command === "init" && base) throw Error("Use /init");
             await agent.prompt(
@@ -907,7 +890,7 @@ export async function nativeTui(
             return;
           case "fork": {
             const { chooseForkPoint, parseForkArgument } =
-              await import("../../../packages/tui/src/fork-picker.ts");
+              await import("@ogma/tui/fork-picker");
             const choice =
               parseForkArgument(arg) === "all"
                 ? {}
@@ -939,7 +922,7 @@ export async function nativeTui(
           case "model": {
             if (!arg || command !== "model") {
               const { openModelPicker } =
-                await import("../../../packages/tui/src/model-picker.ts");
+                await import("@ogma/tui/model-picker");
               await openModelPicker(
                 view,
                 runtime.providerCatalog(),

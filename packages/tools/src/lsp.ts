@@ -4,7 +4,7 @@ import { relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as z from "zod";
 import { resolvePath } from "./index.ts";
-import type { Plugin } from "../../core/src/types.ts";
+import type { Plugin } from "@ogma/core/types";
 export const LspServers = z.record(
   z.string(),
   z.object({

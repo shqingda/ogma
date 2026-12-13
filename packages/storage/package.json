@@ -3,5 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@ogma/core": "workspace:*",
+    "@ogma/protocol": "workspace:*",
+    "@ogma/tools": "workspace:*"
+  }
 }

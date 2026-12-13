@@ -1,7 +1,7 @@
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { replaceTextFile } from "../../tools/src/secure-files.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import { replaceTextFile } from "@ogma/tools/secure-files";
+import { sha256Hex } from "@ogma/core/util";
 
 const warning =
   "Snapshot cleanup removes saved diff, rollback and redo content. Change metadata, transcripts, drafts, plans, credentials, recovery receipts and tool outputs are retained. Shared files are excluded. No automatic expiry.";

@@ -3,48 +3,48 @@ import type {
   Agent,
   ContextCheckpoint,
   Session,
-} from "../../core/src/index.ts";
-import { changeDiff } from "../../core/src/change-diff.ts";
-import type { ToolEvidence } from "../../core/src/change-evidence.ts";
-import type { Runtime } from "../../runtime/src/index.ts";
-import type { ReviewEntry } from "../../runtime/src/change-review.ts";
+} from "@ogma/core";
+import { changeDiff } from "@ogma/core/change-diff";
+import type { ToolEvidence } from "@ogma/core/change-evidence";
+import type { Runtime } from "@ogma/runtime";
+import type { ReviewEntry } from "@ogma/runtime/change-review";
 import type {
   ExecutionItem,
   ExecutionKind,
-} from "../../runtime/src/execution-items.ts";
+} from "@ogma/runtime/execution-items";
 import type {
   ExecutionHistoryCursor,
   ExecutionHistoryPage,
-} from "../../runtime/src/execution-history.ts";
+} from "@ogma/runtime/execution-history";
 import type {
   Plan,
   PlanHistory,
   PlanProgress,
   Questions,
-} from "../../runtime/src/planning.ts";
+} from "@ogma/runtime/planning";
 import {
   attachmentReference,
   parseFileReferences,
-} from "../../runtime/src/attachments.ts";
-import type { ClientConnection } from "../../client-core/src/connection.ts";
-import type { RpcMethod } from "../../protocol/src/contracts.ts";
-import type { OgmaView } from "../../tui/src/index.ts";
+} from "@ogma/runtime/attachments";
+import type { ClientConnection } from "@ogma/client-core/connection";
+import type { RpcMethod } from "@ogma/protocol/contracts";
+import type { OgmaView } from "@ogma/tui";
 import type {
   ObjectAction,
   ObjectDetail,
   ObjectSource,
   WorkspaceObject,
-} from "../../tui/src/object-page.ts";
+} from "@ogma/tui/object-page";
 import {
   localExecutionSource,
   type ExecutionSource,
-} from "../../tui/src/execution-control.ts";
+} from "@ogma/tui/execution-control";
 import {
   batchRollbackTargets,
   runRollbackTargets,
   runBatchRollback,
-} from "../../tui/src/change-review.ts";
-import type { FileChange } from "../../tools/src/changes.ts";
+} from "@ogma/tui/change-review";
+import type { FileChange } from "@ogma/tools/changes";
 import {
   configurationRequest,
   type ResourceEntry,

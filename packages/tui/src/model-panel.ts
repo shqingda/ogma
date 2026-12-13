@@ -19,7 +19,7 @@ import {
   neutralSelected as selected,
   error as red,
 } from "./theme.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import { errorMessage } from "@ogma/core/util";
 function chooseToggleLabel(label: string) {
   if (label === "Models") return "Choose model Ctrl+A";
   if (label === "Providers") return "Choose provider Ctrl+A";

@@ -1,9 +1,9 @@
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, extname, join, relative, resolve } from "node:path";
-import type { ImageInput, FileInput } from "../../core/src/types.ts";
-import { resolvePath, sensitivePath } from "../../tools/src/workspace.ts";
-import { readFileBytes, isFileTooLarge } from "../../tools/src/secure-files.ts";
+import type { ImageInput, FileInput } from "@ogma/core/types";
+import { resolvePath, sensitivePath } from "@ogma/tools/workspace";
+import { readFileBytes, isFileTooLarge } from "@ogma/tools/secure-files";
 
 /** Explicit local inspection uses the same path, alias and size checks as submission. */
 export async function previewAttachment(
@@ -82,10 +82,10 @@ const fileExtensions = new Set([
 export {
   parseFileReferences,
   attachmentReference,
-} from "../../core/src/file-references.ts";
-import { parseFileReferences } from "../../core/src/file-references.ts";
-import { sha256Hex } from "../../core/src/util.ts";
-import { imageMime } from "../../tools/src/image-mime.ts";
+} from "@ogma/core/file-references";
+import { parseFileReferences } from "@ogma/core/file-references";
+import { sha256Hex } from "@ogma/core/util";
+import { imageMime } from "@ogma/tools/image-mime";
 
 /** RPC supplies bytes, never host paths. Reject noncanonical base64 and MIME lies. */
 export function validateImageInputs(

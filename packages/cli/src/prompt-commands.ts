@@ -3,11 +3,11 @@
 // completion list is built when the session view opens.
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { commandNames } from "../../tui/src/commands.ts";
+import { commandNames } from "@ogma/tui/commands";
 import {
   expandTemplate,
   loadPromptTemplates,
-} from "../../runtime/src/prompt-templates.ts";
+} from "@ogma/runtime/prompt-templates";
 
 const reserved = new Set([
   ...commandNames("native"),

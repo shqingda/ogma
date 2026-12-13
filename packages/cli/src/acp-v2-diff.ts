@@ -3,8 +3,8 @@
 // no `a/` or `b/` prefix; paths are quoted the way Git quotes them.
 import { isAbsolute, resolve } from "node:path";
 import type * as acp from "@agentclientprotocol/sdk/experimental/v2";
-import { changeDiff } from "../../core/src/change-diff.ts";
-import type { Runtime } from "../../../packages/runtime/src/index.ts";
+import { changeDiff } from "@ogma/core/change-diff";
+import type { Runtime } from "@ogma/runtime";
 
 const escapes: Record<number, string> = {
   0x07: "\\a",

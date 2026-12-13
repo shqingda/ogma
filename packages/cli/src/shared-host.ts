@@ -4,13 +4,10 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { chmod, open, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { join } from "node:path";
-import {
-  hostEndpoint,
-  type HostDescriptor,
-} from "../../../packages/host/src/endpoint.ts";
-import { SQLiteStore } from "../../../packages/storage/src/index.ts";
-import { JsonLines, Command } from "../../../packages/protocol/src/index.ts";
-import type { RuntimeOptions } from "../../../packages/runtime/src/index.ts";
+import { hostEndpoint, type HostDescriptor } from "@ogma/host/endpoint";
+import { SQLiteStore } from "@ogma/storage";
+import { JsonLines, Command } from "@ogma/protocol";
+import type { RuntimeOptions } from "@ogma/runtime";
 import { serveRpc } from "./rpc.ts";
 
 /** One Runtime for all authenticated local views. */
@@ -154,7 +151,7 @@ export async function serveSharedHost(
       if (e.code !== "ENOENT") throw e;
     });
     const { loadSavedPermissionMode } =
-      await import("../../../packages/runtime/src/permissions.ts");
+      await import("@ogma/runtime/permissions");
     rpc = await serveRpc(
       {
         ...options,

@@ -3,5 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog": "./src/catalog.ts",
+    "./credentials": "./src/credentials.ts",
+    "./endpoint": "./src/endpoint.ts",
+    "./model-preferences": "./src/model-preferences.ts",
+    "./quota": "./src/quota.ts",
+    "./settings": "./src/settings.ts",
+    "./types": "./src/types.ts"
+  },
+  "dependencies": {
+    "@ogma/core": "workspace:*"
+  }
 }

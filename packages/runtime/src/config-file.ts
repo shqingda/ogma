@@ -2,7 +2,7 @@
 // so a command never truncates the file or follows a swapped symbolic link.
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { replaceTextFile } from "../../tools/src/secure-files.ts";
+import { replaceTextFile } from "@ogma/tools/secure-files";
 import { readResourceConfigText } from "./resources.ts";
 
 type Config = Record<string, unknown>;

@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { resolve, relative, isAbsolute, dirname, basename } from "node:path";
 import { replaceTextFile } from "./secure-files.ts";
-import type { ToolContext } from "../../core/src/types.ts";
+import type { ToolContext } from "@ogma/core/types";
 
 export const sensitivePath =
   /(?:^|\/)(?:\.git|\.ssh|\.aws|\.ogma|\.env(?:\.[^/]*)?|\.npmrc|[^/]*(?:secret|credential|token|password)[^/]*|[^/]*\.(?:pem|key))(?:\/|$)/i;

@@ -1,6 +1,6 @@
-import type { SQLiteStore } from "../../storage/src/index.ts";
-import type { ChangeJournal, FileChange } from "../../tools/src/changes.ts";
-import { ChangeObservations } from "../../tools/src/change-observations.ts";
+import type { SQLiteStore } from "@ogma/storage";
+import type { ChangeJournal, FileChange } from "@ogma/tools/changes";
+import { ChangeObservations } from "@ogma/tools/change-observations";
 
 export type ReviewEntry = Omit<FileChange, "after" | "state"> & {
   after: string | null;
@@ -10,7 +10,7 @@ export type ReviewEntry = Omit<FileChange, "after" | "state"> & {
   source: "file" | "shell" | "plugin";
   readOnly: boolean;
   callId?: string;
-  plan?: import("../../core/src/change-evidence.ts").PlanReference;
+  plan?: import("@ogma/core/change-evidence").PlanReference;
 };
 export type ReviewFilter = {
   source?: ReviewEntry["source"];

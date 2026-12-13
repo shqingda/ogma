@@ -2,5 +2,16 @@
   "name": "@ogma/cli",
   "version": "0.1.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@ogma/client-core": "workspace:*",
+    "@ogma/core": "workspace:*",
+    "@ogma/host": "workspace:*",
+    "@ogma/protocol": "workspace:*",
+    "@ogma/provider": "workspace:*",
+    "@ogma/runtime": "workspace:*",
+    "@ogma/storage": "workspace:*",
+    "@ogma/tools": "workspace:*",
+    "@ogma/tui": "workspace:*"
+  }
 }

@@ -3,8 +3,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Ajv } from "ajv";
-import type { Plugin, Tool } from "../../core/src/types.ts";
-import { errorMessage } from "../../core/src/util.ts";
+import type { Plugin, Tool } from "@ogma/core/types";
+import { errorMessage } from "@ogma/core/util";
 const Server = z.union([
   z.object({
     command: z.string(),

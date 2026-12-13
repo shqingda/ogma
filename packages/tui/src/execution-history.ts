@@ -1,8 +1,8 @@
-import type { ExecutionItem } from "../../runtime/src/execution-items.ts";
+import type { ExecutionItem } from "@ogma/runtime/execution-items";
 import type {
   ExecutionHistoryCursor,
   ExecutionHistoryPage,
-} from "../../runtime/src/execution-history.ts";
+} from "@ogma/runtime/execution-history";
 import type { OgmaView } from "./index.ts";
 import type { ModelPanel } from "./model-panel.ts";
 

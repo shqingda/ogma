@@ -1,5 +1,5 @@
 import * as z from "zod";
-import type { Plugin } from "../../core/src/types.ts";
+import type { Plugin } from "@ogma/core/types";
 export function browserPlugin(): Plugin {
   return {
     id: "ogma.browser",

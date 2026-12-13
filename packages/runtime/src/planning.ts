@@ -1,12 +1,10 @@
-import type {
-  PlanReference,
-  StepEvidence,
-} from "../../core/src/change-evidence.ts";
+import type { PlanReference, StepEvidence } from "@ogma/core/change-evidence";
+import type { Questions } from "@ogma/protocol/contracts";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, rename, rm, link } from "node:fs/promises";
 import { join } from "node:path";
 import * as z from "zod";
-import { sha256Hex } from "../../core/src/util.ts";
+import { sha256Hex } from "@ogma/core/util";
 export const questionsSchema = z.object({
   questions: z
     .array(
@@ -22,8 +20,8 @@ export const questionsSchema = z.object({
       (items) => new Set(items.map((q) => q.id)).size === items.length,
       "Question IDs must be unique",
     ),
-});
-export type Questions = z.infer<typeof questionsSchema>["questions"];
+}) satisfies z.ZodType<{ questions: Questions }>;
+export type { Questions } from "@ogma/protocol/contracts";
 export const proposalSchema = z.object({
   title: z.string().min(1).max(200),
   steps: z.array(z.string().min(1).max(4000)).min(1).max(12),

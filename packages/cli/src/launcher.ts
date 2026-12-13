@@ -10,7 +10,7 @@ if (process.argv[2] === "--") process.argv.splice(2, 1);
 if (process.argv[2] === "--sandbox-runner") {
   process.argv.splice(2, 1);
   // @ts-expect-error plain ESM runner script without type declarations
-  await import("../../tools/src/sandbox-runner.mjs");
+  await import("@ogma/tools/sandbox-runner");
 } else if (
   process.argv.length === 3 &&
   ["--version", "-v"].includes(process.argv[2]!)

@@ -5,6 +5,14 @@
   "type": "module",
   "exports": {
     "./client": "./src/client.ts",
-    "./client-files": "./src/client-files.ts"
+    "./client-files": "./src/client-files.ts",
+    "./endpoint": "./src/endpoint.ts"
+  },
+  "dependencies": {
+    "@ogma/core": "workspace:*",
+    "@ogma/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@ogma/client-core": "workspace:*"
   }
 }

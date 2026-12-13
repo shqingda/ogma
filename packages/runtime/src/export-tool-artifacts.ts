@@ -1,13 +1,13 @@
 import { mkdir, writeFile, type FileHandle } from "node:fs/promises";
 import { basename, join } from "node:path";
-import type { SQLiteStore } from "../../storage/src/index.ts";
+import type { SQLiteStore } from "@ogma/storage";
 import {
   maxSessionArtifactBytes,
   readSessionArtifact,
   sessionArtifactPath,
   SessionArtifactError,
 } from "./session-artifacts.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import { sha256Hex } from "@ogma/core/util";
 
 const maxCandidates = 100;
 const maxTotalBytes = 64 * 1024 * 1024;

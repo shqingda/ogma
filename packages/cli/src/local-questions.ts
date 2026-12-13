@@ -1,8 +1,8 @@
-import type { Runtime } from "../../../packages/runtime/src/index.ts";
-import type { Questions } from "../../../packages/runtime/src/planning.ts";
-import type { OgmaView } from "../../../packages/tui/src/index.ts";
-import { answerQuestion } from "../../../packages/tui/src/planning.ts";
-import { QuestionDraftSaver } from "../../../packages/tui/src/question-drafts.ts";
+import type { Runtime } from "@ogma/runtime";
+import type { Questions } from "@ogma/runtime/planning";
+import type { OgmaView } from "@ogma/tui";
+import { answerQuestion } from "@ogma/tui/planning";
+import { QuestionDraftSaver } from "@ogma/tui/question-drafts";
 import { QuestionService, type QuestionView } from "./question-service.ts";
 
 // Never aliases an RPC default, attached client identity.

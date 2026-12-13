@@ -3,7 +3,7 @@
 // redirects to another origin are reported instead of followed, and the body,
 // time and returned text are capped.
 import * as z from "zod";
-import type { Plugin, ToolContext } from "../../core/src/types.ts";
+import type { Plugin, ToolContext } from "@ogma/core/types";
 
 export const WEB_FETCH_LIMITS = {
   bytes: 5 * 1024 * 1024,

@@ -4,7 +4,7 @@
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
-import type { McpEndpoint } from "../../tools/src/mcp.ts";
+import type { McpEndpoint } from "@ogma/tools/mcp";
 
 /** What `initialize` advertises for session setup. */
 export const MCP_CAPABILITIES: acp.McpCapabilities = { stdio: {}, http: {} };

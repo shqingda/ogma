@@ -3,11 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import * as z from "zod";
-import type {
-  Plugin,
-  ToolDefinition,
-  ToolResult,
-} from "../../core/src/types.ts";
+import type { Plugin, ToolDefinition, ToolResult } from "@ogma/core/types";
 
 const DESCRIPTION =
   "Run isolated JavaScript in a worker to compose tools. print(value) emits bounded output. No Node, filesystem, or direct network. Tools use normal permissions. Await every call; failures do not roll back side effects. A tool that refuses or fails resolves with isError: true; check it before using text.";

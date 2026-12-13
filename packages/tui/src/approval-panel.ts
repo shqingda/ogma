@@ -5,10 +5,7 @@ import {
   isKeyRelease,
   type Component,
 } from "./primitives.ts";
-import type {
-  ApprovalAnswer,
-  PermissionRequest,
-} from "../../core/src/types.ts";
+import type { ApprovalAnswer, PermissionRequest } from "@ogma/core/types";
 import { sanitize } from "./text.ts";
 
 import { bold, muted, neutralSelected as selected } from "./theme.ts";

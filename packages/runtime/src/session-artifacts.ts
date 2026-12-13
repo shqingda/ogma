@@ -1,10 +1,7 @@
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { realpath } from "node:fs/promises";
 import { constants } from "node:os";
-import {
-  readFileBytes,
-  SecureFileError,
-} from "../../tools/src/secure-files.ts";
+import { readFileBytes, SecureFileError } from "@ogma/tools/secure-files";
 
 export const maxSessionArtifactBytes = 16 * 1024 * 1024;
 export class SessionArtifactError extends Error {

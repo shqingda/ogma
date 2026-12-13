@@ -1,6 +1,6 @@
-import type { PendingQuestion } from "../../runtime/src/pending-questions.ts";
-import type { PendingPrompt } from "../../core/src/pending-prompts.ts";
-import type { PendingSteering } from "../../core/src/steering-queue.ts";
+import type { PendingQuestion } from "@ogma/protocol/contracts";
+import type { PendingPrompt } from "@ogma/core/pending-prompts";
+import type { PendingSteering } from "@ogma/core/steering-queue";
 import type {
   DurableCommandReceipt,
   RpcMethod,
@@ -8,9 +8,9 @@ import type {
   QuestionDraft,
   QuestionDraftSnapshot,
   QuestionDraftSaveResult,
-} from "../../protocol/src/contracts.ts";
-import type { Chunk } from "../../tools/src/indexer.ts";
-import type { Job } from "../../core/src/jobs.ts";
+} from "@ogma/protocol/contracts";
+import type { Chunk } from "@ogma/tools/indexer";
+import type { Job } from "@ogma/core/jobs";
 import { Worker } from "node:worker_threads";
 import { once } from "node:events";
 import { mkdir } from "node:fs/promises";
@@ -26,7 +26,7 @@ import type {
   ContextCheckpoint,
   ContextCheckpointInput,
   ContextHistory,
-} from "../../core/src/types.ts";
+} from "@ogma/core/types";
 type RunHistoryRecord = {
   id: string;
   /** Metadata is bounded for display; output remains in the session transcript. */
@@ -466,7 +466,7 @@ export class SQLiteStore implements EventStore {
   }
   planEvidence(sessionId: string, root: string, planId: string) {
     return this.request<{
-      items: import("../../core/src/change-evidence.ts").ToolEvidence[];
+      items: import("@ogma/core/change-evidence").ToolEvidence[];
       more: boolean;
     }>("planEvidence", { sessionId, root, planId });
   }

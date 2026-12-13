@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import type { AuthEvent } from "../../provider/src/types.ts";
+import type { AuthEvent } from "@ogma/provider/types";
 export function authenticationUrl(event: AuthEvent) {
   return event.type === "auth_url"
     ? event.url

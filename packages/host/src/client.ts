@@ -1,6 +1,6 @@
 import { createConnection, type Socket } from "node:net";
 import { randomUUID } from "node:crypto";
-import { JsonLines, Command } from "../../protocol/src/index.ts";
+import { JsonLines, Command } from "@ogma/protocol";
 import { hostEndpoint, readDescriptor, type HostEndpoint } from "./endpoint.ts";
 
 /** Reconnects the channel, never an in-flight command. close() detaches only. */

@@ -1,7 +1,7 @@
 import {
   attachmentReference,
   fileReferenceRanges,
-} from "../../core/src/file-references.ts";
+} from "@ogma/core/file-references";
 
 const imagePath = /\.(?:png|jpe?g|gif|webp)$/i;
 

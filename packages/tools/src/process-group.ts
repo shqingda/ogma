@@ -1,4 +1,4 @@
-import { sleep } from "../../core/src/util.ts";
+import { sleep } from "@ogma/core/util";
 /** Owns only the original process group, never observed detached descendants. */
 export class ProcessGroup {
   private gone = false;

@@ -1,9 +1,9 @@
 /** Lazy client library APIs. This module is not on the TUI startup path. */
 import * as z from "zod";
-import type { Runtime } from "../../../packages/runtime/src/index.ts";
-import type { Session } from "../../../packages/core/src/types.ts";
-import { readSessionArtifact } from "../../../packages/runtime/src/session-artifacts.ts";
-import { publicSession } from "../../../packages/protocol/src/index.ts";
+import type { Runtime } from "@ogma/runtime";
+import type { Session } from "@ogma/core/types";
+import { readSessionArtifact } from "@ogma/runtime/session-artifacts";
+import { publicSession } from "@ogma/protocol";
 
 const integer = (
   value: unknown,
@@ -20,7 +20,7 @@ import {
   modelSettingsSchema as settingsSchema,
   validateSettings,
 } from "./rpc-configuration.ts";
-import { sha256Hex } from "../../core/src/util.ts";
+import { sha256Hex } from "@ogma/core/util";
 const publicSelection = (selection: Session["modelSelection"]) =>
   selection && {
     provider: selection.provider,

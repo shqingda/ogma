@@ -1,5 +1,5 @@
-import type { OgmaView } from "../../tui/src/index.ts";
-import type { WorkspaceSession } from "../../tui/src/workbench.ts";
+import type { OgmaView } from "@ogma/tui";
+import type { WorkspaceSession } from "@ogma/tui/workbench";
 
 export interface WorkspaceHandle {
   id: string;

@@ -1,4 +1,4 @@
-import type { ClientConnection } from "../../client-core/src/connection.ts";
+import type { ClientConnection } from "@ogma/client-core/connection";
 
 /** Saved outcomes are settled; live or unrecognized states keep their view. */
 export function backgroundWorkSettled(

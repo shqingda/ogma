@@ -9,9 +9,9 @@ import {
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import * as z from "zod";
-import type { PermissionRequest } from "../../core/src/types.ts";
-import { resolvePath } from "../../tools/src/index.ts";
-import { sensitivePath } from "../../tools/src/workspace.ts";
+import type { PermissionRequest } from "@ogma/core/types";
+import { resolvePath } from "@ogma/tools";
+import { sensitivePath } from "@ogma/tools/workspace";
 
 export const permissionModeSchema = z.enum(["ask", "auto", "full"]);
 export type PermissionMode = z.infer<typeof permissionModeSchema>;

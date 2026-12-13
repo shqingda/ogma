@@ -7,7 +7,7 @@ import {
   readConfigFile,
   section,
   updateConfigFile,
-} from "../../runtime/src/config-file.ts";
+} from "@ogma/runtime/config-file";
 
 const usage = `Usage: ogma mcp list [--home PATH]
        ogma mcp add NAME [--env KEY=VALUE]... [--force] [--home PATH] -- COMMAND [ARGS...]

@@ -1,7 +1,7 @@
-import type { PlanReference } from "../../core/src/change-evidence.ts";
+import type { PlanReference } from "@ogma/core/change-evidence";
 import { planEvidence } from "./plan-evidence.ts";
 import { ChangeReview } from "./change-review.ts";
-import { ChangeObservations } from "../../tools/src/change-observations.ts";
+import { ChangeObservations } from "@ogma/tools/change-observations";
 import {
   installedSkillDirectories,
   installLocalResource,
@@ -33,7 +33,7 @@ import {
   type Session,
   type RunBudget,
   type ModelSelection,
-} from "../../core/src/index.ts";
+} from "@ogma/core";
 import {
   Planning,
   questionsSchema,
@@ -48,42 +48,39 @@ import type {
   ToolContext,
   ToolResult,
   EndpointCapabilities,
-} from "../../core/src/types.ts";
-import { normalizeEndpointUrl } from "../../provider/src/endpoint.ts";
+} from "@ogma/core/types";
+import { normalizeEndpointUrl } from "@ogma/provider/endpoint";
 import {
   isBuiltinDemo,
   validateCapabilitySettings,
-} from "../../provider/src/settings.ts";
-import { TerminalManager } from "../../tools/src/terminal.ts";
-import { ChangeJournal } from "../../tools/src/changes.ts";
-import { SQLiteStore } from "../../storage/src/index.ts";
+} from "@ogma/provider/settings";
+import { TerminalManager } from "@ogma/tools/terminal";
+import { ChangeJournal } from "@ogma/tools/changes";
+import { SQLiteStore } from "@ogma/storage";
 import {
   codingPlugin,
   findRepositoryRoot,
   loadInstructions,
   readGitBranch,
   type Resources,
-} from "../../tools/src/index.ts";
+} from "@ogma/tools";
 import {
   accountCredentials,
   accountKey,
   KeychainCredentials,
-} from "../../provider/src/credentials.ts";
-import type { ModelSettings } from "../../provider/src/settings.ts";
-import {
-  ProviderCatalog,
-  readModelDefault,
-} from "../../provider/src/catalog.ts";
-import { CodemodeConfig, codemodePlugin } from "../../tools/src/codemode.ts";
+} from "@ogma/provider/credentials";
+import type { ModelSettings } from "@ogma/provider/settings";
+import { ProviderCatalog, readModelDefault } from "@ogma/provider/catalog";
+import { CodemodeConfig, codemodePlugin } from "@ogma/tools/codemode";
 import {
   describeSandbox,
   resolveSandboxPolicy,
   type SandboxPolicy,
-} from "../../tools/src/sandbox-policy.ts";
-import { withFallback } from "../../core/src/fallback.ts";
-import { PersistentSpendLedger, type SpendCaps } from "../../core/src/spend.ts";
+} from "@ogma/tools/sandbox-policy";
+import { withFallback } from "@ogma/core/fallback";
+import { PersistentSpendLedger, type SpendCaps } from "@ogma/core/spend";
 import * as z from "zod";
-import { JobScheduler } from "../../core/src/jobs.ts";
+import { JobScheduler } from "@ogma/core/jobs";
 import { randomUUID } from "node:crypto";
 import {
   canAutoApprove,
@@ -97,7 +94,7 @@ import {
   errorMessage,
   sha256Hex,
   sleep,
-} from "../../core/src/util.ts";
+} from "@ogma/core/util";
 export type RuntimeOptions = {
   cwd: string;
   home?: string;
@@ -435,7 +432,7 @@ export class Runtime {
   /** `hooks` in config.json: commands run on tool and run events. */
   private hooks?: import("./hooks.ts").Hooks;
   /** Configured language servers; edits report their diagnostics. */
-  private languageServers?: import("../../tools/src/lsp.ts").LanguageServers;
+  private languageServers?: import("@ogma/tools/lsp").LanguageServers;
   private async planningIdle(session: Session) {
     await this.session(session.id);
     if (
@@ -942,7 +939,7 @@ export class Runtime {
       for (const name of ["ask_user", "submit_plan"])
         runtime.planTools.add(runtime.tools.get(name)!);
       runtime.terminals.onChange = (id) => runtime.persistTerminal(id);
-      const { terminalPlugin } = await import("../../tools/src/terminal.ts");
+      const { terminalPlugin } = await import("@ogma/tools/terminal");
       await runtime.plugins.load(
         terminalPlugin(
           (id) => runtime.workspaceTrusted(id),
@@ -951,11 +948,11 @@ export class Runtime {
           () => runtime.sandboxPolicy,
         ),
       );
-      const { webFetchPlugin } = await import("../../tools/src/web-fetch.ts");
+      const { webFetchPlugin } = await import("@ogma/tools/web-fetch");
       await runtime.plugins.load(webFetchPlugin());
       // Reading a page changes nothing locally; it still asks before each fetch.
       runtime.planTools.add(runtime.tools.get("web_fetch")!);
-      const { webSearchPlugin } = await import("../../tools/src/web-search.ts");
+      const { webSearchPlugin } = await import("@ogma/tools/web-search");
       await runtime.plugins.load(webSearchPlugin());
       runtime.planTools.add(runtime.tools.get("web_search")!);
       let installedSkills: string[] = [];
@@ -989,12 +986,12 @@ export class Runtime {
           await runtime.plugins.load(module.default, true);
         }
         if (config.browser?.enabled) {
-          const { browserPlugin } = await import("../../tools/src/browser.ts");
+          const { browserPlugin } = await import("@ogma/tools/browser");
           await runtime.plugins.load(browserPlugin());
         }
         if (config.index?.enabled) {
           const { indexPlugin, EmbeddingConfig } =
-            await import("../../tools/src/indexer.ts");
+            await import("@ogma/tools/indexer");
           await runtime.plugins.load(
             indexPlugin(
               runtime.store,
@@ -1006,15 +1003,14 @@ export class Runtime {
         }
         if (Object.keys(config.lspServers ?? {}).length) {
           const { lspPlugin, LspServers, LanguageServers } =
-            await import("../../tools/src/lsp.ts");
+            await import("@ogma/tools/lsp");
           runtime.languageServers = new LanguageServers(
             LspServers.parse(config.lspServers),
           );
           await runtime.plugins.load(lspPlugin(runtime.languageServers));
         }
         if (Object.keys(config.mcpServers ?? {}).length) {
-          const { mcpPlugin, MCPConfig } =
-            await import("../../tools/src/mcp.ts");
+          const { mcpPlugin, MCPConfig } = await import("@ogma/tools/mcp");
           await runtime.plugins.load(
             mcpPlugin(MCPConfig.parse(config.mcpServers)),
             true,
@@ -1202,7 +1198,7 @@ export class Runtime {
             .max(12),
         }),
         async execute({ tasks }, ctx) {
-          const { runTaskGraph } = await import("../../core/src/task-graph.ts");
+          const { runTaskGraph } = await import("@ogma/core/task-graph");
           const result = await runTaskGraph(
             tasks,
             3,
@@ -1312,7 +1308,7 @@ export class Runtime {
     selection = this.defaultSelection(),
   ): Promise<ProviderAdapter> {
     if (isBuiltinDemo(selection)) {
-      const { demoProvider } = await import("../../provider/src/index.ts");
+      const { demoProvider } = await import("@ogma/provider");
       validateCapabilitySettings(
         await this.providerCatalog().capabilities(selection),
         selection.settings,
@@ -1327,7 +1323,7 @@ export class Runtime {
       !selection.account &&
       this.plugins.providers.get(selection.provider);
     if (custom) return custom();
-    const { createProvider } = await import("../../provider/src/index.ts");
+    const { createProvider } = await import("@ogma/provider");
     // Models found by an earlier /model refresh resolve like table ones.
     await this.providerCatalog().loadDiscovered();
     const credentials = (this.credentials ??= new KeychainCredentials(

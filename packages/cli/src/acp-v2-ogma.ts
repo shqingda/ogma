@@ -11,23 +11,23 @@ import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 import type {
   Runtime,
   RuntimeOptions,
-} from "../../../packages/runtime/src/index.ts";
+} from "@ogma/runtime";
 import type {
   AuthEvent,
   AuthPrompt,
-} from "../../../packages/provider/src/types.ts";
-import { errorMessage, sleep } from "../../core/src/util.ts";
-import { planExecutionPrompt } from "../../runtime/src/planning.ts";
+} from "@ogma/provider/types";
+import { errorMessage, sleep } from "@ogma/core/util";
+import { planExecutionPrompt } from "@ogma/runtime/planning";
 import { changeContent } from "./acp-v2-diff.ts";
-import { loadAgentRoles, MODEL_NAME } from "../../runtime/src/agent-roles.ts";
-import { accountQuota } from "../../provider/src/quota.ts";
-import { ACCOUNT_LABEL } from "../../provider/src/credentials.ts";
+import { loadAgentRoles, MODEL_NAME } from "@ogma/runtime/agent-roles";
+import { accountQuota } from "@ogma/provider/quota";
+import { ACCOUNT_LABEL } from "@ogma/provider/credentials";
 import {
   readConfigFile,
   updateConfigFile,
-} from "../../runtime/src/config-file.ts";
-import { FallbackConfig, ModelRoleConfig } from "../../runtime/src/index.ts";
-import { createWorktree, listWorktrees } from "../../runtime/src/worktree.ts";
+} from "@ogma/runtime/config-file";
+import { FallbackConfig, ModelRoleConfig } from "@ogma/runtime";
+import { createWorktree, listWorktrees } from "@ogma/runtime/worktree";
 import { promptCompletions } from "./prompt-commands.ts";
 import type { TopSession } from "./acp-v2.ts";
 

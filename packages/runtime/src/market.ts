@@ -9,7 +9,7 @@ import { mkdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import * as z from "zod";
-import { replaceTextFile } from "../../tools/src/secure-files.ts";
+import { replaceTextFile } from "@ogma/tools/secure-files";
 import { readResourceConfigText } from "./resources.ts";
 
 const name = z

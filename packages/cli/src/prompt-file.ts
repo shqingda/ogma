@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
-import { isFileTooLarge, readFileBytes } from "../../tools/src/secure-files.ts";
-import { resolvePath, sensitivePath } from "../../tools/src/workspace.ts";
+import { isFileTooLarge, readFileBytes } from "@ogma/tools/secure-files";
+import { resolvePath, sensitivePath } from "@ogma/tools/workspace";
 
 const maxBytes = 128 * 1024;
 const tooLarge = () => Error("Prompt input exceeds 128 KiB.");
