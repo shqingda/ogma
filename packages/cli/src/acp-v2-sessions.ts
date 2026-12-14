@@ -226,11 +226,29 @@ export function createSessions(
     const expected = provisional.get(entry);
     if (expected === undefined) return;
     provisional.delete(entry);
+    const fallbackTitle = expected.replace(/\s+/g, " ").trim().slice(0, 48);
     void (async () => {
       // The client may have named it meanwhile.
       const stored = await entry.runtime.store.session(entry.session.id);
-      if (stored?.title !== expected || entry.view.closed) return;
-      await retitle(entry);
+      if (
+        (stored?.title !== expected && stored?.title !== DEFAULT_TITLE) ||
+        entry.view.closed
+      )
+        return;
+      let titled: string | undefined;
+      try {
+        titled = await retitle(entry);
+      } catch (error) {
+        log(`title failed: ${errorMessage(error)}`);
+      }
+      if (!titled && fallbackTitle && !entry.view.closed) {
+        entry.view.title = fallbackTitle;
+        entry.view.send({
+          sessionUpdate: "session_info_update",
+          title: fallbackTitle,
+        });
+        await connection.flush();
+      }
     })().catch((error) => log(`title failed: ${errorMessage(error)}`));
   };
   /** What an event means beyond its `session/update`. */
