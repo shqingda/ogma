@@ -128,6 +128,25 @@ export type RuntimeOptions = {
     r: PermissionRequest,
     signal: AbortSignal,
   ) => Promise<ApprovalAnswer>;
+  /** 客户端自己的 hooks，和 config.json 里的一起生效。 */
+  clientHooks?: ClientHooks;
+};
+/**
+ * 由客户端执行的 hooks。`before` 返回文字表示阻止这次调用，文字就是原因；
+ * `after` 返回的文字附在工具结果后面给模型看。
+ */
+export type ClientHooks = {
+  before(
+    tool: string,
+    args: unknown,
+    context: ToolContext,
+  ): Promise<string | undefined>;
+  after(
+    tool: string,
+    args: unknown,
+    result: ToolResult,
+    context: ToolContext,
+  ): Promise<string | undefined>;
 };
 /**
  * What a client (an ACP editor) set for one of its sessions. Subagents of the
@@ -1132,6 +1151,12 @@ export class Runtime {
           await context.checkpoint?.();
           const before = await this.hooks?.before(tool.name, args, context);
           if (before?.blocked) return { text: before.blocked, isError: true };
+          const refused = await this.options.clientHooks?.before(
+            tool.name,
+            args,
+            context,
+          );
+          if (refused) return { text: refused, isError: true };
           let result = await tool.execute(args, context);
           if (tool.name === "write_file" || tool.name === "edit_file")
             result = await this.withDiagnostics(result, context);
@@ -1140,6 +1165,13 @@ export class Runtime {
             ...((await this.hooks?.after(tool.name, args, result, context)) ??
               []),
           ];
+          const note = await this.options.clientHooks?.after(
+            tool.name,
+            args,
+            result,
+            context,
+          );
+          if (note) notes.push(note);
           return notes.length
             ? { ...result, text: `${result.text}\n\n${notes.join("\n")}` }
             : result;

@@ -158,6 +158,8 @@ export async function connectV2(
   options: {
     where?: { root: string; home: string; cwd: string };
     elicitation?: boolean;
+    /** Answers `_ogma/hooks/run`; the client offers hooks when set. */
+    hooks?: (params: any) => unknown;
     provider?: string;
     model?: string;
   } = {},
@@ -216,11 +218,22 @@ export async function connectV2(
         changed();
       },
     );
+  if (options.hooks)
+    app.onRequest(
+      "_ogma/hooks/run",
+      { parse: (params: unknown) => params },
+      ({ params }) => options.hooks!(params) as never,
+    );
   const agent = sdkClient(served, app).agent;
   const init = await agent.request(acp.methods.agent.initialize, {
     protocolVersion: acp.PROTOCOL_VERSION,
     info: { name: "ogma-setup-test", version: "1" },
-    capabilities: options.elicitation ? { elicitation: { form: {} } } : {},
+    capabilities: {
+      ...(options.elicitation ? { elicitation: { form: {} } } : {}),
+      ...(options.hooks
+        ? { _meta: { "dev.ogma/extensions": { hooks: true } } }
+        : {}),
+    },
   });
   const until = <T>(check: () => T | undefined | false, what: string) =>
     new Promise<T>((done, fail) => {

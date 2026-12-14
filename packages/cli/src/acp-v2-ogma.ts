@@ -59,6 +59,8 @@ export const OGMA_FALLBACK = "_ogma/session/fallback";
 export const OGMA_SIDE_CHUNK = "_ogma/session/side_question_chunk";
 /** Agent → client notification: what became of a steering message. */
 export const OGMA_STEERED = "_ogma/session/steered";
+/** Agent → client request that has the client run its hooks for a tool. */
+export const OGMA_HOOKS = "_ogma/hooks/run";
 /** Agent → client request that asks the user during a login. */
 export const OGMA_LOGIN_PROMPT = "_ogma/accounts/prompt";
 /** Agent → client notification with login progress. */

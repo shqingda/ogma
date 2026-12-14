@@ -167,6 +167,17 @@ v2 的 `usage_update` 只带总数；这个方法给出明细。
 
 `skills` 是 `{ directories, disabled }`，给自己管理技能的客户端用。`directories` 是要加上的技能目录的绝对路径，同名时优先于 Ogma 自己找到的。`disabled` 是停用的技能目录名，从哪里找到都不加载。设置只对这个工作区有效，保留到连接结束，省略 `skills` 时沿用上次的。有任务在运行时会报错，等空闲后重试。
 
+### 由客户端执行的 hooks
+
+客户端在 `initialize` 的 `capabilities._meta["dev.ogma/extensions"]` 里放 `{ "hooks": true }`，agent 就在每次工具执行前后向它发请求 `_ogma/hooks/run`。没有声明的客户端不会收到。`config.json` 里的 hooks 照常执行，并且先执行。
+
+参数是 `{ sessionId, event, tool, arguments, result? }`：
+
+- `event: "tool.before"`：审批通过之后、执行之前。回 `{ block: "原因" }` 就不执行，原因作为工具结果给模型看；回 `{}` 就执行。请求失败或回答的格式不对时也不执行，不会绕过客户端的检查。
+- `event: "tool.after"`：执行之后，`result` 是 `{ text, isError }`，`text` 最多 65,536 个字符。回 `{ note: "文字" }` 就附在工具结果后面。请求失败只记日志。
+
+子 agent 的调用用它所属的顶层会话的 `sessionId`。agent 不设时限，由客户端自己限制；这一轮被取消时 agent 发 `$/cancel_request`。
+
 ## worktree
 
 | 方法                    | 参数            | 结果                                                                                      |

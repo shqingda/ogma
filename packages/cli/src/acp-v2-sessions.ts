@@ -7,6 +7,7 @@ import type { AgentEvent, Session, Tool } from "@ogma/core/types";
 import { errorMessage } from "@ogma/core/util";
 import { Runtime, type RuntimeOptions } from "@ogma/runtime";
 import { askUser, requestApproval } from "./acp-v2-asks.ts";
+import { clientHooks } from "./acp-v2-hooks.ts";
 import type { Connection, TopSession } from "./acp-v2-connection.ts";
 import { OGMA_FALLBACK, OGMA_STEERED } from "./acp-v2-ogma.ts";
 import { SessionView, type ViewContext } from "./acp-v2-session.ts";
@@ -94,6 +95,7 @@ export function createSessions(
             requestApproval(connection, runtime, request, signal),
           askUser: (questions, signal, sessionId) =>
             askUser(connection, runtime, questions, signal, sessionId),
+          clientHooks: clientHooks(connection, () => runtime),
         });
         // Unlike the plugin event bus, this includes sessions in Plan mode.
         runtime.observe((event) => busEvent(runtime, event));

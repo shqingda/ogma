@@ -17,6 +17,7 @@
 // - acp-v2-sessions.ts    打开、转发事件、关闭
 // - acp-v2-prompt.ts      发送提问，含断线重发
 // - acp-v2-asks.ts        审批和提问
+// - acp-v2-hooks.ts       工具执行前后请客户端运行 hooks
 // - acp-v2-replay.ts      恢复历史
 // - acp-v2-config.ts      模型、权限等设置
 // - acp-v2-session.ts     把 Agent 事件翻译成 `session/update`

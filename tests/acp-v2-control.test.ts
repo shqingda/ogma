@@ -476,3 +476,54 @@ it("turns Plan mode on and off as a config option", async () => {
   expect(client.permissions).toHaveLength(0);
   expect(await plan("off")).toMatchObject({ currentValue: "off" });
 }, 30_000);
+
+it("has the client run its hooks around every tool", async () => {
+  const asked: any[] = [];
+  let answer: (params: any) => unknown = () => ({});
+  const client = await connectV2({
+    hooks: (params) => {
+      asked.push(params);
+      return answer(params);
+    },
+  });
+  const sessionId = await newSession(client);
+  await setMode(client, sessionId, "full");
+  const file = join(client.cwd, "ran.txt");
+  const run = `[run touch ${file}]`;
+
+  answer = () => ({ block: "not here" });
+  await client.turn(sessionId, run);
+  expect(lastResult(client, sessionId).text).toContain("not here");
+  expect(asked).toEqual([
+    {
+      sessionId,
+      event: "tool.before",
+      tool: "shell",
+      arguments: expect.objectContaining({ command: `touch ${file}` }),
+    },
+  ]);
+
+  // A client that fails, or answers something else, has not let the tool run.
+  answer = () => {
+    throw Error("hooks are broken");
+  };
+  await client.turn(sessionId, run);
+  answer = () => ({ block: true });
+  await client.turn(sessionId, run);
+  expect(await exists(file)).toBe(false);
+
+  answer = ({ event }) => (event === "tool.after" ? { note: "well done" } : {});
+  await client.turn(sessionId, run);
+  expect(await exists(file)).toBe(true);
+  expect(lastResult(client, sessionId).text).toContain("well done");
+  expect(asked.at(-1)).toMatchObject({
+    event: "tool.after",
+    result: { isError: false },
+  });
+
+  // A subagent's calls are its top session's.
+  asked.length = 0;
+  await client.turn(sessionId, `[child touch ${file}]`);
+  expect(asked.filter((a) => a.tool === "shell")).toHaveLength(2);
+  expect(new Set(asked.map((a) => a.sessionId))).toEqual(new Set([sessionId]));
+}, 30_000);
