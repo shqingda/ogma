@@ -562,9 +562,11 @@ export class SessionView {
     const stored = await this.context.runtime.store
       .session(this.id)
       .catch(() => undefined);
+    // Track stored title locally without emitting raw provisional prompt as a
+    // session_info_update; autoTitle() emits the final LLM title (or fallback)
+    // once after turn 1 so the title never flips mid-conversation.
     if (stored && stored.title !== this.title) {
       this.title = stored.title;
-      this.send({ sessionUpdate: "session_info_update", title: stored.title });
     }
   }
 
