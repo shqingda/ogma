@@ -102,6 +102,17 @@ export async function configOptions(
       { value: "on", name: "On" },
     ],
   });
+  result.push({
+    type: "select",
+    configId: "goal",
+    name: "Goal mode",
+    description: "Keep working autonomously until every requirement is verified",
+    currentValue: runtime.isGoal(entry.session.id) ? "on" : "off",
+    options: [
+      { value: "off", name: "Off" },
+      { value: "on", name: "On" },
+    ],
+  });
   return result;
 }
 
@@ -130,7 +141,12 @@ export async function applyConfigOption(
         value as "ask" | "auto" | "full",
       );
     } else if (configId === "plan") {
+      if (value === "on") runtime.setGoal(entry.session, false);
       await runtime.setPlanning(entry.session, value === "on");
+    } else if (configId === "goal") {
+      if (value === "on" && runtime.planning.get(entry.session.id).active)
+        await runtime.setPlanning(entry.session, false);
+      runtime.setGoal(entry.session, value === "on");
     } else {
       const slash = configId === "model" ? value.indexOf("/") : -1;
       const next: ModelSelection =

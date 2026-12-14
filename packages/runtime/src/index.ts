@@ -313,7 +313,7 @@ export class Runtime {
   /** Branch read when instructions last loaded; undefined outside a repository. */
   private gitBranch?: string;
   private systemInstructions(session: Session) {
-    return systemInstructions({
+    const base = systemInstructions({
       session,
       workspace: this.instructions,
       gitBranch: this.gitBranch,
@@ -323,6 +323,20 @@ export class Runtime {
       role: this.delegations.roles.get(session.id),
       client: this.clientSetup(session.id),
     });
+    if (!this.goals.get(session.id)) return base;
+    return (
+      base +
+      "\n\n## Goal mode\nKeep working autonomously step by step until every requirement is implemented, tested, and verified. Do not stop early unless blocked or awaiting user approval."
+    );
+  }
+  private readonly goals = new Map<string, boolean>();
+  isGoal(sessionId: string): boolean {
+    return this.goals.get(sessionId) === true;
+  }
+  setGoal(session: Session, active: boolean) {
+    if (active) this.goals.set(session.id, true);
+    else this.goals.delete(session.id);
+    this.agents.delete(session.id);
   }
   private scheduler?: JobScheduler;
   private catalog?: ProviderCatalog;

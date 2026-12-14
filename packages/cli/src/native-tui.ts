@@ -645,6 +645,35 @@ export async function nativeTui(
             await reviewCurrentPlan();
             return;
           }
+          case "goal": {
+            const trimmed = arg.trim();
+            if (trimmed.toLowerCase() === "off") {
+              runtime.setGoal(session, false);
+              updateStatus();
+              view.notice("Goal mode off.");
+              return;
+            }
+            if (!trimmed) {
+              const next = !runtime.isGoal(session.id);
+              if (next && runtime.planning.get(session.id).active)
+                await runtime.setPlanning(session, false);
+              runtime.setGoal(session, next);
+              updateStatus();
+              view.notice(
+                next
+                  ? "Goal mode · will keep working until verified. Use /goal off to leave."
+                  : "Goal mode off.",
+              );
+              return;
+            }
+            if (runtime.planning.get(session.id).active)
+              await runtime.setPlanning(session, false);
+            runtime.setGoal(session, true);
+            updateStatus();
+            view.notice("Goal mode · working until verified.");
+            await agent.prompt(trimmed);
+            return;
+          }
           case "tasks": {
             if (sessionTransitions)
               throw Error(

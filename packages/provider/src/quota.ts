@@ -75,6 +75,24 @@ export function quotaFigures(provider: string, body: unknown) {
   return { status: "unavailable" };
 }
 
+function jwtAccountId(token: string): string | undefined {
+  const parts = token.split(".");
+  if (parts.length !== 3) return undefined;
+  try {
+    const payload = JSON.parse(
+      Buffer.from(parts[1]!, "base64url").toString("utf8"),
+    ) as Record<string, unknown>;
+    const auth = payload["https://api.openai.com/auth"];
+    if (auth && typeof auth === "object") {
+      const id = (auth as Record<string, unknown>).chatgpt_account_id;
+      if (typeof id === "string" && id) return id;
+    }
+  } catch {
+    // not a JWT
+  }
+  return undefined;
+}
+
 export async function accountQuota(
   store: CredentialStore,
   provider: string,
@@ -104,10 +122,19 @@ export async function accountQuota(
       env: account ? {} : process.env,
     });
     if (!key) return { status: "unavailable" };
+    const headers: Record<string, string> = {
+      Authorization: "Bearer " + key,
+      Accept: "application/json",
+    };
+    if (provider === "openai") {
+      headers["User-Agent"] = "codex-cli/1.0";
+      const acctId = jwtAccountId(key);
+      if (acctId) headers["ChatGPT-Account-Id"] = acctId;
+    }
     const response = await request(url, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
       redirect: "error",
-      headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+      headers,
     });
     if (!response.ok) return { status: "unavailable" };
     return {

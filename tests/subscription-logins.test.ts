@@ -235,9 +235,14 @@ describe("model refresh", () => {
       await models.refresh("deepseek", AbortSignal.timeout(5000), false),
     ).toBeUndefined();
     expect(calls).toHaveLength(0);
-    // available() automatically fetches live models for a configured provider.
+    // available() returns immediately without blocking startup and kicks off background discovery.
+    await models.available("deepseek");
+    // Explicit refresh awaits the live fetch and replaces stale static entries.
+    expect(
+      await models.refresh("deepseek", AbortSignal.timeout(5000)),
+    ).toBeUndefined();
     const liveIds = (await models.available("deepseek")).map((m) => m.id);
-    expect(calls).toHaveLength(1);
+    expect(calls.length).toBeGreaterThanOrEqual(1);
     expect(header(calls[0]!, "Authorization")).toBe("Bearer sk-ds");
     expect(liveIds).toEqual([known.id, "deepseek-v9"]);
     const found = builtinModel("deepseek", "deepseek-v9")!;
@@ -257,13 +262,14 @@ describe("model refresh", () => {
       "deepseek-v9",
     ]);
     // A new process restores the cached live models without re-fetching.
+    const callsBeforeRestart = calls.length;
     setDiscoveredModels([]);
     const again = new ProviderCatalog(home, credentials);
     expect((await again.available("deepseek")).map((m) => m.id)).toEqual([
       known.id,
       "deepseek-v9",
     ]);
-    expect(calls).toHaveLength(1);
+    expect(calls.length).toBe(callsBeforeRestart);
     expect(
       (await again.capabilities({ provider: "deepseek", model: "deepseek-v9" }))
         .contextWindow,

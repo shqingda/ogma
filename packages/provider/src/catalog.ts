@@ -237,11 +237,8 @@ export class ProviderCatalog {
     ) {
       const last = this.liveFetchedAt.get(provider) ?? 0;
       const stale = Date.now() - last > ProviderCatalog.AUTO_REFRESH_TTL_MS;
-      if (last === 0) {
-        await this.refreshCoalesced(provider, AbortSignal.timeout(4000)).catch(
-          () => undefined,
-        );
-      } else if (stale) {
+      if (last === 0 || stale) {
+        // Non-blocking stale-while-revalidate: zero added startup latency.
         void this.refreshCoalesced(provider, AbortSignal.timeout(8000)).catch(
           () => undefined,
         );

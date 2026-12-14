@@ -159,6 +159,14 @@ export const commandSpecs = [
     ],
   },
   {
+    name: "goal",
+    usage: "[GOAL | off]",
+    description: "Goal mode: keep working autonomously until verified",
+    group: "Work",
+    modes: local,
+    options: [{ value: "off", description: "Turn off goal mode" }],
+  },
+  {
     name: "questions",
     description: "Answer or dismiss saved questions",
     group: "Work",
