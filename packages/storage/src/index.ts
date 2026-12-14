@@ -62,7 +62,13 @@ export class SQLiteStore implements EventStore {
   private next = 0;
   private failure?: Error;
   private closed = false;
-  private constructor(private worker: Worker) {
+  private inline?: Record<string, (args: Record<string, unknown>) => unknown>;
+  private constructor(
+    private worker?: Worker,
+    inline?: Record<string, (args: Record<string, unknown>) => unknown>,
+  ) {
+    this.inline = inline;
+    if (!worker) return;
     worker.on("message", ({ id, result, error }: WorkerReply) => {
       if (id === undefined) return;
       const p = this.pending.get(id);
@@ -85,12 +91,23 @@ export class SQLiteStore implements EventStore {
     if (readOnly) path = resolve(path);
     else if (path !== ":memory:")
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    if (process.env.OGMA_INLINE_STORAGE === "1") {
+      const workerUrl = new URL("./worker.mjs", import.meta.url).href;
+      const mod = (await import(workerUrl)) as {
+        openInlineHandlers: (opts: {
+          path: string;
+          readOnly: boolean;
+        }) => Promise<Record<string, (args: Record<string, unknown>) => unknown>>;
+      };
+      const handlers = await mod.openInlineHandlers({ path, readOnly });
+      return new SQLiteStore(undefined, handlers);
+    }
     const store = new SQLiteStore(
       new Worker(new URL("./worker.mjs", import.meta.url), {
         workerData: { path, readOnly },
       }),
     );
-    if (readOnly) await once(store.worker, "message");
+    if (readOnly) await once(store.worker!, "message");
     return store;
   }
   private request<T>(
@@ -99,12 +116,20 @@ export class SQLiteStore implements EventStore {
   ): Promise<T> {
     if (this.failure) return Promise.reject(this.failure);
     if (this.closed) return Promise.reject(Error("Storage is closed"));
+    if (this.inline) {
+      const handlers = this.inline;
+      return Promise.resolve().then(() => {
+        if (!Object.hasOwn(handlers, method))
+          throw Error("Unknown storage operation");
+        return handlers[method]!(args) as T;
+      });
+    }
     if (this.pending.size >= 1024)
       return Promise.reject(Error("Storage queue capacity exceeded"));
     const id = ++this.next;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ id, method, args } satisfies WorkerRequest);
+      this.worker!.postMessage({ id, method, args } satisfies WorkerRequest);
     });
   }
   /** Appends one model call to the spend ledger kept across restarts. */
@@ -679,6 +704,6 @@ export class SQLiteStore implements EventStore {
     if (this.closed) return;
     await this.request("close");
     this.closed = true;
-    await this.worker.terminate();
+    if (this.worker) await this.worker.terminate();
   }
 }

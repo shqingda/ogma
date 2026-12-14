@@ -2,10 +2,9 @@
 //
 // 一个工作目录对应一个 Runtime，同一目录的会话共用它。子任务不由客户端创建，
 // 它们第一次有事件时才出现在这里（见 `busEvent`）。
-import { connectMcpServers } from "@ogma/tools/mcp";
 import type { AgentEvent, Session, Tool } from "@ogma/core/types";
 import { errorMessage } from "@ogma/core/util";
-import { Runtime, type RuntimeOptions } from "@ogma/runtime";
+import type { Runtime, RuntimeOptions } from "@ogma/runtime";
 import { askUser, requestApproval } from "./acp-v2-asks.ts";
 import { clientHooks } from "./acp-v2-hooks.ts";
 import type { Connection, TopSession } from "./acp-v2-connection.ts";
@@ -88,6 +87,7 @@ export function createSessions(
     let opening = runtimes.get(cwd);
     if (!opening) {
       opening = (async () => {
+        const { Runtime } = await import("@ogma/runtime");
         const runtime: Runtime = await Runtime.open({
           ...options,
           cwd,
@@ -121,6 +121,7 @@ export function createSessions(
     await previous?.();
     let tools: Tool[] = [];
     if (setup.servers.length) {
+      const { connectMcpServers } = await import("@ogma/tools/mcp");
       const connected = await connectMcpServers(setup.servers, {
         prefix: `mcp${++mcpCount}_`,
         signal: closing.signal,

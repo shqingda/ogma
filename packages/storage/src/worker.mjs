@@ -13,7 +13,9 @@ import { parentPort, workerData } from "node:worker_threads";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { chmodSync } from "node:fs";
-const db = new DatabaseSync(workerData.path, { readOnly: workerData.readOnly });
+
+export async function openInlineHandlers({ path, readOnly }) {
+const db = new DatabaseSync(path, { readOnly });
 const prepare = createStatementCache(db);
 
 /**
@@ -41,9 +43,9 @@ function attachRunErrors(sessionId, items) {
 db.function("ogma_lower", { deterministic: true }, (text) =>
   text.toLowerCase(),
 );
-db.exec("PRAGMA busy_timeout=5000");
-if (!workerData.readOnly) {
-  if (workerData.path !== ":memory:") chmodSync(workerData.path, 0o600);
+db.exec("PRAGMA busy_timeout=5000; PRAGMA cache_size=-2000; PRAGMA temp_store=MEMORY;");
+if (!readOnly) {
+  if (path !== ":memory:") chmodSync(path, 0o600);
   // Changing journal mode can return BUSY without invoking SQLite's busy handler
   // when two first-open connections race. Retry only that bounded initialization.
   const walDeadline = Date.now() + 5000;
@@ -1532,15 +1534,21 @@ const handlers = {
     db.close();
   },
 };
+return handlers;
+}
+
 // 消息格式见 worker-messages.ts。新增操作时，那里的 StorageMethod 也要加上。
-parentPort.on("message", ({ id, method, args }) => {
-  try {
-    if (!Object.hasOwn(handlers, method))
-      throw Error("Unknown storage operation");
-    const result = handlers[method](args);
-    parentPort.postMessage({ id, result });
-  } catch (error) {
-    parentPort.postMessage({ id, error: String(error) });
-  }
-});
-if (workerData.readOnly) parentPort.postMessage({ ready: true });
+if (parentPort && workerData) {
+  const handlers = await openInlineHandlers(workerData);
+  parentPort.on("message", ({ id, method, args }) => {
+    try {
+      if (!Object.hasOwn(handlers, method))
+        throw Error("Unknown storage operation");
+      const result = handlers[method](args);
+      parentPort.postMessage({ id, result });
+    } catch (error) {
+      parentPort.postMessage({ id, error: String(error) });
+    }
+  });
+  if (workerData.readOnly) parentPort.postMessage({ ready: true });
+}

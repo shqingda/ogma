@@ -21,7 +21,12 @@ import {
 } from "./settings.ts";
 import { endpointModel } from "./endpoint.ts";
 import { login as ownLogin } from "./auth.ts";
-import { builtinModel, builtinModels, setDiscoveredModels } from "./models.ts";
+import {
+  builtinModel,
+  builtinModels,
+  setDiscoveredModels,
+  setLiveModels,
+} from "./models.ts";
 import { discoverModels, readDiscovered, saveDiscovered } from "./discovery.ts";
 import {
   anthropicEnvSource,
@@ -177,15 +182,71 @@ export class ProviderCatalog {
     );
   }
   private discoveredLoaded?: Promise<void>;
+  private readonly liveFetchedAt = new Map<string, number>();
+  private readonly inFlightRefresh = new Map<
+    string,
+    Promise<string | undefined>
+  >();
+  private static readonly AUTO_REFRESH_TTL_MS = 60 * 60 * 1000;
   /** Loads the models earlier refreshes found; once per catalog. */
   loadDiscovered() {
-    return (this.discoveredLoaded ??= readDiscovered(this.home).then((saved) =>
-      setDiscoveredModels(Object.values(saved).flatMap((s) => s.models)),
+    return (this.discoveredLoaded ??= readDiscovered(this.home).then(
+      (saved) => {
+        const legacy: ProviderModel[] = [];
+        for (const [provider, entry] of Object.entries(saved)) {
+          if (!entry || !Array.isArray(entry.models)) continue;
+          if (entry.live && entry.models.length > 0) {
+            setLiveModels(provider, entry.models);
+            this.liveFetchedAt.set(provider, entry.fetchedAt ?? 0);
+          } else {
+            legacy.push(...entry.models);
+          }
+        }
+        if (legacy.length > 0) setDiscoveredModels(legacy);
+      },
     ));
+  }
+  private async isConfigured(provider: string): Promise<boolean> {
+    const own = builtinProviders[provider];
+    if (!own) return false;
+    if (ownCheck(own) !== undefined) return true;
+    const stored = await this.credentials.list().catch(() => []);
+    return stored.some((v) => v.providerId === provider);
+  }
+  private refreshCoalesced(
+    provider: string,
+    signal: AbortSignal,
+  ): Promise<string | undefined> {
+    const existing = this.inFlightRefresh.get(provider);
+    if (existing) return existing;
+    const run = this.refresh(provider, signal, true).finally(() => {
+      if (this.inFlightRefresh.get(provider) === run) {
+        this.inFlightRefresh.delete(provider);
+      }
+    });
+    this.inFlightRefresh.set(provider, run);
+    return run;
   }
   async available(provider?: string): Promise<ModelChoice[]> {
     if (provider !== undefined && !isOwn(provider)) return [];
     await this.loadDiscovered();
+    if (
+      provider !== undefined &&
+      process.env.OGMA_OFFLINE !== "1" &&
+      (await this.isConfigured(provider))
+    ) {
+      const last = this.liveFetchedAt.get(provider) ?? 0;
+      const stale = Date.now() - last > ProviderCatalog.AUTO_REFRESH_TTL_MS;
+      if (last === 0) {
+        await this.refreshCoalesced(provider, AbortSignal.timeout(4000)).catch(
+          () => undefined,
+        );
+      } else if (stale) {
+        void this.refreshCoalesced(provider, AbortSignal.timeout(8000)).catch(
+          () => undefined,
+        );
+      }
+    }
     return builtinModels(provider).map((m: ProviderModel) => ({
       provider: m.provider,
       id: m.id,
@@ -194,9 +255,9 @@ export class ProviderCatalog {
     }));
   }
   /**
-   * Asks the provider for its models with the saved credential, keeping
-   * those the table lacks. `online` false (after a login) only reloads.
-   * Returns a warning, or undefined.
+   * Asks the provider for its live model list with the saved credential,
+   * replacing stale static entries for that provider. `online` false (after a
+   * login) only reloads cached entries. Returns a warning, or undefined.
    */
   async refresh(provider: string, signal: AbortSignal, online = true) {
     signal.throwIfAborted();
@@ -204,13 +265,23 @@ export class ProviderCatalog {
     try {
       const models = await discoverModels(provider, this.credentials, signal);
       const saved = await readDiscovered(this.home);
-      saved[provider] = { fetchedAt: Date.now(), models };
-      await saveDiscovered(this.home, saved);
-      setDiscoveredModels(Object.values(saved).flatMap((s) => s.models));
+      const now = Date.now();
+      if (models.length > 0) {
+        saved[provider] = { fetchedAt: now, live: true, models };
+        await saveDiscovered(this.home, saved);
+        setLiveModels(provider, models);
+        this.liveFetchedAt.set(provider, now);
+      } else {
+        this.liveFetchedAt.set(provider, now);
+      }
       this.discoveredLoaded = Promise.resolve();
       return undefined;
     } catch (error) {
       signal.throwIfAborted();
+      // Record attempt time so offline/broken credentials don't stall every call.
+      if (!this.liveFetchedAt.has(provider)) {
+        this.liveFetchedAt.set(provider, Date.now());
+      }
       return error instanceof Error ? error.message : String(error);
     }
   }
@@ -246,6 +317,12 @@ export class ProviderCatalog {
         deviceId: await installationId(this.home),
       },
     );
+    this.liveFetchedAt.delete(provider);
+    if (process.env.OGMA_OFFLINE !== "1") {
+      void this.refreshCoalesced(provider, AbortSignal.timeout(8000)).catch(
+        () => undefined,
+      );
+    }
   }
   /** Forgets the saved credential; environment keys are left alone. */
   async logout(provider: string, signal?: AbortSignal, account?: string) {

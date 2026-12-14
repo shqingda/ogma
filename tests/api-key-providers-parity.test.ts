@@ -69,6 +69,7 @@ const compatOf = (model: { compat?: object }) =>
 /** Providers with parity tests of their own (sign-ins, threads, Gemini). */
 const TESTED_ELSEWHERE = new Set([
   "anthropic",
+  "github-copilot",
   "google",
   "openai",
   "xai",

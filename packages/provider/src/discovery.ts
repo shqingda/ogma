@@ -7,7 +7,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { resolveApiKey } from "./auth.ts";
-import { builtinModels } from "./models.ts";
+import { builtinModels, seedModel } from "./models.ts";
 import { builtinProviders, resolveAnthropicAuth } from "./providers.ts";
 import { ANTHROPIC_API } from "./transport/anthropic-messages.ts";
 import { GOOGLE_API } from "./transport/google-generative-ai.ts";
@@ -15,12 +15,13 @@ import { CHAT_COMPLETIONS_API } from "./transport/openai-chat.ts";
 import type { CredentialStore, ProviderModel } from "./types.ts";
 
 export const DISCOVERED_FILE = "discovered-models.json";
-const DEFAULT_CONTEXT = 32_000;
-const DEFAULT_OUTPUT = 8_192;
+const DEFAULT_CONTEXT = 128_000;
+const DEFAULT_OUTPUT = 16_384;
 
 type Listed = {
   id: string;
   name?: string;
+  created?: number;
   contextWindow?: number;
   maxTokens?: number;
   /** USD per million tokens. */
@@ -28,6 +29,22 @@ type Listed = {
   output?: number;
   images?: boolean;
 };
+
+const NON_CHAT_MODEL_RE =
+  /(?:^|\/)(?:whisper|tts-|dall-e|sora|text-embedding|text-moderation|omni-moderation|babbage|davinci|curie|ada|gpt-image|chatgpt-image|grok-2-image|grok-imagine)|(?:-(?:transcribe|tts|audio|realtime)(?:-|$))/i;
+
+const REASONING_MODEL_RE =
+  /(?:^|\/)(?:gpt-[56]|o[134](?:$|[-.])|claude-(?:3-7|4|opus-4|sonnet-4|haiku-4)|gemini-(?:2\.5|3)|grok-[34]|deepseek-(?:r|v[34])|kimi-k[23]|glm-[45]|qwen3)/i;
+
+const VISION_MODEL_RE =
+  /(?:^|\/)(?:gpt-[456]|o[34](?:$|[-.])|claude-(?:3|4|opus|sonnet|haiku)|gemini-|grok-[234]|kimi-k)/i;
+
+function isUsableChatModel(provider: string, id: string): boolean {
+  if (provider === "openai" || provider === "xai") {
+    return !NON_CHAT_MODEL_RE.test(id);
+  }
+  return true;
+}
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object"
@@ -56,10 +73,12 @@ export function parseOpenAIModels(raw: unknown): Listed[] {
     const pricing = record(item.pricing);
     const top = record(item.top_provider);
     const modalities = record(item.architecture)?.input_modalities;
+    const created = positive(item.created);
     return [
       {
         id: item.id,
         name: typeof item.name === "string" ? item.name : undefined,
+        ...(created !== undefined ? { created } : {}),
         contextWindow: positive(item.context_length ?? item.context_window),
         maxTokens: positive(top?.max_completion_tokens),
         input: perMillion(pricing?.prompt),
@@ -123,20 +142,42 @@ function templateOf(provider: string): ProviderModel | undefined {
   );
 }
 
-/** A table-shaped model for one a provider listed. */
+/** A table-shaped model for one a provider listed live. */
 export function discoveredModel(
   template: ProviderModel,
   listed: Listed,
 ): ProviderModel {
-  const contextWindow = listed.contextWindow ?? DEFAULT_CONTEXT;
+  const seed = seedModel(template.provider, listed.id);
+  if (seed) {
+    return {
+      ...seed,
+      ...(listed.name ? { name: listed.name } : {}),
+      ...(listed.contextWindow ? { contextWindow: listed.contextWindow } : {}),
+      ...(listed.maxTokens
+        ? {
+            maxTokens: Math.min(
+              listed.maxTokens,
+              listed.contextWindow ?? seed.contextWindow,
+            ),
+          }
+        : {}),
+    };
+  }
+  const contextWindow =
+    listed.contextWindow ?? template.contextWindow ?? DEFAULT_CONTEXT;
+  const maxTokens = Math.min(
+    listed.maxTokens ?? template.maxTokens ?? DEFAULT_OUTPUT,
+    contextWindow,
+  );
+  const supportsImages = listed.images ?? VISION_MODEL_RE.test(listed.id);
   return {
     id: listed.id,
     name: listed.name ?? listed.id,
     api: template.api,
     provider: template.provider,
     baseUrl: template.baseUrl,
-    reasoning: false,
-    input: listed.images ? ["text", "image"] : ["text"],
+    reasoning: REASONING_MODEL_RE.test(listed.id),
+    input: supportsImages ? ["text", "image"] : ["text"],
     cost: {
       input: listed.input ?? 0,
       output: listed.output ?? 0,
@@ -144,14 +185,14 @@ export function discoveredModel(
       cacheWrite: 0,
     },
     contextWindow,
-    maxTokens: Math.min(listed.maxTokens ?? DEFAULT_OUTPUT, contextWindow),
+    maxTokens,
     ...(template.headers ? { headers: template.headers } : {}),
     ...(template.compat ? { compat: template.compat } : {}),
     discovered: true,
   } as ProviderModel;
 }
 
-/** Fetches `provider`'s listing; returns the models the table lacks. */
+/** Fetches `provider`'s full live model listing, enriched with known metadata hints. */
 export async function discoverModels(
   provider: string,
   credentials: CredentialStore,
@@ -199,16 +240,28 @@ export async function discoverModels(
       `${provider} model list failed (HTTP ${response.status})${text ? `: ${text}` : ""}`,
     );
   }
-  const known = new Set(builtinModels(provider).map((model) => model.id));
-  return parse(await response.json())
-    .filter((listed) => !known.has(listed.id))
-    .map((listed) => discoveredModel(template, listed));
+  const listed = parse(await response.json()).filter((item) =>
+    isUsableChatModel(provider, item.id),
+  );
+  // Deduplicate by ID and put newest models first when timestamps are provided.
+  const seen = new Set<string>();
+  const unique: Listed[] = [];
+  for (const item of listed) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    unique.push(item);
+  }
+  if (unique.some((item) => item.created !== undefined)) {
+    unique.sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
+  }
+  return unique.map((item) => discoveredModel(template, item));
 }
 
-type Saved = Record<
+export type Saved = Record<
   string,
   {
     fetchedAt: number;
+    live?: boolean;
     models: ProviderModel[];
   }
 >;

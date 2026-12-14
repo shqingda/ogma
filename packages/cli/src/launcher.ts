@@ -17,6 +17,6 @@ if (process.argv[2] === "--sandbox-runner") {
 ) {
   console.log(`ogma ${metadata.version}`);
 } else {
-  enableCompileCache();
+  if (!("Bun" in globalThis)) enableCompileCache();
   await import("./index.ts");
 }

@@ -9,7 +9,6 @@ import { PassThrough, Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 import type { RuntimeOptions } from "@ogma/runtime";
 import { errorMessage } from "@ogma/core/util";
-import { serveAcp } from "./acp.ts";
 import { createAcpV2Agent } from "./acp-v2.ts";
 
 export type AcpTransport = {
@@ -56,9 +55,9 @@ export function v1Connector(
           input.end();
         }
       })();
-      const closed = serveAcp(options, { input, output, error }).finally(
-        () => void writer.close().catch(() => {}),
-      );
+      const closed = import("./acp.ts")
+        .then(({ serveAcp }) => serveAcp(options, { input, output, error }))
+        .finally(() => void writer.close().catch(() => {}));
       return { closed };
     },
   };
@@ -107,8 +106,12 @@ export async function serveAcpRouter(
     error: process.stderr,
   },
 ) {
+  process.env.OGMA_INLINE_STORAGE ??= "1";
   const log = (text: string) => transport.error.write(`ogma acp: ${text}\n`);
   const v2 = createAcpV2Agent(options, log);
+  const bunGC = (globalThis as { Bun?: { gc?: (sync?: boolean) => void } }).Bun?.gc;
+  const gcTimer = bunGC ? setTimeout(() => bunGC(true), 600) : undefined;
+  gcTimer?.unref?.();
   const stream = acp.ndJsonStream(
     Writable.toWeb(transport.output) as WritableStream<Uint8Array>,
     flowingInput(transport.input),

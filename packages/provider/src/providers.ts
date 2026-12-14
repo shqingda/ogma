@@ -10,6 +10,7 @@ import { openaiChatGPTOAuth } from "./oauth/openai-chatgpt.ts";
 import { xaiOAuth } from "./oauth/xai.ts";
 import { openRouterOAuth } from "./oauth/openrouter.ts";
 import { kimiOAuth } from "./oauth/kimi.ts";
+import { githubCopilotOAuth } from "./oauth/github-copilot.ts";
 import { builtinModels } from "./models.ts";
 import {
   RESPONSES_API,
@@ -66,6 +67,15 @@ const chatProviders: BuiltinProvider[] = [
   chat("baseten", "Baseten", "Baseten API key", "BASETEN_API_KEY"),
   chat("cerebras", "Cerebras", "Cerebras API key", "CEREBRAS_API_KEY"),
   chat("deepseek", "DeepSeek", "DeepSeek API key", "DEEPSEEK_API_KEY"),
+  {
+    ...chat(
+      "github-copilot",
+      "GitHub Copilot",
+      "GitHub Copilot token",
+      "GITHUB_COPILOT_TOKEN",
+    ),
+    oauth: githubCopilotOAuth,
+  },
   chat("groq", "Groq", "Groq API key", "GROQ_API_KEY"),
   chat("huggingface", "Hugging Face", "Hugging Face token", "HF_TOKEN"),
   {

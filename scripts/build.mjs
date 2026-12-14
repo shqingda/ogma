@@ -40,6 +40,10 @@ await copyFile(
   "packages/tools/src/codemode-worker.mjs",
   "dist/codemode-worker.mjs",
 );
+await copyFile(
+  "packages/provider/src/models.json",
+  "dist/models.json",
+);
 
 // Prune only obsolete generated chunks, after all new outputs are ready.
 const outputs = new Set(Object.keys(result.metafile.outputs));

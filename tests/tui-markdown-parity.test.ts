@@ -1,7 +1,7 @@
 // Ogma's own Markdown and LaTeX rendering against pi-tui 1.5.2's: the same
 // documents, every streamed prefix of them, widths, styles and options must
 // give the same lines.
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { piTui, recorded } from "./helpers/pi-tui-recording.ts";
 const { Markdown: PiMarkdown } = await piTui("dist/components/markdown.js");
 const { renderLatex: piRenderLatex } = await piTui("dist/latex.js");
@@ -74,7 +74,13 @@ const prefixes = [0, 4, 6, 8, 9].flatMap((d) => {
 
 describe("markdown", () => {
   const original = getCapabilities();
+  const savedNoColor = process.env.NO_COLOR;
+  beforeAll(() => {
+    delete process.env.NO_COLOR;
+  });
   afterAll(() => {
+    if (savedNoColor === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = savedNoColor;
     resetCapabilitiesCache();
     setCapabilities(original);
   });

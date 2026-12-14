@@ -217,7 +217,7 @@ describe("Kimi Code sign-in", () => {
 });
 
 describe("model refresh", () => {
-  it("adds the models a provider lists that the table lacks, kept across restarts", async () => {
+  it("replaces stale static entries with live models and auto-discovers on available()", async () => {
     const { home, catalog: models, credentials } = await catalog();
     await credentials.modify("deepseek", async () => ({
       type: "api_key",
@@ -230,41 +230,44 @@ describe("model refresh", () => {
         () => json({ data: [{ id: known.id }, { id: "deepseek-v9" }] }),
       ],
     ]);
-    // After a login nothing is fetched.
+    // online=false does not hit the network.
     expect(
       await models.refresh("deepseek", AbortSignal.timeout(5000), false),
     ).toBeUndefined();
     expect(calls).toHaveLength(0);
-    expect(
-      await models.refresh("deepseek", AbortSignal.timeout(5000)),
-    ).toBeUndefined();
+    // available() automatically fetches live models for a configured provider.
+    const liveIds = (await models.available("deepseek")).map((m) => m.id);
+    expect(calls).toHaveLength(1);
     expect(header(calls[0]!, "Authorization")).toBe("Bearer sk-ds");
+    expect(liveIds).toEqual([known.id, "deepseek-v9"]);
     const found = builtinModel("deepseek", "deepseek-v9")!;
     expect(found).toMatchObject({
       api: known.api,
       baseUrl: known.baseUrl,
-      reasoning: false,
-      input: ["text"],
-      contextWindow: 32000,
-      maxTokens: 8192,
+      contextWindow: known.contextWindow,
+      maxTokens: known.maxTokens,
       cost: { input: 0, output: 0 },
     });
     const saved = JSON.parse(
       await readFile(join(home, DISCOVERED_FILE), "utf8"),
     );
+    expect(saved.deepseek.live).toBe(true);
     expect(saved.deepseek.models.map((m: { id: string }) => m.id)).toEqual([
+      known.id,
       "deepseek-v9",
     ]);
-    // A new process finds it again.
+    // A new process restores the cached live models without re-fetching.
     setDiscoveredModels([]);
     const again = new ProviderCatalog(home, credentials);
-    expect((await again.available("deepseek")).map((m) => m.id)).toContain(
+    expect((await again.available("deepseek")).map((m) => m.id)).toEqual([
+      known.id,
       "deepseek-v9",
-    );
+    ]);
+    expect(calls).toHaveLength(1);
     expect(
       (await again.capabilities({ provider: "deepseek", model: "deepseek-v9" }))
         .contextWindow,
-    ).toBe(32000);
+    ).toBe(known.contextWindow);
   });
 
   it("reports a failed listing as a warning and keeps the table", async () => {

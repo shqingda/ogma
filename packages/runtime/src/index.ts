@@ -1559,6 +1559,7 @@ export class Runtime {
        * are left as they are.
        */
       fromSeq?: number;
+      onSummary?: (summary: string) => void;
     },
   ) {
     signal?.throwIfAborted();
@@ -1567,10 +1568,12 @@ export class Runtime {
     const cancellation = signal
       ? AbortSignal.any([signal, this.lifecycle.signal])
       : this.lifecycle.signal;
+    const { onSummary, ...compactOptions } = options ?? {};
     return agent.compact(
-      { ...options, signal: cancellation },
-      (summary, runEnd, lease, activeSignal) =>
-        this.deriveSession(
+      { ...compactOptions, signal: cancellation },
+      (summary, runEnd, lease, activeSignal) => {
+        onSummary?.(summary);
+        return this.deriveSession(
           session,
           (childId) =>
             this.store.publishContinuation(
@@ -1583,7 +1586,8 @@ export class Runtime {
               options?.fromSeq,
             ),
           activeSignal,
-        ),
+        );
+      },
     );
   }
   close(beforeStoreClose?: () => Promise<void>) {

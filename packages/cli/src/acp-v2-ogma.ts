@@ -11,16 +11,17 @@ import * as acp from "@agentclientprotocol/sdk/experimental/v2";
 import type { Runtime, RuntimeOptions } from "@ogma/runtime";
 import type { AuthEvent, AuthPrompt } from "@ogma/provider/types";
 import { errorMessage, sleep } from "@ogma/core/util";
-import { planExecutionPrompt } from "@ogma/runtime/planning";
-import { changeContent } from "./acp-v2-diff.ts";
-import { loadAgentRoles, MODEL_NAME } from "@ogma/runtime/agent-roles";
-import { accountQuota } from "@ogma/provider/quota";
-import { ACCOUNT_LABEL } from "@ogma/provider/credentials";
-import { readConfigFile, updateConfigFile } from "@ogma/runtime/config-file";
-import { FallbackConfig, ModelRoleConfig } from "@ogma/runtime";
-import { createWorktree, listWorktrees } from "@ogma/runtime/worktree";
-import { promptCompletions } from "./prompt-commands.ts";
 import type { TopSession } from "./acp-v2-connection.ts";
+
+const ACCOUNT_LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MODEL_NAME =
+  /^[A-Za-z0-9][\w.-]{0,63}(?:@[a-z0-9]+(?:-[a-z0-9]+)*)?\/[^\s/][^\s]{0,199}$/;
+const FallbackConfig = z
+  .array(
+    z.string().regex(/^[^/\s@]+(?:@[a-z0-9-]+)?\/\S+$/, "Use provider/model"),
+  )
+  .max(4);
+const ModelRoleConfig = z.string().regex(MODEL_NAME);
 
 /** The `_meta` key in `initialize` capabilities that lists the methods. */
 export const OGMA_META = "dev.ogma/extensions";
@@ -180,7 +181,10 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       }),
     ),
     guard(async ({ params, signal }) => {
-      const runtime = await deps.runtimeFor(deps.options.cwd);
+      const [runtime, { accountQuota }] = await Promise.all([
+        deps.runtimeFor(deps.options.cwd),
+        import("@ogma/provider/quota"),
+      ]);
       return accountQuota(
         runtime.providerCatalog().credentials,
         params.providerId,
@@ -314,6 +318,7 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     parser(changeParams.extend({ full: z.boolean().optional() })),
     guard(async ({ params }) => {
       const entry = top(params.sessionId);
+      const { changeContent } = await import("./acp-v2-diff.ts");
       const diff = await changeContent(
         entry.runtime,
         entry.view.id,
@@ -430,10 +435,10 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     guard(async ({ params, signal }) => {
       const entry = top(params.sessionId);
       await settled(entry, signal);
-      const plan = await entry.runtime.approvePlan(
-        entry.session,
-        params.planId,
-      );
+      const [{ planExecutionPrompt }, plan] = await Promise.all([
+        import("@ogma/runtime/planning"),
+        entry.runtime.approvePlan(entry.session, params.planId),
+      ]);
       return {
         prompt: planExecutionPrompt(plan),
         configOptions: await deps.configOptions(entry),
@@ -447,10 +452,14 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     guard(async ({ params, signal }) => {
       const entry = top(params.sessionId);
       await settled(entry, signal);
+      let summary = "";
       const next = await entry.runtime.compact(entry.session, signal, {
         ...(params.focus ? { focus: params.focus } : {}),
+        onSummary: (text) => {
+          summary = text;
+        },
       });
-      return { sessionId: next.id };
+      return { sessionId: next.id, summary };
     }),
   );
 
@@ -583,6 +592,10 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       const config = await readFile(join(home, "config.json"), "utf8")
         .then((text) => JSON.parse(text) as Record<string, any>)
         .catch(() => ({}) as Record<string, any>);
+      const [{ loadAgentRoles }, { promptCompletions }] = await Promise.all([
+        import("@ogma/runtime/agent-roles"),
+        import("./prompt-commands.ts"),
+      ]);
       const { roles } = await loadAgentRoles(home, cwd);
       const { commands } = await promptCompletions(home, cwd);
       const servers = (config.mcpServers ?? {}) as Record<string, any>;
@@ -629,6 +642,7 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
   // Model roles in config.json, for every workspace of this connection.
   const home = () => deps.options.home ?? join(homedir(), ".ogma");
   const settingsOf = async () => {
+    const { readConfigFile } = await import("@ogma/runtime/config-file");
     const config = await readConfigFile(
       home(),
       AbortSignal.timeout(10000),
@@ -656,6 +670,7 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       }),
     ),
     guard(async ({ params, signal }) => {
+      const { updateConfigFile } = await import("@ogma/runtime/config-file");
       await updateConfigFile(home(), signal, (config) => {
         for (const key of [
           "subagentModel",
@@ -721,19 +736,23 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
   app.onRequest(
     "_ogma/worktree/list",
     parser(worktreeParams),
-    guard(async ({ params }) => ({
-      worktrees: await listWorktrees(params.cwd).catch((error) => {
-        throw gitFailure(error);
-      }),
-    })),
+    guard(async ({ params }) => {
+      const { listWorktrees } = await import("@ogma/runtime/worktree");
+      return {
+        worktrees: await listWorktrees(params.cwd).catch((error) => {
+          throw gitFailure(error);
+        }),
+      };
+    }),
   );
   app.onRequest(
     "_ogma/worktree/create",
     parser(worktreeParams.extend({ name: z.string().min(1).max(100) })),
-    guard(async ({ params }) =>
-      createWorktree(params.cwd, params.name).catch((error) => {
+    guard(async ({ params }) => {
+      const { createWorktree } = await import("@ogma/runtime/worktree");
+      return createWorktree(params.cwd, params.name).catch((error) => {
         throw gitFailure(error);
-      }),
-    ),
+      });
+    }),
   );
 }
