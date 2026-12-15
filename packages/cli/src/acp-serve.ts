@@ -109,9 +109,6 @@ export async function serveAcpRouter(
   process.env.OGMA_INLINE_STORAGE ??= "1";
   const log = (text: string) => transport.error.write(`ogma acp: ${text}\n`);
   const v2 = createAcpV2Agent(options, log);
-  const bunGC = (globalThis as { Bun?: { gc?: (sync?: boolean) => void } }).Bun?.gc;
-  const gcTimer = bunGC ? setTimeout(() => bunGC(true), 600) : undefined;
-  gcTimer?.unref?.();
   const stream = acp.ndJsonStream(
     Writable.toWeb(transport.output) as WritableStream<Uint8Array>,
     flowingInput(transport.input),

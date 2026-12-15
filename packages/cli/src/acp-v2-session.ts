@@ -13,6 +13,7 @@ import type { Agent } from "@ogma/core";
 import type { AgentEvent, Message } from "@ogma/core/types";
 import { toolKind } from "./acp.ts";
 import { toolCallDiff } from "./acp-v2-diff.ts";
+import { OGMA_META } from "./acp-v2-ogma.ts";
 
 const MAX_TOOL_TEXT = 20_000;
 
@@ -544,21 +545,37 @@ export class SessionView {
                 error: { code: -32603, message: error ?? "The run failed" },
               }
           : { stopReason: "end_turn" };
+    // The usage of the run goes out before the run ends: a client closes
+    // the turn's books on "idle", and usage sent after it landed on the
+    // next turn. _meta carries the agent's cumulative token counts, which
+    // ACP's usage_update (context fill and cost only) has no field for.
+    if (this.agent) {
+      const usage = await this.agent.contextUsage().catch(() => undefined);
+      const spent = data.usage as
+        | { input?: unknown; output?: unknown; cost?: unknown }
+        | undefined;
+      const cost = spent?.cost;
+      const tokens =
+        typeof spent?.input === "number" && typeof spent?.output === "number"
+          ? { input: spent.input, output: spent.output }
+          : undefined;
+      if (usage || typeof cost === "number" || tokens)
+        this.send({
+          sessionUpdate: "usage_update",
+          ...(usage ? { used: usage.used, size: usage.contextWindow } : {}),
+          ...(typeof cost === "number"
+            ? { cost: { amount: cost, currency: "USD" } }
+            : {}),
+          ...(tokens
+            ? { _meta: { [OGMA_META]: { tokens } } }
+            : {}),
+        } as acp.SessionUpdate);
+    }
     this.state = "idle";
     this.waiting = 0;
     this.sendState("idle", end);
     for (const done of this.idleWaiters.splice(0)) done();
     if (!this.agent) return;
-    const usage = await this.agent.contextUsage().catch(() => undefined);
-    const cost = (data.usage as { cost?: unknown } | undefined)?.cost;
-    if (usage || typeof cost === "number")
-      this.send({
-        sessionUpdate: "usage_update",
-        ...(usage ? { used: usage.used, size: usage.contextWindow } : {}),
-        ...(typeof cost === "number"
-          ? { cost: { amount: cost, currency: "USD" } }
-          : {}),
-      });
     const stored = await this.context.runtime.store
       .session(this.id)
       .catch(() => undefined);

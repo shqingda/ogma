@@ -171,6 +171,20 @@ it("runs a prompt turn: insertion, running, chunks, idle and usage", async () =>
     }),
   );
   await c.until(() => c.of(sessionId, "usage_update")[0], "usage");
+  // The run's usage comes before the idle that ends it, so a client that
+  // closes the turn on idle has it; _meta carries cumulative token counts.
+  const order = c.of(sessionId).map((u) =>
+    u.sessionUpdate === "state_update"
+      ? `state:${(u as { state?: string }).state}`
+      : u.sessionUpdate,
+  );
+  expect(order.indexOf("usage_update")).toBeGreaterThan(-1);
+  expect(order.indexOf("usage_update")).toBeLessThan(order.lastIndexOf("state:idle"));
+  const usage = c.of(sessionId, "usage_update")[0] as {
+    _meta?: Record<string, { tokens?: { input: number; output: number } }>;
+  };
+  const tokens = usage._meta?.["dev.ogma/extensions"]?.tokens;
+  expect(tokens).toEqual({ input: 0, output: 0 }); // the fixture's zero usage
   expect(c.served.stderr.join("")).not.toMatch(/failed/);
 }, 30_000);
 
