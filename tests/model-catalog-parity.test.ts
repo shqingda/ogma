@@ -19,7 +19,12 @@ import { asPi, piAi } from "./helpers/pi-recording.ts";
 describe("Ogma's model table", () => {
   it("serves exactly the providers Ogma lists", () => {
     expect(new Set(builtinModels().map((m) => m.provider))).toEqual(
-      new Set(Object.keys(builtinProviders)),
+      // Providers with a template list their models live only.
+      new Set(
+        Object.values(builtinProviders)
+          .filter((p) => !p.template)
+          .map((p) => p.id),
+      ),
     );
   });
 

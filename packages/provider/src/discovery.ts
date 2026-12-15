@@ -6,9 +6,13 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { resolveApiKey } from "./auth.ts";
+import { resolveApiKey, resolveOAuthBaseUrl } from "./auth.ts";
 import { builtinModels, seedModel } from "./models.ts";
-import { builtinProviders, resolveAnthropicAuth } from "./providers.ts";
+import {
+  builtinProviders,
+  COMMAND_CODE_MESSAGES_BASE,
+  resolveAnthropicAuth,
+} from "./providers.ts";
 import { ANTHROPIC_API } from "./transport/anthropic-messages.ts";
 import { GOOGLE_API } from "./transport/google-generative-ai.ts";
 import { CHAT_COMPLETIONS_API } from "./transport/openai-chat.ts";
@@ -28,13 +32,15 @@ type Listed = {
   input?: number;
   output?: number;
   images?: boolean;
+  /** Command Code: the routes that serve the model. */
+  endpoints?: string[];
 };
 
 const NON_CHAT_MODEL_RE =
   /(?:^|\/)(?:whisper|tts-|dall-e|sora|text-embedding|text-moderation|omni-moderation|babbage|davinci|curie|ada|gpt-image|chatgpt-image|grok-2-image|grok-imagine)|(?:-(?:transcribe|tts|audio|realtime)(?:-|$))/i;
 
 const REASONING_MODEL_RE =
-  /(?:^|\/)(?:gpt-[56]|o[134](?:$|[-.])|claude-(?:3-7|4|opus-4|sonnet-4|haiku-4)|gemini-(?:2\.5|3)|grok-[34]|deepseek-(?:r|v[34])|kimi-k[23]|glm-[45]|qwen3)/i;
+  /(?:^|\/)(?:gpt-[56]|o[134](?:$|[-.])|claude-(?:3-7|4|opus-4|sonnet-4|haiku-4)|gemini-(?:2\.5|3)|grok-[34]|deepseek-(?:r|v[34])|kimi-k[23]|glm-[45]|qwen3(?![.\d]*-coder))/i;
 
 const VISION_MODEL_RE =
   /(?:^|\/)(?:gpt-[456]|o[34](?:$|[-.])|claude-(?:3|4|opus|sonnet|haiku)|gemini-|grok-[234]|kimi-k)/i;
@@ -74,8 +80,14 @@ export function parseOpenAIModels(raw: unknown): Listed[] {
     const top = record(item.top_provider);
     const modalities = record(item.architecture)?.input_modalities;
     const created = positive(item.created);
+    const endpoints = Array.isArray(item.supported_endpoints)
+      ? item.supported_endpoints.filter(
+          (e): e is string => typeof e === "string",
+        )
+      : undefined;
     return [
       {
+        ...(endpoints ? { endpoints } : {}),
         id: item.id,
         name: typeof item.name === "string" ? item.name : undefined,
         ...(created !== undefined ? { created } : {}),
@@ -86,6 +98,36 @@ export function parseOpenAIModels(raw: unknown): Listed[] {
         images: Array.isArray(modalities)
           ? modalities.includes("image")
           : undefined,
+      },
+    ];
+  });
+}
+
+/**
+ * GitHub Copilot's `{ data: [...] }`: the chat models this account may pick,
+ * with limits under `capabilities`. Disabled and embedding models are left out.
+ */
+export function parseCopilotModels(raw: unknown): Listed[] {
+  const data = record(raw)?.data;
+  if (!Array.isArray(data)) throw new Error("Invalid models response");
+  return data.flatMap((value) => {
+    const item = record(value);
+    if (typeof item?.id !== "string" || !item.id) return [];
+    const caps = record(item.capabilities);
+    if (caps?.type !== undefined && caps.type !== "chat") return [];
+    if (item.model_picker_enabled === false) return [];
+    if (record(item.policy)?.state === "disabled") return [];
+    const limits = record(caps?.limits);
+    const supports = record(caps?.supports);
+    return [
+      {
+        id: item.id,
+        name: typeof item.name === "string" ? item.name : undefined,
+        contextWindow: positive(
+          limits?.max_context_window_tokens ?? limits?.max_prompt_tokens,
+        ),
+        maxTokens: positive(limits?.max_output_tokens),
+        images: typeof supports?.vision === "boolean" ? supports.vision : undefined,
       },
     ];
   });
@@ -134,12 +176,40 @@ export function parseGoogleModels(raw: unknown): Listed[] {
 
 /** The table model new ones copy their endpoint and dialect from. */
 function templateOf(provider: string): ProviderModel | undefined {
+  const declared = builtinProviders[provider]?.template;
+  if (declared)
+    return {
+      id: "",
+      name: "",
+      provider,
+      api: declared.api,
+      baseUrl: declared.baseUrl,
+      reasoning: false,
+      input: ["text"],
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      contextWindow: declared.contextWindow ?? DEFAULT_CONTEXT,
+      maxTokens: declared.maxTokens ?? DEFAULT_OUTPUT,
+      ...(declared.headers ? { headers: declared.headers } : {}),
+      ...(declared.compat ? { compat: declared.compat } : {}),
+    } as ProviderModel;
   const own = builtinModels(provider);
   return (
     own.find((model) => model.api === CHAT_COMPLETIONS_API) ??
     own.find((model) => model.api !== GOOGLE_API || provider === "google") ??
     own[0]
   );
+}
+
+/** Command Code serves Claude (and a few others) on Anthropic Messages only. */
+export function commandCodeModel(model: ProviderModel, listed: Listed): ProviderModel {
+  const routes = listed.endpoints ?? [];
+  const chat = routes.some((r) => /chat\/completions|chat_completions/i.test(r));
+  const messages = routes.some((r) => /messages/i.test(r));
+  if (chat || !(messages || /^claude-/i.test(listed.id))) return model;
+  const { compat: _compat, ...rest } = model as ProviderModel & {
+    compat?: unknown;
+  };
+  return { ...rest, api: ANTHROPIC_API, baseUrl: COMMAND_CODE_MESSAGES_BASE };
 }
 
 /** A table-shaped model for one a provider listed live. */
@@ -202,7 +272,7 @@ export async function discoverModels(
   const own = builtinProviders[provider];
   const template = templateOf(provider);
   if (!own || !template) throw new Error(`Unknown provider ${provider}`);
-  const base = template.baseUrl.replace(/\/+$/, "");
+  let base = template.baseUrl.replace(/\/+$/, "");
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...template.headers,
@@ -219,21 +289,37 @@ export async function discoverModels(
     parse = parseAnthropicModels;
   } else {
     const key = await resolveApiKey(own, credentials, { signal, env });
-    if (!key) throw new Error(`Provider is not configured: ${provider}`);
+    if (!key && !own.local)
+      throw new Error(`Provider is not configured: ${provider}`);
+    const accountBase = key
+      ? await resolveOAuthBaseUrl(own, credentials, signal)
+      : undefined;
+    if (accountBase) base = accountBase;
     if (template.api === GOOGLE_API) {
-      headers["x-goog-api-key"] = key;
+      headers["x-goog-api-key"] = key!;
       url = `${base}/models?pageSize=1000`;
       parse = parseGoogleModels;
     } else {
-      headers.Authorization = `Bearer ${key}`;
+      if (key) headers.Authorization = `Bearer ${key}`;
       url = `${base}/models`;
-      parse = parseOpenAIModels;
+      parse =
+        provider === "github-copilot" ? parseCopilotModels : parseOpenAIModels;
     }
   }
-  const response = await fetch(url, {
-    headers,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    });
+  } catch (error) {
+    signal.throwIfAborted();
+    if (own.local)
+      throw new Error(
+        `${own.name} is not reachable at ${base}. Start it, then refresh.`,
+      );
+    throw error;
+  }
   if (!response.ok) {
     const text = (await response.text().catch(() => "")).slice(0, 200);
     throw new Error(
@@ -254,7 +340,10 @@ export async function discoverModels(
   if (unique.some((item) => item.created !== undefined)) {
     unique.sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
   }
-  return unique.map((item) => discoveredModel(template, item));
+  return unique.map((item) => {
+    const model = discoveredModel(template, item);
+    return provider === "command-code" ? commandCodeModel(model, item) : model;
+  });
 }
 
 export type Saved = Record<

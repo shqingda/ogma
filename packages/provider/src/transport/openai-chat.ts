@@ -88,6 +88,8 @@ export type ChatCompat = {
   supportsMidConvoSystemMessages?: boolean;
   supportsMidConvoToolAdditions?: boolean;
   supportsOpenAIGrammarTools?: boolean;
+  /** Mistral accepts only 9-character `[a-zA-Z0-9]` tool call ids. */
+  toolCallIdFormat?: "mistral";
 };
 
 /**
@@ -257,8 +259,14 @@ export function resolveCompat(model: ChatModel): ResolvedCompat {
 // ---------------------------------------------------------------------------
 // Messages
 
-/** Tool call ids from the Responses API ("call|item") shortened to what Chat Completions accepts. */
+/**
+ * Tool call ids from the Responses API ("call|item") shortened to what Chat
+ * Completions accepts; for Mistral, any id not already in its form becomes 9
+ * letters and digits derived from it, the same for the call and its result.
+ */
 function normalizeToolCallId(model: ChatModel, id: string): string {
+  if (model.compat?.toolCallIdFormat === "mistral")
+    return /^[a-zA-Z0-9]{9}$/.test(id) ? id : mistralToolCallId(id);
   if (id.includes("|")) {
     const separator = id.indexOf("|");
     const callId = id.slice(0, separator).replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -270,6 +278,23 @@ function normalizeToolCallId(model: ChatModel, id: string): string {
   }
   if (model.provider === "openai") return id.length > 40 ? id.slice(0, 40) : id;
   return id;
+}
+
+const ALNUM = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+function mistralToolCallId(id: string): string {
+  // Two FNV-1a passes give 64 bits, plenty for 9 characters of 62.
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < id.length; i++) {
+    const c = id.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c ^ (i & 0xff), 0x01000193) >>> 0;
+  }
+  let out = "";
+  for (let i = 0; i < 9; i++) {
+    const pick = i < 5 ? a : b;
+    out += ALNUM[(pick >>> ((i % 5) * 6)) % 62];
+  }
+  return out;
 }
 
 type ReasoningDetail = {

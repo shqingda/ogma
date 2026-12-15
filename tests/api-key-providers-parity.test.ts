@@ -408,7 +408,12 @@ const history = (provider: string, model: string): TranscriptMessage[] => [
 describe("API-key services", () => {
   it("serve exactly the catalog's providers, each model on a wire API its provider speaks", () => {
     expect(new Set(builtinModels().map((m) => m.provider))).toEqual(
-      new Set(Object.keys(builtinProviders)),
+      // Providers with a template list their models live only.
+      new Set(
+        Object.values(builtinProviders)
+          .filter((p) => !p.template)
+          .map((p) => p.id),
+      ),
     );
     for (const provider of services)
       for (const model of builtinModels(provider))

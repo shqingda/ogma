@@ -5,7 +5,12 @@
 // The OpenAI-compatible services and MiniMax (Anthropic Messages) take API
 // keys only, as in pi-ai. Kimi For Coding also takes its subscription sign-in,
 // using the vendor's own client ID (see oauth/kimi.ts).
-import { authError, resolveApiKey, type ProviderAuth } from "./auth.ts";
+import {
+  authError,
+  resolveApiKey,
+  resolveOAuthBaseUrl,
+  type ProviderAuth,
+} from "./auth.ts";
 import { openaiChatGPTOAuth } from "./oauth/openai-chatgpt.ts";
 import { xaiOAuth } from "./oauth/xai.ts";
 import { openRouterOAuth } from "./oauth/openrouter.ts";
@@ -45,8 +50,32 @@ import type {
   TransportEvent,
 } from "./types.ts";
 
+/**
+ * Where a provider's models are served when its model list comes only from
+ * the provider itself (no entries in models.json): the wire API, base URL and
+ * request dialect that `/model` › Refresh gives the models it finds.
+ */
+export type ProviderTemplate = {
+  api: string;
+  baseUrl: string;
+  compat?: ChatModel["compat"];
+  headers?: Record<string, string>;
+  /** Window assumed when the listing gives none. */
+  contextWindow?: number;
+  maxTokens?: number;
+};
+
 /** A provider Ogma serves, with the wire APIs its models use. */
-export type BuiltinProvider = ProviderAuth & { apis: readonly string[] };
+export type BuiltinProvider = ProviderAuth & {
+  apis: readonly string[];
+  /** For providers whose models are listed live only. */
+  template?: ProviderTemplate;
+  /**
+   * A server on this computer (Ollama, LM Studio): the key is optional, and
+   * without one requests carry no Authorization header.
+   */
+  local?: boolean;
+};
 
 /** An OpenAI-compatible service: Chat Completions with an API key. */
 const chat = (
@@ -75,6 +104,13 @@ const chatProviders: BuiltinProvider[] = [
       "GITHUB_COPILOT_TOKEN",
     ),
     oauth: githubCopilotOAuth,
+    // The account's models are listed live after sign-in, at the API host
+    // the token exchange names (see oauth/github-copilot.ts).
+    template: {
+      api: CHAT_COMPLETIONS_API,
+      baseUrl: "https://api.githubcopilot.com",
+      compat: { supportsStore: false },
+    },
   },
   chat("groq", "Groq", "Groq API key", "GROQ_API_KEY"),
   chat("huggingface", "Hugging Face", "Hugging Face token", "HF_TOKEN"),
@@ -152,6 +188,87 @@ const chatProviders: BuiltinProvider[] = [
   ),
 ];
 
+// Providers whose models are listed live after sign-in, not kept in
+// models.json: a fixed list goes stale as the service retires models.
+// Endpoints from each vendor's documentation (checked 2026-12-15).
+const QWEN_COMPAT = {
+  supportsStore: false,
+  supportsDeveloperRole: false,
+  supportsReasoningEffort: false,
+  thinkingFormat: "qwen",
+} as const;
+/** OpenAI-compatible servers that take no OpenAI-only fields. */
+const PLAIN_COMPAT = {
+  supportsStore: false,
+  supportsDeveloperRole: false,
+  supportsReasoningEffort: false,
+  maxTokensField: "max_tokens",
+} as const;
+const LOCAL_CONTEXT = { contextWindow: 32_768, maxTokens: 8_192 };
+
+const liveProviders: BuiltinProvider[] = [
+  {
+    // Alibaba Cloud Model Studio, pay as you go (Singapore).
+    ...chat("alibaba", "Alibaba Model Studio", "DashScope API key", "DASHSCOPE_API_KEY"),
+    template: {
+      api: CHAT_COMPLETIONS_API,
+      baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      compat: QWEN_COMPAT,
+    },
+  },
+  {
+    // Alibaba Cloud Bailian, pay as you go (Beijing).
+    ...chat("alibaba-cn", "Alibaba Model Studio CN", "DashScope CN API key", "DASHSCOPE_CN_API_KEY"),
+    template: {
+      api: CHAT_COMPLETIONS_API,
+      baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      compat: QWEN_COMPAT,
+    },
+  },
+  {
+    ...chat("mistral", "Mistral", "Mistral API key", "MISTRAL_API_KEY"),
+    template: {
+      api: CHAT_COMPLETIONS_API,
+      baseUrl: "https://api.mistral.ai/v1",
+      compat: { ...PLAIN_COMPAT, toolCallIdFormat: "mistral" },
+    },
+  },
+  {
+    // Claude models are served on Anthropic Messages only; the listing says
+    // which endpoints serve each model (see discovery.ts).
+    ...chat("command-code", "Command Code", "Command Code API key", "COMMAND_CODE_API_KEY"),
+    apis: [CHAT_COMPLETIONS_API, ANTHROPIC_API],
+    template: {
+      api: CHAT_COMPLETIONS_API,
+      baseUrl: "https://api.commandcode.ai/provider/v1",
+      compat: PLAIN_COMPAT,
+    },
+  },
+  {
+    ...chat("ollama", "Ollama", "Ollama API key (optional)", "OLLAMA_LOCAL_API_KEY"),
+    local: true,
+    template: {
+      api: CHAT_COMPLETIONS_API,
+      baseUrl: "http://127.0.0.1:11434/v1",
+      compat: PLAIN_COMPAT,
+      ...LOCAL_CONTEXT,
+    },
+  },
+  {
+    ...chat("lmstudio", "LM Studio", "LM Studio API key (optional)", "LM_STUDIO_API_KEY"),
+    local: true,
+    template: {
+      api: CHAT_COMPLETIONS_API,
+      baseUrl: "http://127.0.0.1:1234/v1",
+      compat: PLAIN_COMPAT,
+      ...LOCAL_CONTEXT,
+    },
+  },
+];
+
+/** Command Code serves Anthropic Messages at `<base>/v1/messages`. */
+export const COMMAND_CODE_MESSAGES_BASE = "https://api.commandcode.ai/provider";
+
 const OPENCODE_APIS = [
   ANTHROPIC_API,
   GOOGLE_API,
@@ -188,6 +305,7 @@ export const builtinProviders: Readonly<Record<string, BuiltinProvider>> = {
     oauth: xaiOAuth,
   },
   ...Object.fromEntries(chatProviders.map((p) => [p.id, p])),
+  ...Object.fromEntries(liveProviders.map((p) => [p.id, p])),
   minimax: {
     id: "minimax",
     name: "MiniMax",
@@ -366,7 +484,18 @@ export async function* streamBuiltin(
         request.credentials,
         options,
       );
-      auth = apiKey ? { apiKey } : undefined;
+      // A local server without a key: no Authorization header.
+      auth = apiKey ? { apiKey } : provider.local ? { apiKey: "" } : undefined;
+      const accountBase =
+        apiKey && request.apiKey === undefined
+          ? await resolveOAuthBaseUrl(
+              provider,
+              request.credentials,
+              request.signal,
+            )
+          : undefined;
+      if (accountBase && model.api === CHAT_COMPLETIONS_API)
+        request = { ...request, model: (model = { ...model, baseUrl: accountBase }) };
     }
     if (!auth) {
       // An account sign-in saved for a provider Ogma serves with keys only.

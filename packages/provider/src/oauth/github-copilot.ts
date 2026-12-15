@@ -80,12 +80,41 @@ async function exchangeCopilotToken(
     typeof expiresAt === "number" && Number.isFinite(expiresAt) && expiresAt > 0
       ? expiresAt * 1000
       : Date.now() + 25 * 60 * 1000;
+  const apiBase = copilotApiBase(json?.endpoints);
   return {
     type: "oauth",
     access: token,
     refresh: githubToken,
     expires,
+    ...(apiBase ? { apiBase } : {}),
   };
+}
+
+/**
+ * The API host the token exchange names for this account (individual,
+ * business and enterprise plans are served at different hosts). Only an
+ * https host under githubcopilot.com is taken, since the token is sent there.
+ */
+export function copilotApiBase(endpoints: unknown): string | undefined {
+  const api =
+    endpoints && typeof endpoints === "object"
+      ? (endpoints as Body).api
+      : undefined;
+  if (typeof api !== "string") return undefined;
+  try {
+    const url = new URL(api);
+    const host = url.hostname.toLowerCase();
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      !(host === "githubcopilot.com" || host.endsWith(".githubcopilot.com"))
+    )
+      return undefined;
+    return url.href.replace(/\/+$/, "");
+  } catch {
+    return undefined;
+  }
 }
 
 async function login(
@@ -184,4 +213,8 @@ export const githubCopilotOAuth: OAuthMethod = {
   login,
   refresh,
   apiKey: (credential) => credential.access,
+  baseUrl: (credential) =>
+    typeof credential.apiBase === "string"
+      ? copilotApiBase({ api: credential.apiBase })
+      : undefined,
 };

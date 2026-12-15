@@ -43,6 +43,8 @@ export type OAuthMethod = {
   ): Promise<OAuthCredential>;
   /** The bearer token a request sends for this credential. */
   apiKey(credential: OAuthCredential): string;
+  /** The API base URL this account is served at, when the sign-in names one. */
+  baseUrl?(credential: OAuthCredential): string | undefined;
 };
 
 export type ProviderAuth = {
@@ -319,4 +321,20 @@ export async function login(
     throw authError(`Credential store modify failed for ${provider.id}`, error);
   }
   return credential;
+}
+
+/**
+ * The API base URL the provider's stored sign-in names, if any. Read after
+ * `resolveApiKey`, which has already refreshed an expiring credential.
+ */
+export async function resolveOAuthBaseUrl(
+  provider: ProviderAuth,
+  credentials: CredentialStore | undefined,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  if (!provider.oauth?.baseUrl || !credentials) return undefined;
+  const stored = await credentials
+    .read(provider.id, { signal })
+    .catch(() => undefined);
+  return stored?.type === "oauth" ? provider.oauth.baseUrl(stored) : undefined;
 }
