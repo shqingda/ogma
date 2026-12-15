@@ -123,7 +123,7 @@
 
 v2 的 `usage_update` 只带总数；这个方法给出明细。
 
-每轮结束时的 `usage_update` 在 `state_update`（`idle`）之前发出，`_meta["dev.ogma/extensions"].tokens` 是 `{ input, output }`：这个会话的 Agent 累计输入、输出 token。客户端以两次之差记一轮用量；数值变小说明 Ogma 重启过，从零重新计。
+每轮结束时，带费用和 token 的 `usage_update` 在 `state_update`（`idle`）之前发出，不等待任何计算；上下文占用（`used`、`size`）要计数，在 `idle` 之后另发一条。`_meta["dev.ogma/extensions"].tokens` 是 `{ input, output }`：这个会话的 Agent 累计输入、输出 token。客户端以两次之差记一轮用量；数值变小说明 Ogma 重启过，从零重新计。
 
 ## 标题、建议与旁问
 
