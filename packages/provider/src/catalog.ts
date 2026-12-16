@@ -182,12 +182,10 @@ export class ProviderCatalog {
     );
   }
   private discoveredLoaded?: Promise<void>;
-  private readonly liveFetchedAt = new Map<string, number>();
   private readonly inFlightRefresh = new Map<
     string,
     Promise<string | undefined>
   >();
-  private static readonly AUTO_REFRESH_TTL_MS = 60 * 60 * 1000;
   /** Loads the models earlier refreshes found; once per catalog. */
   loadDiscovered() {
     return (this.discoveredLoaded ??= readDiscovered(this.home).then(
@@ -197,7 +195,6 @@ export class ProviderCatalog {
           if (!entry || !Array.isArray(entry.models)) continue;
           if (entry.live && entry.models.length > 0) {
             setLiveModels(provider, entry.models);
-            this.liveFetchedAt.set(provider, entry.fetchedAt ?? 0);
           } else {
             legacy.push(...entry.models);
           }
@@ -205,13 +202,6 @@ export class ProviderCatalog {
         if (legacy.length > 0) setDiscoveredModels(legacy);
       },
     ));
-  }
-  private async isConfigured(provider: string): Promise<boolean> {
-    const own = builtinProviders[provider];
-    if (!own) return false;
-    if (ownCheck(own) !== undefined) return true;
-    const stored = await this.credentials.list().catch(() => []);
-    return stored.some((v) => v.providerId === provider);
   }
   private refreshCoalesced(
     provider: string,
@@ -229,21 +219,9 @@ export class ProviderCatalog {
   }
   async available(provider?: string): Promise<ModelChoice[]> {
     if (provider !== undefined && !isOwn(provider)) return [];
+    // Only the models a login or a manual refresh fetched: listing never
+    // asks the provider on its own (Versta §0.1).
     await this.loadDiscovered();
-    if (
-      provider !== undefined &&
-      process.env.OGMA_OFFLINE !== "1" &&
-      (await this.isConfigured(provider))
-    ) {
-      const last = this.liveFetchedAt.get(provider) ?? 0;
-      const stale = Date.now() - last > ProviderCatalog.AUTO_REFRESH_TTL_MS;
-      if (last === 0 || stale) {
-        // Non-blocking stale-while-revalidate: zero added startup latency.
-        void this.refreshCoalesced(provider, AbortSignal.timeout(8000)).catch(
-          () => undefined,
-        );
-      }
-    }
     return builtinModels(provider).map((m: ProviderModel) => ({
       provider: m.provider,
       id: m.id,
@@ -267,18 +245,11 @@ export class ProviderCatalog {
         saved[provider] = { fetchedAt: now, live: true, models };
         await saveDiscovered(this.home, saved);
         setLiveModels(provider, models);
-        this.liveFetchedAt.set(provider, now);
-      } else {
-        this.liveFetchedAt.set(provider, now);
       }
       this.discoveredLoaded = Promise.resolve();
       return undefined;
     } catch (error) {
       signal.throwIfAborted();
-      // Record attempt time so offline/broken credentials don't stall every call.
-      if (!this.liveFetchedAt.has(provider)) {
-        this.liveFetchedAt.set(provider, Date.now());
-      }
       return error instanceof Error ? error.message : String(error);
     }
   }
@@ -314,7 +285,6 @@ export class ProviderCatalog {
         deviceId: await installationId(this.home),
       },
     );
-    this.liveFetchedAt.delete(provider);
     if (process.env.OGMA_OFFLINE !== "1") {
       void this.refreshCoalesced(provider, AbortSignal.timeout(8000)).catch(
         () => undefined,
