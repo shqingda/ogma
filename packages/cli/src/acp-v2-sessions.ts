@@ -184,6 +184,7 @@ export function createSessions(
             ...options,
             home,
             cwd: key,
+            sharedStore: true,
             sharedCatalog: catalog,
             approve: (request, signal) =>
               requestApproval(connection, runtime, request, signal),

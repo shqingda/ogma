@@ -130,6 +130,8 @@ export type RuntimeOptions = {
   ) => Promise<ApprovalAnswer>;
   /** 客户端自己的 hooks，和 config.json 里的一起生效。 */
   clientHooks?: ClientHooks;
+  /** When true, caller owns the passed SQLiteStore and Runtime.close() will not close it. */
+  sharedStore?: boolean;
   /** Shared credentials and provider catalog for multiple workspaces using the same home. */
   sharedCatalog?: {
     credentials: KeychainCredentials;
@@ -809,7 +811,7 @@ export class Runtime {
     const home = options.home ?? join(homedir(), ".ogma");
     await mkdir(home, { recursive: true, mode: 0o700 });
     options = withSavedModel(options, await readModelDefault(home));
-    const ownsStore = store === undefined;
+    const ownsStore = !options.sharedStore;
     const runtime = new Runtime(
       { ...options, home, cwd: resolve(options.cwd) },
       store ?? (await SQLiteStore.open(join(home, "sessions.sqlite"))),
