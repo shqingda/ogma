@@ -124,8 +124,8 @@ describe("completion", () => {
             // Host root "/" varies across machines (e.g. /pkg on local Mac vs CI runner).
             expect(a.prefix).toBe(b.prefix);
             const common = new Set(["Applications/", "System/", "Users/", "bin/", "usr/"]);
-            expect(a.items.filter((i) => common.has(i.label))).toEqual(
-              b.items.filter((i) => common.has(i.label)),
+            expect(a.items.filter((i: { label: string }) => common.has(i.label))).toEqual(
+              b.items.filter((i: { label: string }) => common.has(i.label)),
             );
           } else {
             expect([text, after, force, a]).toEqual([text, after, force, b]);
