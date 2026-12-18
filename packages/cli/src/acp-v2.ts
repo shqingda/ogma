@@ -314,6 +314,7 @@ export function createAcpV2Agent(
     options,
     log,
     top: (sessionId) => connection.top(sessionId),
+    stored,
     runtimeFor,
     configOptions,
     tops,

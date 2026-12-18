@@ -130,6 +130,11 @@ export type RuntimeOptions = {
   ) => Promise<ApprovalAnswer>;
   /** 客户端自己的 hooks，和 config.json 里的一起生效。 */
   clientHooks?: ClientHooks;
+  /** Shared credentials and provider catalog for multiple workspaces using the same home. */
+  sharedCatalog?: {
+    credentials: KeychainCredentials;
+    catalog: ProviderCatalog;
+  };
 };
 /**
  * 由客户端执行的 hooks。`before` 返回文字表示阻止这次调用，文字就是原因；
@@ -370,10 +375,17 @@ export class Runtime {
       this.credentials,
     ));
   }
+  private readonly ownsStore: boolean;
   private constructor(
     readonly options: RuntimeOptions,
     readonly store: SQLiteStore,
+    ownsStore = true,
   ) {
+    this.ownsStore = ownsStore;
+    if (options.sharedCatalog) {
+      this.credentials = options.sharedCatalog.credentials;
+      this.catalog = options.sharedCatalog.catalog;
+    }
     this.childRecords = new ChildTasks(store);
     this.asides = new Asides({
       store,
@@ -797,9 +809,11 @@ export class Runtime {
     const home = options.home ?? join(homedir(), ".ogma");
     await mkdir(home, { recursive: true, mode: 0o700 });
     options = withSavedModel(options, await readModelDefault(home));
+    const ownsStore = store === undefined;
     const runtime = new Runtime(
       { ...options, home, cwd: resolve(options.cwd) },
       store ?? (await SQLiteStore.open(join(home, "sessions.sqlite"))),
+      ownsStore,
     );
     try {
       // 步骤的顺序就是工具发给模型的顺序，不要调换。
@@ -1604,6 +1618,54 @@ export class Runtime {
       },
     );
   }
+  /**
+   * Releases in-memory state (Agent, client setup, grants, plan cache) for an
+   * idle closed session while preserving all persisted data on disk.
+   */
+  releaseSession(sessionId: string): boolean {
+    const agent = this.agents.get(sessionId);
+    if (
+      agent?.busy ||
+      agent?.pendingPrompts().length ||
+      this.initializingAgents.has(sessionId) ||
+      this.pluginExecution?.current(sessionId)
+    ) {
+      return false;
+    }
+    if (
+      this.terminals.list(sessionId).some((t) => t.state !== "exited") ||
+      this.childTasks(sessionId).some((t) =>
+        ["starting", "running", "stopping"].includes(t.state),
+      )
+    ) {
+      return false;
+    }
+    this.setClientSetup(sessionId, undefined);
+    this.sessionModes.delete(sessionId);
+    this.grants.delete(sessionId);
+    this.goals.delete(sessionId);
+    this.planningState?.evict(sessionId);
+    this.agents.delete(sessionId);
+    return true;
+  }
+  /** True when this workspace runtime holds no active sessions, agents, terminals or jobs. */
+  isIdle(): boolean {
+    if (
+      this.closing ||
+      this.pluginExecution?.busy ||
+      this.delegations.pending > 0 ||
+      this.initializingAgents.size > 0 ||
+      this.agents.size > 0 ||
+      this.scheduler
+    ) {
+      return false;
+    }
+    for (const record of this.terminals.records.values()) {
+      if (record.exitCode === undefined && record.exitSignal === undefined)
+        return false;
+    }
+    return true;
+  }
   close(beforeStoreClose?: () => Promise<void>) {
     return (this.closing ??= this.shutdown(beforeStoreClose));
   }
@@ -1629,7 +1691,7 @@ export class Runtime {
     try {
       await beforeStoreClose?.();
     } finally {
-      await this.store.close();
+      if (this.ownsStore) await this.store.close();
     }
   }
 }

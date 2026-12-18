@@ -251,6 +251,8 @@ export async function createProvider(options: {
               input: m.usage.input,
               output: m.usage.output,
               cost: m.usage.cost.total,
+              cacheRead: m.usage.cacheRead,
+              cacheWrite: m.usage.cacheWrite,
               prompt: m.usage.input + m.usage.cacheRead + m.usage.cacheWrite,
             },
           };

@@ -10,6 +10,7 @@
     "./change-review": "./src/change-review.ts",
     "./clipboard-image": "./src/clipboard-image.ts",
     "./config-file": "./src/config-file.ts",
+    "./control-surface": "./src/control-surface.ts",
     "./execution-history": "./src/execution-history.ts",
     "./execution-items": "./src/execution-items.ts",
     "./market": "./src/market.ts",

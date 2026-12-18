@@ -88,6 +88,10 @@ export class Planning {
   private path(session: string) {
     return join(this.home, "plans", sha256Hex(session) + ".json");
   }
+  evict(session: string) {
+    this.states.delete(session);
+    this.writes.delete(session);
+  }
   async load(session: string, refresh = false) {
     if (!refresh && this.states.has(session)) return;
     // Serialize refreshes; a later read must not be replaced by an older response.

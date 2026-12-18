@@ -1,6 +1,12 @@
 import type { PlanReference } from "./change-evidence.ts";
 import type { z } from "zod";
-export type Usage = { input: number; output: number; cost: number };
+export type Usage = {
+  input: number;
+  output: number;
+  cost: number;
+  cacheRead?: number;
+  cacheWrite?: number;
+};
 export type RunBudget = {
   usage: Usage;
   maxCost: number;

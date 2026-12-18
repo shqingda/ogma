@@ -103,7 +103,7 @@
 | `_ogma/changes/redo`     | `{ sessionId, changeId }`        | `{}`                                                                                                                                                                          |
 | `_ogma/changes/amend`    | `{ sessionId, changeId, text }`  | `{}`：把这次修改留下的文件内容换成 `text`，例如只撤掉其中一段；文件在修改后又被改过时失败                                                                                     |
 
-`toolCallId` 与 `session/update` 里的工具调用 ID 相同。列表里的 `before`、`after` 是内容的 SHA-256（`before` 为 `null` 表示新文件），用来判断几次修改是否首尾相接。`redo` 和 `amend` 各记成一次新的修改，`runId` 沿用原来那次的，没有 `toolCallId`。会话运行中回退会失败（`-32603`）。
+`toolCallId` 与 `session/update` 里的工具调用 ID 相同。列表里的 `before`、`after` 是内容的 SHA-256（`before` 为 `null` 表示新文件），用来判断几次修改是否首尾相接。`redo` 和 `amend` 各记成一次新的修改，`runId` 沿用原来那次的，没有 `toolCallId`。会话运行中回退会失败（`-32603`）。已 `session/close` 的落盘顶层会话同样可调用 `_ogma/changes/*` 与 `_ogma/session/fork_points`，无需保持打开态。
 
 ## 分叉与压缩
 
@@ -123,7 +123,7 @@
 
 v2 的 `usage_update` 只带总数；这个方法给出明细。
 
-每轮结束时，带费用和 token 的 `usage_update` 在 `state_update`（`idle`）之前发出，不等待任何计算；上下文占用（`used`、`size`）要计数，在 `idle` 之后另发一条。`_meta["dev.ogma/extensions"].tokens` 是 `{ input, output }`：这个会话的 Agent 累计输入、输出 token。客户端以两次之差记一轮用量；数值变小说明 Ogma 重启过，从零重新计。
+每轮结束时，带费用和 token 的 `usage_update` 在 `state_update`（`idle`）之前发出，不等待任何计算；上下文占用（`used`、`size`）要计数，在 `idle` 之后另发一条。`_meta["dev.ogma/extensions"].tokens` 是 `{ input, output, cacheRead?, cacheWrite? }`：这个会话的 Agent 累计输入、输出与 Prompt Cache 读写 token（`cacheRead`/`cacheWrite` 大于 0 时附带）。客户端以两次之差记一轮用量；数值变小说明 Ogma 重启过，从零重新计。
 
 ## 标题、建议与旁问
 

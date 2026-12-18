@@ -760,6 +760,12 @@ export class Agent implements AgentBackend {
             self.usage.input += event.usage.input;
             self.usage.output += event.usage.output;
             self.usage.cost += event.usage.cost;
+            if (event.usage.cacheRead)
+              self.usage.cacheRead =
+                (self.usage.cacheRead ?? 0) + event.usage.cacheRead;
+            if (event.usage.cacheWrite)
+              self.usage.cacheWrite =
+                (self.usage.cacheWrite ?? 0) + event.usage.cacheWrite;
             await self.recordSpend(
               event.usage,
               event.answeredBy ?? `${provider.id}/${provider.model}`,
@@ -1387,6 +1393,12 @@ export class Agent implements AgentBackend {
               this.usage.input += event.usage.input;
               this.usage.output += event.usage.output;
               this.usage.cost += event.usage.cost;
+              if (event.usage.cacheRead)
+                this.usage.cacheRead =
+                  (this.usage.cacheRead ?? 0) + event.usage.cacheRead;
+              if (event.usage.cacheWrite)
+                this.usage.cacheWrite =
+                  (this.usage.cacheWrite ?? 0) + event.usage.cacheWrite;
               await this.recordSpend(event.usage, event.answeredBy);
               // Front ends tell the user another model answered.
               if (event.answeredBy && event.answeredBy !== this.fallbackModel) {

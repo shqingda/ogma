@@ -3,11 +3,11 @@
 // `capabilities._meta["dev.ogma/extensions"].methods`; the wire
 // format is in docs/specs/acp-ogma-extensions.md.
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import * as z from "zod";
 import * as acp from "@agentclientprotocol/sdk/experimental/v2";
+import type { Session } from "@ogma/core/types";
 import type { Runtime, RuntimeOptions } from "@ogma/runtime";
 import type { AuthEvent, AuthPrompt } from "@ogma/provider/types";
 import { errorMessage, sleep } from "@ogma/core/util";
@@ -73,6 +73,7 @@ type Dependencies = {
   options: Omit<RuntimeOptions, "approve">;
   log(text: string): void;
   top(sessionId: string): TopSession;
+  stored(sessionId: string): Promise<{ session: Session; runtime: Runtime }>;
   runtimeFor(cwd: string): Promise<Runtime>;
   configOptions(entry: TopSession): Promise<acp.SessionConfigOption[]>;
   tops: Map<string, TopSession>;
@@ -119,6 +120,13 @@ const failed = (error: unknown) =>
 
 export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
   const { top } = deps;
+  /** Resolves an open session or falls back to its stored record without spawning an Agent. */
+  const topOrStored = async (sessionId: string) => {
+    const open = deps.tops.get(sessionId);
+    if (open) return { session: open.session, runtime: open.runtime, cwd: open.view.cwd };
+    const found = await deps.stored(sessionId);
+    return { session: found.session, runtime: found.runtime, cwd: found.session.cwd };
+  };
   const guard =
     <P, R>(
       handler: (context: {
@@ -280,13 +288,13 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     "_ogma/changes/list",
     parser(sessionParams.extend({ cursor: z.string().optional() })),
     guard(async ({ params }) => {
-      const entry = top(params.sessionId);
+      const { session, runtime } = await topOrStored(params.sessionId);
       const offset = params.cursor
         ? Number(Buffer.from(params.cursor, "base64url").toString("utf8"))
         : 0;
       if (!Number.isSafeInteger(offset) || offset < 0)
         throw acp.RequestError.invalidParams(undefined, "Unknown cursor");
-      const all = await entry.runtime.changes.list(entry.view.id);
+      const all = await runtime.changes.list(session.id);
       const page = all.slice(offset, offset + CHANGE_PAGE);
       return {
         changes: page.map((change) => ({
@@ -317,19 +325,19 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     "_ogma/changes/diff",
     parser(changeParams.extend({ full: z.boolean().optional() })),
     guard(async ({ params }) => {
-      const entry = top(params.sessionId);
+      const { session, runtime, cwd } = await topOrStored(params.sessionId);
       const { changeContent } = await import("./acp-v2-diff.ts");
       const diff = await changeContent(
-        entry.runtime,
-        entry.view.id,
-        entry.view.cwd,
+        runtime,
+        session.id,
+        cwd,
         params.changeId,
       ).catch(() => undefined);
       if (!diff)
         throw acp.RequestError.invalidParams(undefined, "Unknown change");
       if (!params.full) return { diff };
-      const { before, after } = await entry.runtime.changes.detail(
-        entry.view.id,
+      const { before, after } = await runtime.changes.detail(
+        session.id,
         params.changeId,
       );
       return { diff, before: before ?? null, after };
@@ -341,16 +349,16 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       `_ogma/changes/${action}`,
       parser(changeParams),
       guard(async ({ params, signal }) => {
-        const entry = top(params.sessionId);
+        const { session, runtime } = await topOrStored(params.sessionId);
         if (action === "rollback")
-          await entry.runtime.rollbackChange(
-            entry.session,
+          await runtime.rollbackChange(
+            session,
             params.changeId,
             signal,
           );
         else
-          await entry.runtime.redoChange(
-            entry.session,
+          await runtime.redoChange(
+            session,
             params.changeId,
             signal,
           );
@@ -362,9 +370,9 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     "_ogma/changes/amend",
     parser(changeParams.extend({ text: z.string().max(16 * 1024 * 1024) })),
     guard(async ({ params, signal }) => {
-      const entry = top(params.sessionId);
-      await entry.runtime.amendChange(
-        entry.session,
+      const { session, runtime } = await topOrStored(params.sessionId);
+      await runtime.amendChange(
+        session,
         params.changeId,
         params.text,
         signal,
@@ -378,8 +386,8 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     "_ogma/session/fork_points",
     parser(sessionParams),
     guard(async ({ params }) => {
-      const entry = top(params.sessionId);
-      return { points: await entry.runtime.forkPoints(entry.session) };
+      const { session, runtime } = await topOrStored(params.sessionId);
+      return { points: await runtime.forkPoints(session) };
     }),
   );
 
@@ -588,44 +596,21 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
     guard(async ({ params }) => {
       const cwd = params.cwd ?? deps.options.cwd;
       const home = deps.options.home ?? join(homedir(), ".ogma");
-      const runtime = await deps.runtimeFor(cwd);
-      const config = await readFile(join(home, "config.json"), "utf8")
-        .then((text) => JSON.parse(text) as Record<string, any>)
-        .catch(() => ({}) as Record<string, any>);
-      const [{ loadAgentRoles }, { promptCompletions }] = await Promise.all([
-        import("@ogma/runtime/agent-roles"),
-        import("./prompt-commands.ts"),
-      ]);
-      const { roles } = await loadAgentRoles(home, cwd);
+      const [runtime, { inspectWorkspaceResources }, { promptCompletions }] =
+        await Promise.all([
+          deps.runtimeFor(cwd),
+          import("@ogma/runtime/control-surface"),
+          import("./prompt-commands.ts"),
+        ]);
       const { commands } = await promptCompletions(home, cwd);
-      const servers = (config.mcpServers ?? {}) as Record<string, any>;
-      return {
-        skills: runtime.resources.skills.map(({ name, description, path }) => ({
-          name,
-          description,
-          path,
-        })),
-        instructions: runtime.resources.instructions,
-        roles: roles.map(({ name, description, model, tools, path }) => ({
-          name,
-          description,
-          ...(model ? { model } : {}),
-          ...(tools ? { tools } : {}),
-          path,
-        })),
+      return inspectWorkspaceResources(runtime, {
+        home,
+        cwd,
         promptTemplates: commands.map((command) => ({
           name: command.name,
           ...(command.description ? { description: command.description } : {}),
         })),
-        hooks: Array.isArray(config.hooks) ? config.hooks : [],
-        // Commands and URLs only: environment values may be secrets.
-        mcpServers: Object.entries(servers).map(([name, server]) => ({
-          name,
-          ...(typeof server?.command === "string"
-            ? { command: server.command, args: server.args ?? [] }
-            : { url: String(server?.url ?? "") }),
-        })),
-      };
+      });
     }),
   );
 
@@ -641,24 +626,15 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
 
   // Model roles in config.json, for every workspace of this connection.
   const home = () => deps.options.home ?? join(homedir(), ".ogma");
-  const settingsOf = async () => {
-    const { readConfigFile } = await import("@ogma/runtime/config-file");
-    const config = await readConfigFile(
-      home(),
-      AbortSignal.timeout(10000),
-    ).catch(() => ({}) as Record<string, unknown>);
-    return {
-      subagentModel:
-        ModelRoleConfig.catch(undefined).parse(config.subagentModel) ?? null,
-      lightModel:
-        ModelRoleConfig.catch(undefined).parse(config.lightModel) ?? null,
-      fallback: FallbackConfig.catch([]).parse(config.fallback ?? []),
-    };
-  };
   app.onRequest(
     "_ogma/settings/get",
     parser(z.object({})),
-    guard(() => settingsOf()),
+    guard(async () => {
+      const { readModelRoleSettings } = await import(
+        "@ogma/runtime/control-surface"
+      );
+      return readModelRoleSettings(home());
+    }),
   );
   app.onRequest(
     "_ogma/settings/set",
@@ -670,25 +646,15 @@ export function registerOgmaExtensions(app: acp.AgentApp, deps: Dependencies) {
       }),
     ),
     guard(async ({ params, signal }) => {
-      const { updateConfigFile } = await import("@ogma/runtime/config-file");
-      await updateConfigFile(home(), signal, (config) => {
-        for (const key of [
-          "subagentModel",
-          "lightModel",
-          "fallback",
-        ] as const) {
-          const value = params[key];
-          if (value === null) delete config[key];
-          else if (value !== undefined) config[key] = value;
-        }
-      });
-      const settings = await settingsOf();
-      for (const runtime of await deps.runtimes()) {
-        runtime.subagentModel = settings.subagentModel ?? undefined;
-        runtime.lightModel = settings.lightModel ?? undefined;
-        runtime.fallbackModels = settings.fallback;
-      }
-      return settings;
+      const { writeModelRoleSettings } = await import(
+        "@ogma/runtime/control-surface"
+      );
+      return writeModelRoleSettings(
+        home(),
+        params,
+        await deps.runtimes(),
+        signal,
+      );
     }),
   );
 

@@ -1162,6 +1162,7 @@ export async function nativeTui(
         removeStatus();
         for (const reader of executionReaders) reader.abort();
         view.dispose();
+        runtime.releaseSession(session.id);
         await releaseProject(session.id);
       },
     };

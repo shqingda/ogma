@@ -550,12 +550,27 @@ export class SessionView {
     // after it landed on the next turn. _meta carries the agent's cumulative
     // token counts, which ACP's usage_update has no field for.
     const spent = data.usage as
-      | { input?: unknown; output?: unknown; cost?: unknown }
+      | {
+          input?: unknown;
+          output?: unknown;
+          cost?: unknown;
+          cacheRead?: unknown;
+          cacheWrite?: unknown;
+        }
       | undefined;
     const cost = spent?.cost;
     const tokens =
       typeof spent?.input === "number" && typeof spent?.output === "number"
-        ? { input: spent.input, output: spent.output }
+        ? {
+            input: spent.input,
+            output: spent.output,
+            ...(typeof spent.cacheRead === "number" && spent.cacheRead > 0
+              ? { cacheRead: spent.cacheRead }
+              : {}),
+            ...(typeof spent.cacheWrite === "number" && spent.cacheWrite > 0
+              ? { cacheWrite: spent.cacheWrite }
+              : {}),
+          }
         : undefined;
     if (this.agent && (typeof cost === "number" || tokens))
       this.send({

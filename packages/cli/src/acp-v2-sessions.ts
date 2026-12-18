@@ -2,9 +2,14 @@
 //
 // 一个工作目录对应一个 Runtime，同一目录的会话共用它。子任务不由客户端创建，
 // 它们第一次有事件时才出现在这里（见 `busEvent`）。
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import type { AgentEvent, Session, Tool } from "@ogma/core/types";
 import { errorMessage } from "@ogma/core/util";
 import type { Runtime, RuntimeOptions } from "@ogma/runtime";
+import type { SQLiteStore } from "@ogma/storage";
+import type { KeychainCredentials } from "@ogma/provider/credentials";
+import type { ProviderCatalog } from "@ogma/provider/catalog";
 import { askUser, requestApproval } from "./acp-v2-asks.ts";
 import { clientHooks } from "./acp-v2-hooks.ts";
 import type { Connection, TopSession } from "./acp-v2-connection.ts";
@@ -21,9 +26,89 @@ export function createSessions(
 ) {
   const { log, tops, views } = connection;
   const runtimes = new Map<string, Promise<Runtime>>();
+  const idleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const defaultCwd = resolve(options.cwd);
+  const home = options.home ?? join(homedir(), ".ogma");
+  const idleRuntimeMs = (() => {
+    const raw = Number(process.env.OGMA_ACP_RUNTIME_IDLE_MS);
+    return Number.isFinite(raw) && raw >= 0 ? raw : 30_000;
+  })();
+  let sharedStorePromise: Promise<SQLiteStore> | undefined;
+  let sharedCatalogPromise:
+    | Promise<{ credentials: KeychainCredentials; catalog: ProviderCatalog }>
+    | undefined;
   /** Aborts MCP connections still being opened when the connection ends. */
   const closing = new AbortController();
   let mcpCount = 0;
+
+  const sharedStore = () => {
+    if (!sharedStorePromise) {
+      sharedStorePromise = (async () => {
+        const { SQLiteStore } = await import("@ogma/storage");
+        return SQLiteStore.open(join(home, "sessions.sqlite"));
+      })();
+      sharedStorePromise.catch(() => {
+        sharedStorePromise = undefined;
+      });
+    }
+    return sharedStorePromise;
+  };
+
+  const sharedCatalog = () => {
+    if (!sharedCatalogPromise) {
+      sharedCatalogPromise = (async () => {
+        const [{ KeychainCredentials }, { ProviderCatalog }] = await Promise.all([
+          import("@ogma/provider/credentials"),
+          import("@ogma/provider/catalog"),
+        ]);
+        const credentials = new KeychainCredentials(home);
+        return { credentials, catalog: new ProviderCatalog(home, credentials) };
+      })();
+      sharedCatalogPromise.catch(() => {
+        sharedCatalogPromise = undefined;
+      });
+    }
+    return sharedCatalogPromise;
+  };
+
+  const clearIdleTimer = (cwd: string) => {
+    const timer = idleTimers.get(cwd);
+    if (timer) {
+      clearTimeout(timer);
+      idleTimers.delete(cwd);
+    }
+  };
+
+  const scheduleIdleEviction = (cwd: string) => {
+    const key = resolve(cwd);
+    if (key === defaultCwd || closing.signal.aborted) return;
+    clearIdleTimer(key);
+    for (const entry of tops.values()) {
+      if (resolve(entry.runtime.options.cwd) === key) return;
+    }
+    const timer = setTimeout(() => {
+      idleTimers.delete(key);
+      if (closing.signal.aborted) return;
+      for (const entry of tops.values()) {
+        if (resolve(entry.runtime.options.cwd) === key) return;
+      }
+      const opening = runtimes.get(key);
+      if (!opening) return;
+      void opening
+        .then(async (runtime) => {
+          if (runtimes.get(key) !== opening || closing.signal.aborted) return;
+          for (const entry of tops.values()) {
+            if (entry.runtime === runtime) return;
+          }
+          if (!runtime.isIdle()) return;
+          runtimes.delete(key);
+          await runtime.close();
+        })
+        .catch((error) => log(`runtime evict ${key}: ${errorMessage(error)}`));
+    }, idleRuntimeMs);
+    timer.unref();
+    idleTimers.set(key, timer);
+  };
 
   /** Child events arrive through the runtime's observer. */
   const busEvent = (runtime: Runtime, event: AgentEvent) => {
@@ -84,25 +169,38 @@ export function createSessions(
   });
 
   const runtimeFor = (cwd: string) => {
-    let opening = runtimes.get(cwd);
+    const key = resolve(cwd);
+    clearIdleTimer(key);
+    let opening = runtimes.get(key);
     if (!opening) {
       opening = (async () => {
-        const { Runtime } = await import("@ogma/runtime");
-        const runtime: Runtime = await Runtime.open({
-          ...options,
-          cwd,
-          approve: (request, signal) =>
-            requestApproval(connection, runtime, request, signal),
-          askUser: (questions, signal, sessionId) =>
-            askUser(connection, runtime, questions, signal, sessionId),
-          clientHooks: clientHooks(connection, () => runtime),
-        });
+        const [{ Runtime }, store, catalog] = await Promise.all([
+          import("@ogma/runtime"),
+          sharedStore(),
+          sharedCatalog(),
+        ]);
+        const runtime: Runtime = await Runtime.open(
+          {
+            ...options,
+            home,
+            cwd: key,
+            sharedCatalog: catalog,
+            approve: (request, signal) =>
+              requestApproval(connection, runtime, request, signal),
+            askUser: (questions, signal, sessionId) =>
+              askUser(connection, runtime, questions, signal, sessionId),
+            clientHooks: clientHooks(connection, () => runtime),
+          },
+          store,
+        );
         // Unlike the plugin event bus, this includes sessions in Plan mode.
         runtime.observe((event) => busEvent(runtime, event));
         return runtime;
       })();
-      runtimes.set(cwd, opening);
-      opening.catch(() => runtimes.delete(cwd));
+      runtimes.set(key, opening);
+      opening.catch(() => {
+        if (runtimes.get(key) === opening) runtimes.delete(key);
+      });
     }
     return opening;
   };
@@ -293,10 +391,14 @@ export function createSessions(
     };
     remove(entry.view);
     tops.delete(entry.view.id);
+    entry.runtime.releaseSession(entry.view.id);
+    scheduleIdleEviction(entry.runtime.options.cwd);
   };
 
   const close = async () => {
     closing.abort(Error("The ACP connection closed"));
+    for (const timer of idleTimers.values()) clearTimeout(timer);
+    idleTimers.clear();
     const servers: Promise<void>[] = [];
     for (const entry of [...tops.values()]) {
       entry.view.agent?.cancel();
@@ -306,11 +408,16 @@ export function createSessions(
     }
     await Promise.allSettled(servers);
     const opened = await Promise.allSettled(runtimes.values());
+    runtimes.clear();
     await Promise.allSettled(
       opened.map((result) =>
         result.status === "fulfilled" ? result.value.close() : undefined,
       ),
     );
+    if (sharedStorePromise) {
+      const store = await sharedStorePromise.catch(() => undefined);
+      await store?.close();
+    }
   };
 
   return {
