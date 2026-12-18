@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
+- Shared `SQLiteStore` worker and `ProviderCatalog` across workspaces in `ogma --acp`, plus automatic idle session (`releaseSession`) and workspace `Runtime` reclamation; `_ogma/changes/*` and `_ogma/session/fork_points` now also work on closed stored sessions.
+- Unified resource inspection and model-role settings in `@ogma/runtime/control-surface`, and added `cacheRead` / `cacheWrite` Prompt Cache token telemetry to `usage_update` `_meta["dev.ogma/extensions"].tokens` (emitted before `idle`). Removed forced startup GC.
 - `ogma --acp` also speaks ACP v2 (schema `v2.0.0-beta.6`) when the client asks for version 2: prompts answered on acceptance, `state_update`, structured diffs with `git_patch`, terminals, subagents as child sessions, `session/resume` with replay, list, delete, titles, idempotency keys and config options, plus `_ogma/*` methods for sign-in, changes, forking, compaction and context usage. It passes the official `acp-tck` 0.5.0 v2 suite with no failures. v1 is unchanged, except at two edges that the version router now answers for both versions: a request sent before `initialize` gets `-32600`, and a JSON array (batch) gets one `-32600`. New dependency: `@agentclientprotocol/sdk` 2.14.0.
 - `ogma --acp` no longer pauses its standard input between messages. This is meant to stop requests from staying unread, and so unanswered, on a busy machine under Bun, which the packaged binary uses.
 - ACP v2 sessions take the editor's MCP servers (stdio and HTTP, connected for that session only), `additionalDirectories` (treated as workspace by file tools and the sandbox) and `systemPrompt` (`append` and `override`). `ask_user` becomes a form `elicitation/create` for editors that support forms. Subagents are announced even for sessions in Plan mode.
