@@ -1915,7 +1915,7 @@ export class OgmaView {
       this.thinkingText = "";
     } else if (event.type === "context.compacting") {
       this.activity = "Compacting";
-    } else if (event.type === "context.checkpoint") {
+    } else if (event.type === "context.checkpoint" || event.type === "context.compaction_skipped") {
       this.activity = "Working";
     } else if (event.type === "text.delta") {
       this.activity = "Working";

@@ -224,12 +224,16 @@ export type ContextCheckpoint = {
   timestamp: number;
 };
 export type ContextCheckpointInput = {
+  shrinkOnly?: boolean;
+  pinnedFrom?: number;
   throughSeq: number;
   summary: string;
   expectedCheckpointSeq: number;
   expectedLastMessageSeq: number;
 };
 export type ContextHistory = {
+  pinnedFrom?: number;
+  rollingThrough?: number;
   messages: Message[];
   omitted: number;
   lastMessageSeq: number;
@@ -269,7 +273,14 @@ export interface EventStore {
   /** Bounded model history, starting at a user turn when older messages are omitted. */
   contextHistory(
     sessionId: string,
-    options?: { after?: number },
+    options?: {
+      after?: number;
+      /** Plan a cut at a completed batch, pinning users from this cursor. */
+      rollingFrom?: number;
+      includeLatest?: boolean;
+      /** Allow an empty, explicitly omitted tail for paged recovery. */
+      active?: boolean;
+    },
   ): Promise<ContextHistory>;
   contextSourcePage(
     sessionId: string,

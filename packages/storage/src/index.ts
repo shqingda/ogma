@@ -531,7 +531,10 @@ export class SQLiteStore implements EventStore {
       sessionId,
     });
   }
-  contextHistory(sessionId: string, options: { after?: number } = {}) {
+  contextHistory(
+    sessionId: string,
+    options: NonNullable<Parameters<EventStore["contextHistory"]>[1]> = {},
+  ) {
     return this.request<ContextHistory>("contextHistory", {
       sessionId,
       ...options,

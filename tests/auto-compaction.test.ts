@@ -144,6 +144,55 @@ describe("transactional context checkpoints", () => {
     expect((await store.contextHistory(session.id)).checkpoint).toBeUndefined();
   });
 
+  it("rejects partial batches both while a result is pending and after it arrives", async () => {
+    const { store, session } = await fixture();
+    const goal = await store.append(session.id, "message", {
+      message: message("user", "original"),
+    });
+    await store.append(session.id, "message", {
+      message: {
+        ...message("assistant", ""),
+        toolCalls: ["a", "b"].map((id) => ({
+          id,
+          name: "inspect",
+          arguments: {},
+        })),
+      },
+    });
+    const lease = (await store.acquireLease(session.id, "owner"))!;
+    const result = (id: string) =>
+      store.append(
+        session.id,
+        "message",
+        {
+          message: {
+            ...message("tool", "result"),
+            callId: id,
+            name: "inspect",
+          },
+        },
+        lease,
+      );
+    const first = await result("a");
+    const commit = (last: number) =>
+      store.commitContextCheckpoint(
+        session.id,
+        {
+          summary: "partial",
+          pinnedFrom: goal.seq,
+          throughSeq: first.seq,
+          expectedCheckpointSeq: 0,
+          expectedLastMessageSeq: last,
+        },
+        lease,
+      );
+    await expect(commit(first.seq)).rejects.toThrow(/completed tool batch/);
+    await expect(commit((await result("b")).seq)).rejects.toThrow(
+      /completed tool batch/,
+    );
+    expect((await store.contextHistory(session.id)).checkpoint).toBeUndefined();
+  });
+
   it("fences checkpoint commits after the lease expires", async () => {
     const { store, session, path } = await fixture();
     const candidate = await seed(store, session.id);
@@ -245,6 +294,7 @@ describe("automatic compaction", () => {
         input: Parameters<ProviderAdapter["stream"]>[0],
         call: number,
       ) => Message;
+      fresh?: boolean;
       oldLength?: number;
       budget?: {
         usage: { input: number; output: number; cost: number };
@@ -254,15 +304,17 @@ describe("automatic compaction", () => {
     } = {},
   ) {
     const { store, session, path } = await fixture();
-    await store.append(session.id, "message", {
-      message: message(
-        "user",
-        "ORIGINAL_SOURCE: Preserve public API at src/api.ts",
-      ),
-    });
-    await store.append(session.id, "message", {
-      message: message("assistant", "x".repeat(options.oldLength ?? 12000)),
-    });
+    if (!options.fresh) {
+      await store.append(session.id, "message", {
+        message: message(
+          "user",
+          "ORIGINAL_SOURCE: Preserve public API at src/api.ts",
+        ),
+      });
+      await store.append(session.id, "message", {
+        message: message("assistant", "x".repeat(options.oldLength ?? 12000)),
+      });
+    }
     const summaries: Array<Parameters<ProviderAdapter["stream"]>[0]> = [];
     const requests: Array<Parameters<ProviderAdapter["stream"]>[0]> = [];
     const provider: ProviderAdapter = {
@@ -312,6 +364,185 @@ describe("automatic compaction", () => {
       requests,
     };
   }
+
+  it.each([true, false])(
+    "rolls checkpoints within one run, retaining exact steering and complete batches (fresh=%s)",
+    async (fresh) => {
+      const goal = "只修改目标文件，不要提交";
+      const steer = "保留我的未提交修改";
+      const { store, session, path, agent, tools, requests } =
+        await agentFixture({
+          fresh,
+          summary: () => "Prior actions completed. Continue without replay.",
+          reply: (_, n) =>
+            n > 6
+              ? message("assistant", "Finished")
+              : {
+                  ...message("assistant", ""),
+                  toolCalls: [0, 1].map((k) => ({
+                    id: "batch-" + n + "-" + k,
+                    name: "inspect",
+                    arguments: { step: n * 2 + k },
+                  })),
+                },
+        });
+      const effects: number[] = [];
+      tools.register({
+        name: "inspect",
+        description: "inspect",
+        schema: z.object({ step: z.number() }),
+        execute: async ({ step }) => {
+          effects.push(step);
+          if (step === 3) await agent.steer(steer);
+          return { text: "x".repeat(3000) };
+        },
+      });
+      await agent.prompt(goal);
+      expect(effects).toEqual(Array.from({ length: 12 }, (_, i) => i + 2));
+      expect(requests).toHaveLength(7);
+      for (const [i, req] of requests.entries()) {
+        const users = req.messages
+          .filter((m) => m.role === "user")
+          .map((m) => m.text);
+        expect(users.filter((t) => t === goal)).toHaveLength(1);
+        if (i) expect(users.filter((t) => t === steer)).toHaveLength(1);
+        const ids = req.messages.flatMap(
+          (m) => m.toolCalls?.map((c) => c.id) ?? [],
+        );
+        expect(
+          req.messages.filter((m) => m.role === "tool").map((m) => m.callId),
+        ).toEqual(ids);
+        if (i)
+          expect(ids.slice(-2)).toEqual([
+            "batch-" + i + "-0",
+            "batch-" + i + "-1",
+          ]);
+      }
+      const events = await store.events(session.id);
+      const cursors = events
+        .filter((e) => e.type === "context.checkpoint" && e.data.pinnedFrom)
+        .map((e) => Number(e.data.throughSeq));
+      expect(cursors.length).toBeGreaterThanOrEqual(3);
+      expect(cursors.every((v, i) => !i || v > cursors[i - 1]!)).toBe(true);
+      expect(
+        (await store.messages(session.id)).filter((m) => m.role === "tool"),
+      ).toHaveLength(12);
+      const reopened = await SQLiteStore.open(path);
+      stores.push(reopened);
+      expect(
+        (await reopened.contextHistory(session.id)).messages
+          .filter((m) => m.role === "user")
+          .map((m) => m.text),
+      ).toEqual([goal, steer]);
+    },
+  );
+
+  it("summarizes a single oversized completed result once without retrying it", async () => {
+    const { agent, tools, requests, store, session } = await agentFixture({
+      fresh: true,
+      reply: (_, n) =>
+        n <= 2
+          ? {
+              ...message("assistant", ""),
+              toolCalls: [{ id: "one", name: "large", arguments: {} }],
+            }
+          : message("assistant", "Done"),
+    });
+    let effects = 0;
+    tools.register({
+      name: "large",
+      description: "large",
+      schema: z.object({}),
+      execute: async () => {
+        effects++;
+        return { text: "x".repeat(16000) };
+      },
+    });
+    await agent.prompt("Exact goal");
+    expect(effects).toBe(1);
+    expect(requests).toHaveLength(3);
+    expect(requests[2]!.messages.at(-1)).toMatchObject({
+      role: "tool",
+      isError: true,
+      text: expect.stringContaining("already ran"),
+    });
+    expect(requests[1]!.messages.map((m) => m.text)).toEqual([
+      expect.stringContaining("Continuation summary"),
+      "Exact goal",
+    ]);
+    expect((await store.contextHistory(session.id)).checkpoint).toBeDefined();
+  });
+
+  it("keeps an intact request when proactive compaction would make it larger", async () => {
+    const { agent, requests, summaries, store, session } = await agentFixture({
+      oldLength: 1,
+      summary: () => "!".repeat(900),
+    });
+    const task = "x".repeat(11400);
+    await agent.prompt(task);
+    expect(summaries.length).toBeGreaterThan(0);
+    expect(requests[0]!.messages.map((m) => m.text)).toEqual([
+      expect.stringContaining("ORIGINAL_SOURCE"),
+      "x",
+      task,
+    ]);
+    expect((await store.contextHistory(session.id)).checkpoint).toBeUndefined();
+  });
+
+  it("shrinks a checkpoint without moving its cursor when steering fills the remaining space", async () => {
+    let steer: () => Promise<void>;
+    let calls = 0;
+    const extra = "!".repeat(3500);
+    const { agent, store, session, requests } = await agentFixture({
+      summary: async (input) => {
+        if (++calls === 1) await steer();
+        return input.messages[0]!.text.includes(
+          "Continuation summary from session",
+        )
+          ? "Keep the original constraints."
+          : "!".repeat(850);
+      },
+    });
+    steer = async () => {
+      await agent.steer(extra);
+    };
+    await agent.prompt("Current task");
+    const checkpoints = (await store.events(session.id)).filter(
+      (e) => e.type === "context.checkpoint",
+    );
+    expect(checkpoints).toHaveLength(2);
+    expect(checkpoints[1]!.data.throughSeq).toBe(
+      checkpoints[0]!.data.throughSeq,
+    );
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.messages.slice(-2).map((m) => m.text)).toEqual([
+      "Current task",
+      extra,
+    ]);
+  });
+
+  it("recovers a batch beyond the storage read cap using paged normalized messages", async () => {
+    const { agent, store, session, requests, tools } = await agentFixture({
+      fresh: true,
+      reply: (_, n) =>
+        n === 1
+          ? {
+              ...message("assistant", ""),
+              providerData: { raw: "x".repeat(8 * 1024 * 1024) },
+              toolCalls: [{ id: "big", name: "inspect", arguments: {} }],
+            }
+          : message("assistant", "ok"),
+    });
+    tools.register({
+      name: "inspect",
+      description: "inspect",
+      schema: z.object({}),
+      execute: async () => ({ text: "result" }),
+    });
+    await agent.prompt("Original request");
+    expect(requests[1]!.messages.at(-1)!.text).toBe("Original request");
+    expect((await store.contextHistory(session.id)).checkpoint).toBeDefined();
+  });
 
   it("creates a same-session checkpoint before answering near the request limit and resumes it after restart", async () => {
     const { store, session, path, agent, provider, summaries, requests } =

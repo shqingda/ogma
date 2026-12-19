@@ -264,6 +264,45 @@ function indexVectors(workspace, model) {
   }
   return rows;
 }
+// Only cross complete assistant batches. Recompute under the writer lock
+// before committing, so a caller cannot split or hide an outstanding call.
+function rollingBoundaries(sessionId, from, previous) {
+  if (
+    !Number.isSafeInteger(from) ||
+    from <= 0 ||
+    prepare(
+      "SELECT json_extract(data,'$.message.role') AS role FROM events WHERE sessionId=? AND seq=? AND type='message'",
+    ).get(sessionId, from)?.role !== "user"
+  )
+    throw Error("Invalid pinned instruction boundary");
+  const pending = new Set();
+  const ends = [];
+  for (const row of prepare(`
+  SELECT seq,json_extract(data,'$.message.role') AS role,
+    json_extract(data,'$.message.toolCalls') AS calls,
+    json_extract(data,'$.message.callId') AS id
+  FROM events WHERE sessionId=? AND type='message' AND seq>? ORDER BY seq
+`).iterate(sessionId, Math.max(from, previous))) {
+    if (row.role === "tool") {
+      if (!pending.delete(row.id)) return [];
+      if (!pending.size) ends.push(row.seq);
+    } else {
+      if (pending.size || (row.calls && row.role !== "assistant")) return [];
+      for (const call of JSON.parse(row.calls ?? "[]")) {
+        if (!call.id || pending.has(call.id)) return [];
+        pending.add(call.id);
+      }
+    }
+  }
+  return pending.size ? [] : ends;
+}
+
+function checkpointAnchor(sessionId, seq) {
+  return prepare(
+    "SELECT json_extract(data,'$.pinnedFrom') AS anchor FROM events WHERE sessionId=? AND seq=?",
+  ).get(sessionId, seq)?.anchor ?? undefined;
+}
+
 const handlers = {
   ...steeringHandlers(db, prepare, assertLease),
   ...executionHistoryHandlers(db, prepare),
@@ -1093,6 +1132,8 @@ const handlers = {
     summary,
     expectedCheckpointSeq,
     expectedLastMessageSeq,
+    pinnedFrom,
+    shrinkOnly,
     lease,
     cancellation,
   }) {
@@ -1113,7 +1154,7 @@ const handlers = {
         throw Error("Context checkpoint cancelled");
       assertLease(sessionId, lease);
       const previous = prepare(
-        "SELECT seq,throughSeq FROM context_checkpoints WHERE sessionId=?",
+        "SELECT seq,throughSeq,summary FROM context_checkpoints WHERE sessionId=?",
       ).get(sessionId);
       const latest = prepare(
         "SELECT COALESCE(MAX(seq),0) AS seq FROM events WHERE sessionId=? AND type='message'",
@@ -1123,24 +1164,46 @@ const handlers = {
         latest !== expectedLastMessageSeq
       )
         throw Error("Context source or checkpoint changed before commit");
-      if (
-        throughSeq <= (previous?.throughSeq ?? 0) ||
-        throughSeq >= latest ||
-        !prepare(
-          "SELECT 1 FROM events WHERE sessionId=? AND type='message' AND seq>? AND seq<=? LIMIT 1",
-        ).get(sessionId, previous?.throughSeq ?? 0, throughSeq)
-      )
-        throw Error("Checkpoint must advance over completed source messages");
-      const next = prepare(
-        "SELECT data FROM events WHERE sessionId=? AND type='message' AND seq>? ORDER BY seq LIMIT 1",
-      ).get(sessionId, throughSeq);
-      if (!next || JSON.parse(next.data).message.role !== "user")
-        throw Error("Checkpoint must end at a user-turn boundary");
+      if (shrinkOnly) {
+        if (
+          !previous ||
+          previous.throughSeq !== throughSeq ||
+          Buffer.byteLength(summary) >= Buffer.byteLength(previous.summary) ||
+          pinnedFrom !== checkpointAnchor(sessionId, previous.seq)
+        )
+          throw Error(
+            "Shorter summary must preserve the checkpoint boundary and instructions",
+          );
+      } else {
+        if (
+          throughSeq <= (previous?.throughSeq ?? 0) ||
+          (pinnedFrom ? throughSeq > latest : throughSeq >= latest) ||
+          !prepare(
+            "SELECT 1 FROM events WHERE sessionId=? AND type='message' AND seq>? AND seq<=? LIMIT 1",
+          ).get(sessionId, previous?.throughSeq ?? 0, throughSeq)
+        )
+          throw Error("Checkpoint must advance over completed source messages");
+        const next = prepare(
+          "SELECT data FROM events WHERE sessionId=? AND type='message' AND seq>? ORDER BY seq LIMIT 1",
+        ).get(sessionId, throughSeq);
+        if (pinnedFrom !== undefined) {
+          if (
+            !rollingBoundaries(
+              sessionId,
+              pinnedFrom,
+              previous?.throughSeq ?? 0,
+            ).includes(throughSeq)
+          )
+            throw Error("Checkpoint must end after a completed tool batch");
+        } else if (!next || JSON.parse(next.data).message.role !== "user")
+          throw Error("Checkpoint must end at a user-turn boundary");
+      }
       const timestamp = Date.now();
       const data = {
         source: sessionId,
         throughSeq,
         previousCheckpointSeq: expectedCheckpointSeq,
+        pinnedFrom,
         summary,
       };
       const event = prepare(
@@ -1164,18 +1227,38 @@ const handlers = {
       ).get(sessionId) ?? null
     );
   },
-  contextHistory({ sessionId, after = 0 }) {
+  contextHistory({
+    sessionId,
+    after = 0,
+    rollingFrom,
+    includeLatest,
+    active,
+  }) {
     if (!Number.isSafeInteger(after) || after < 0)
       throw Error("Invalid context cursor");
     const checkpoint = handlers.contextCheckpoint({ sessionId }) ?? undefined;
-    const boundary = Math.max(after, checkpoint?.throughSeq ?? 0);
+    const previous = checkpoint?.throughSeq ?? 0;
+    const rollingThrough =
+      rollingFrom === undefined
+        ? undefined
+        : rollingBoundaries(sessionId, rollingFrom, previous).at(
+            includeLatest ? -1 : -2,
+          );
+    const boundary = rollingThrough ?? Math.max(after, previous);
+    // The audit event holds only a cursor. Recover exact user messages
+    // (including images and steering) from the immutable source on restart.
+    const pinnedFrom = rollingThrough
+      ? rollingFrom
+      : !after && checkpoint
+        ? checkpointAnchor(sessionId, checkpoint.seq)
+        : undefined;
     const rows = prepare(
       "SELECT seq,json_remove(data,'$.message.files') AS data FROM events WHERE sessionId=? AND type='message' AND seq>? ORDER BY seq DESC",
     ).iterate(sessionId, boundary);
     const messages = [];
     let bytes = 0,
       truncated = false,
-      lastMessageSeq = checkpoint?.throughSeq ?? 0;
+      lastMessageSeq = rollingThrough ?? previous;
     for (const row of rows) {
       if (!messages.length) lastMessageSeq = row.seq;
       const size = Buffer.byteLength(row.data);
@@ -1187,13 +1270,36 @@ const handlers = {
       bytes += size;
     }
     messages.reverse();
-    if (!truncated) return { messages, omitted: 0, checkpoint, lastMessageSeq };
-    const firstUser = messages.findIndex((message) => message.role === "user");
-    if (firstUser < 0)
+    if (!truncated) {
+      if (pinnedFrom) {
+        const pins = [];
+        for (const row of prepare(
+          "SELECT json_remove(data,'$.message.files') AS data FROM events WHERE sessionId=? AND type='message' AND seq BETWEEN ? AND ? AND json_extract(data,'$.message.role')='user' ORDER BY seq",
+        ).iterate(sessionId, pinnedFrom, boundary)) {
+          bytes += Buffer.byteLength(row.data);
+          if (bytes > 8 * 1024 * 1024)
+            throw Error("Pinned instructions exceed the history capacity");
+          pins.push(JSON.parse(row.data).message);
+        }
+        messages.unshift(...pins);
+      }
+      return {
+        messages,
+        omitted: 0,
+        checkpoint,
+        lastMessageSeq,
+        rollingThrough,
+        pinnedFrom,
+      };
+    }
+    const firstUser = messages.findIndex(
+      (message) => message.role === "user",
+    );
+    if (firstUser < 0 && !active && !rollingFrom)
       throw Error(
         "Current turn exceeds the history capacity. Start a branch or compact the session.",
       );
-    messages.splice(0, firstUser);
+    messages.splice(0, firstUser < 0 ? messages.length : firstUser);
     const total = prepare(
       "SELECT COUNT(*) AS count FROM events WHERE sessionId=? AND type='message' AND seq>?",
     ).get(sessionId, boundary).count;

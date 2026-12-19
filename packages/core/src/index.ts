@@ -1,6 +1,6 @@
 import type { PendingPrompt, PendingPromptStore } from "./pending-prompts.ts";
 import { SteeringQueue, type PendingSteeringStore } from "./steering-queue.ts";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   calibrateTokens,
   checkpointMessage,
@@ -865,7 +865,7 @@ export class Agent implements AgentBackend {
   private async requestContext(currentUserSeq: number, signal: AbortSignal) {
     const { store, provider, session } = this.options;
     const { system, tools } = await this.requestInputs();
-    const history = await store.contextHistory(session.id);
+    const history = await store.contextHistory(session.id, { active: true });
     const fit = (messages: Message[], omitted = 0) =>
       fitContext(messages, provider.contextWindow, {
         system,
@@ -881,10 +881,34 @@ export class Agent implements AgentBackend {
     const pressure =
       context.omitted > 0 ||
       context.estimate.originalInputTokens >= context.budget * 0.85;
-    const throughSeq = currentUserSeq - 1;
+    let throughSeq = currentUserSeq - 1;
     const previous = history.checkpoint;
+    const required = context.overflow || context.omitted > 0;
+    if (!pressure) return { system, tools, context };
+    const budgetFailure = async (
+      reason: string,
+      detail: string,
+    ): Promise<never> => {
+      await this.emit("context.budget_exceeded", {
+        reason,
+        currentUserSeq,
+        previousThroughSeq: previous?.throughSeq ?? 0,
+        budget: context.budget,
+        estimate: context.estimate,
+        storageOmitted: history.omitted,
+        omitted: context.omitted,
+      });
+      throw Error(detail);
+    };
     if (
-      pressure &&
+      context.estimate.systemTokens + context.estimate.toolTokens >=
+      context.budget
+    )
+      return budgetFailure(
+        "fixed_overhead",
+        "System instructions and tools exhaust the context budget. Reduce loaded tools or choose a larger context window.",
+      );
+    const hasOlder =
       throughSeq > (previous?.throughSeq ?? 0) &&
       (
         await store.contextSourcePage(session.id, {
@@ -892,51 +916,126 @@ export class Agent implements AgentBackend {
           through: throughSeq,
           limit: 1,
         })
-      ).length
-    ) {
-      const current = await store.contextHistory(session.id, {
-        after: throughSeq,
+      ).length > 0;
+    let current = hasOlder
+      ? await store.contextHistory(session.id, {
+          after: throughSeq,
+          active: true,
+        })
+      : undefined;
+    // Reserve space for the continuation header and summary. Prefer keeping
+    // the latest complete batch verbatim. Never rerun the prompt or a tool.
+    const remaining = (tail: typeof history | undefined) => {
+      if (!tail || tail.omitted) return -Infinity;
+      const result = fit(tail.messages);
+      return result.budget - result.estimate.originalInputTokens;
+    };
+    const reserve =
+      Math.min(8192, Math.floor(provider.contextWindow * 0.15)) + 256;
+    if (remaining(current) < reserve) {
+      const rolling = await store.contextHistory(session.id, {
+        rollingFrom: currentUserSeq,
       });
-      const currentContext = fit(current.messages, current.omitted);
-      if (currentContext.overflow || currentContext.omitted)
-        throw Error(
+      if (rolling.rollingThrough && remaining(rolling) >= 0) current = rolling;
+      if (required && remaining(current) < reserve) {
+        const all = await store.contextHistory(session.id, {
+          rollingFrom: currentUserSeq,
+          includeLatest: true,
+        });
+        if (all.rollingThrough && remaining(all) >= 0) current = all;
+      }
+    }
+    // No new source may remain after a checkpoint. If its summary alone
+    // blocks an otherwise intact request, try one strictly smaller rewrite.
+    const rewrite =
+      !current && required && previous && remaining(history) > 256
+        ? previous
+        : undefined;
+    if (rewrite) current = history;
+    if (current) {
+      if (remaining(current) < 0)
+        return budgetFailure(
+          "current_turn",
           "Current turn exceeds the context budget. Shorten the prompt or choose a larger context window; the current tool history cannot be compacted safely.",
         );
+      const pinnedFrom = current.pinnedFrom;
+      throughSeq = rewrite?.throughSeq ?? current.rollingThrough ?? throughSeq;
       await this.emit("context.compacting", {
         source: session.id,
         throughSeq,
         estimate: context.estimate,
       });
-      const summary = await this.summarize(
+      const generated = await this.summarize(
         (after) =>
-          store.contextSourcePage(session.id, {
-            after,
-            through: throughSeq,
-            limit: 40,
-          }),
+          rewrite
+            ? Promise.resolve(
+                after
+                  ? []
+                  : [
+                      {
+                        seq: rewrite.throughSeq,
+                        message: checkpointMessage(session.id, rewrite),
+                      },
+                    ],
+              )
+            : store.contextSourcePage(session.id, {
+                after,
+                through: throughSeq,
+                limit: 40,
+              }),
         signal,
         {
-          initialSummary: previous
-            ? checkpointMessage(session.id, previous).text
+          targetBytes: required
+            ? Math.min(
+                rewrite
+                  ? Math.floor(Buffer.byteLength(rewrite.summary) / 2)
+                  : 8192,
+                Math.max(
+                  128,
+                  Math.floor(
+                    (remaining(current) - 256) / context.estimate.scale,
+                  ),
+                ),
+              )
             : undefined,
-          after: previous?.throughSeq ?? 0,
+          initialSummary:
+            previous && !rewrite
+              ? checkpointMessage(session.id, previous).text
+              : undefined,
+          after: rewrite ? 0 : (previous?.throughSeq ?? 0),
           reserveCalls: 1,
         },
       );
+      const summary = pinnedFrom
+        ? "The following user messages preserve the ongoing task and its corrections. Continue from completed work without replaying tools.\n" +
+          generated
+        : generated;
       const candidate = fit([
         checkpointMessage(session.id, { throughSeq, summary }),
         ...current.messages,
       ]);
       if (
+        (rewrite &&
+          Buffer.byteLength(summary) >= Buffer.byteLength(rewrite.summary)) ||
         candidate.overflow ||
         candidate.omitted ||
         (!history.omitted &&
           candidate.estimate.inputTokens >=
             context.estimate.originalInputTokens)
-      )
-        throw Error(
+      ) {
+        if (!required) {
+          await this.checkExecution(signal);
+          await this.emit("context.compaction_skipped", {
+            throughSeq,
+            reason: "no_reduction",
+          });
+          return { system, tools, context };
+        }
+        return budgetFailure(
+          "insufficient_reduction",
           "Automatic summary did not reduce the request enough to fit the context budget. Choose a larger context window or use /compact; original history is unchanged.",
         );
+      }
       await this.checkExecution(signal);
       if (this.usage.cost >= this.budget.maxCost)
         throw Error("Shared cost limit reached");
@@ -947,6 +1046,8 @@ export class Agent implements AgentBackend {
         session.id,
         {
           throughSeq,
+          pinnedFrom,
+          shrinkOnly: !!rewrite,
           summary,
           expectedCheckpointSeq: previous?.seq ?? 0,
           expectedLastMessageSeq: current.lastMessageSeq,
@@ -963,16 +1064,23 @@ export class Agent implements AgentBackend {
           source: session.id,
           throughSeq,
           previousCheckpointSeq: previous?.seq ?? 0,
+          pinnedFrom,
           summary,
         },
       });
       context = candidate;
     }
     if (context.overflow || context.omitted)
-      throw Error(
+      return budgetFailure(
+        "no_safe_boundary",
         "Current turn exceeds the context budget after system instructions, tools and output reserve. Use /compact, shorten the prompt, reduce loaded tools, or choose a larger context window.",
       );
-    return { system, tools, context };
+    return {
+      system,
+      tools,
+      context,
+      rolled: !!current?.rollingThrough,
+    };
   }
   async executeTool(
     name: string,
@@ -1339,6 +1447,10 @@ export class Agent implements AgentBackend {
         provider: this.options.provider.id,
         model: this.options.provider.model,
       });
+      // A provider may echo an already executed call after its result has
+      // left the visible context. Never dispatch that same call again.
+      const executed = new Set<string>();
+      let rolled = false;
       let turns = 0;
       while (turns < (this.options.maxTurns ?? 32)) {
         signal.throwIfAborted();
@@ -1348,10 +1460,13 @@ export class Agent implements AgentBackend {
           throw Error("Shared model-call budget exhausted");
         await this.budget.ledger?.check();
         await this.applySteering(signal);
-        const { system, tools, context } = await this.requestContext(
-          user.seq,
-          signal,
-        );
+        const {
+          system,
+          tools,
+          context,
+          rolled: advanced,
+        } = await this.requestContext(user.seq, signal);
+        rolled ||= !!advanced;
         let final: Message | undefined;
         const deltas = new DeltaBuffer((type, text) =>
           this.emit(type, { text }),
@@ -1469,6 +1584,9 @@ export class Agent implements AgentBackend {
         let skip = false;
         for (const call of final.toolCalls) {
           skip ||= this.steering.ready && !this.queueHolds;
+          const key = createHash("sha256")
+            .update(JSON.stringify([call.id, call.name, call.arguments]))
+            .digest("hex");
           let result: ToolResult;
           if (signal.aborted)
             result = { text: "Cancelled before execution", isError: true };
@@ -1477,13 +1595,20 @@ export class Agent implements AgentBackend {
               text: "Skipped: the user sent a new instruction",
               isError: true,
             };
-          else
+          else if (rolled && executed.has(key))
+            result = {
+              text: "This tool call already ran before or during compaction. Inspect the existing state instead of replaying it.",
+              isError: true,
+            };
+          else {
+            executed.add(key);
             result = await this.invoke(
               call.name,
               call.arguments,
               signal,
               call.id,
             );
+          }
           await this.message({
             role: "tool",
             text: result.text,

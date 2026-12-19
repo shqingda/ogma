@@ -328,8 +328,17 @@ export class SessionView {
       }
       case "tool.end":
         return this.toolEnd(event);
+      case "context.compaction_skipped":
       case "run.end":
-        if (!replay) await this.runEnd(event);
+        if (this.compactionId) {
+          this.send({
+            sessionUpdate: "compaction_update",
+            compactionId: this.compactionId,
+            status: data.status === "failed" ? "failed" : "cancelled",
+          }, event.seq);
+          this.compactionId = undefined;
+        }
+        if (event.type === "run.end" && !replay) await this.runEnd(event);
         return;
       case "context.compacting":
         this.compactionId = `compaction-${event.seq}`;
