@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Sign-ins and API keys are kept in `credentials.json` in the data directory, readable only by you, and no longer in the system keychain, which asked for its password after each update of a self-contained build. Sign in once more after updating; the old `ogma.providers` keychain entries are no longer used and can be deleted.
+
 ## 0.5.0
 
 - Shared `SQLiteStore` worker and `ProviderCatalog` across workspaces in `ogma --acp`, plus automatic idle session (`releaseSession`) and workspace `Runtime` reclamation; `_ogma/changes/*` and `_ogma/session/fork_points` now also work on closed stored sessions.

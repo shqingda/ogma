@@ -90,7 +90,7 @@ export async function saveEndpointApiKey(
 /**
  * The key to send to a custom endpoint: an explicit key, else the key saved for
  * this exact URL, else none (anonymous local servers). Provider keys from the
- * environment or the keychain are never used.
+ * environment or saved sign-ins are never used.
  */
 export async function endpointApiKey(
   provider: string,

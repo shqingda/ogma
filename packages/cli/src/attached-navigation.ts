@@ -467,7 +467,7 @@ export class AttachedNavigation {
                 : "logout",
           ...(arg && command !== "/model" ? { provider: arg.trim() } : {}),
           current: this.client.state.session?.modelSelection,
-          ownerLabel: "Local Keychain · shared Ogma host home",
+          ownerLabel: "This Mac · shared Ogma host home",
           switchBlockedReason: () =>
             !this.client.state.canAct
               ? "Host is disconnected or synchronizing."

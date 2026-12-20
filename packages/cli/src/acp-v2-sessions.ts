@@ -8,7 +8,7 @@ import type { AgentEvent, Session, Tool } from "@ogma/core/types";
 import { errorMessage } from "@ogma/core/util";
 import type { Runtime, RuntimeOptions } from "@ogma/runtime";
 import type { SQLiteStore } from "@ogma/storage";
-import type { KeychainCredentials } from "@ogma/provider/credentials";
+import type { FileCredentials } from "@ogma/provider/credentials";
 import type { ProviderCatalog } from "@ogma/provider/catalog";
 import { askUser, requestApproval } from "./acp-v2-asks.ts";
 import { clientHooks } from "./acp-v2-hooks.ts";
@@ -35,7 +35,7 @@ export function createSessions(
   })();
   let sharedStorePromise: Promise<SQLiteStore> | undefined;
   let sharedCatalogPromise:
-    | Promise<{ credentials: KeychainCredentials; catalog: ProviderCatalog }>
+    | Promise<{ credentials: FileCredentials; catalog: ProviderCatalog }>
     | undefined;
   /** Aborts MCP connections still being opened when the connection ends. */
   const closing = new AbortController();
@@ -57,11 +57,11 @@ export function createSessions(
   const sharedCatalog = () => {
     if (!sharedCatalogPromise) {
       sharedCatalogPromise = (async () => {
-        const [{ KeychainCredentials }, { ProviderCatalog }] = await Promise.all([
+        const [{ FileCredentials }, { ProviderCatalog }] = await Promise.all([
           import("@ogma/provider/credentials"),
           import("@ogma/provider/catalog"),
         ]);
-        const credentials = new KeychainCredentials(home);
+        const credentials = new FileCredentials(home);
         return { credentials, catalog: new ProviderCatalog(home, credentials) };
       })();
       sharedCatalogPromise.catch(() => {

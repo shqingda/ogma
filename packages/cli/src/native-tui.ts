@@ -960,7 +960,7 @@ export async function nativeTui(
                     ? { provider: arg.trim() }
                     : {}),
                   current: session.modelSelection,
-                  ownerLabel: "Local Keychain · Ogma",
+                  ownerLabel: "This Mac · Ogma",
                   switchBlockedReason: () =>
                     agent.busy
                       ? "Finish or cancel this session's run before switching models."

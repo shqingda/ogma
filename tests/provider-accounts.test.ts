@@ -127,7 +127,7 @@ it("runs a session on another account, which must be signed in", async () => {
     approve: async () => false,
   });
   cleanup.push(() => runtime.close());
-  // Stands in for the keychain.
+  // Stands in for the saved credentials.
   (runtime as unknown as { credentials: unknown }).credentials = store;
   const model = builtinModels("openai")[0]!.id;
   await expect(

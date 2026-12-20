@@ -78,7 +78,7 @@ import {
 import {
   accountCredentials,
   accountKey,
-  KeychainCredentials,
+  FileCredentials,
 } from "@ogma/provider/credentials";
 import type { ModelSettings } from "@ogma/provider/settings";
 import { ProviderCatalog, readModelDefault } from "@ogma/provider/catalog";
@@ -134,7 +134,7 @@ export type RuntimeOptions = {
   sharedStore?: boolean;
   /** Shared credentials and provider catalog for multiple workspaces using the same home. */
   sharedCatalog?: {
-    credentials: KeychainCredentials;
+    credentials: FileCredentials;
     catalog: ProviderCatalog;
   };
 };
@@ -347,7 +347,7 @@ export class Runtime {
   }
   private scheduler?: JobScheduler;
   private catalog?: ProviderCatalog;
-  private credentials?: KeychainCredentials;
+  private credentials?: FileCredentials;
   /** `codemode.engine` in config.json: whose code execution runs codemode. */
   codemodeEngine: "auto" | "native" | "local" = "auto";
   /** `budget` in config.json: daily and monthly spend caps across sessions. */
@@ -368,10 +368,9 @@ export class Runtime {
   }
   reloadProviderCatalog() {
     this.catalog = undefined;
-    this.credentials?.invalidate();
   }
   providerCatalog() {
-    this.credentials ??= new KeychainCredentials(this.options.home!);
+    this.credentials ??= new FileCredentials(this.options.home!);
     return (this.catalog ??= new ProviderCatalog(
       this.options.home!,
       this.credentials,
@@ -1030,7 +1029,7 @@ export class Runtime {
     const { createProvider } = await import("@ogma/provider");
     // Models found by an earlier /model refresh resolve like table ones.
     await this.providerCatalog().loadDiscovered();
-    const credentials = (this.credentials ??= new KeychainCredentials(
+    const credentials = (this.credentials ??= new FileCredentials(
       this.options.home!,
     ));
     // Another account has only its saved credential, never the environment's.

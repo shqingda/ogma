@@ -4,7 +4,7 @@
 // pnpm check:live --provider openai --model gpt-6-luna.
 import { Runtime } from "../packages/runtime/src/index.ts";
 import { createProvider } from "../packages/provider/src/index.ts";
-import { KeychainCredentials } from "../packages/provider/src/credentials.ts";
+import { FileCredentials } from "../packages/provider/src/credentials.ts";
 import {
   mkdir,
   mkdtemp,
@@ -41,7 +41,7 @@ assert.ok(
   "Use check-live-model.mjs [--summary] [--provider xai|openai] [--model <id>]",
 );
 const modelId = args.model ?? subscriptions[providerId].model;
-const credentials = new KeychainCredentials(join(homedir(), ".ogma"));
+const credentials = new FileCredentials(join(homedir(), ".ogma"));
 const credential = await credentials.read(providerId, {
   signal: AbortSignal.timeout(15000),
 });

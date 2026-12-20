@@ -7,44 +7,61 @@ import type {
   CredentialInfo,
   AuthOperationOptions,
 } from "./types.ts";
-import { sha256Hex, sleep } from "@ogma/core/util";
-export class KeychainCredentials implements CredentialStore {
-  private namespace: string;
-  private cache: Record<string, CredentialInfo> = {};
-  private checked = 0;
+import { sleep } from "@ogma/core/util";
+/**
+ * Sign-ins and API keys, in `credentials.json` of the data directory, which
+ * only its owner can read. Not the system keychain: that knows a program by its
+ * signature, so each update of Ogma would ask for the keychain's password.
+ * Sandboxed commands cannot read the data directory, and the file tools treat
+ * the name as sensitive.
+ */
+export class FileCredentials implements CredentialStore {
+  private path: string;
   constructor(private home: string) {
-    this.namespace = sha256Hex(home).slice(0, 16);
+    this.path = join(home, "credentials.json");
   }
-  invalidate() {
-    this.checked = 0;
-  }
-  private async index() {
-    if (Date.now() - this.checked < 1000) return this.cache;
+  private async load(): Promise<Record<string, Credential>> {
+    let text;
     try {
-      this.cache = JSON.parse(
-        await readFile(join(this.home, "auth-index.json"), "utf8"),
-      );
+      text = await readFile(this.path, "utf8");
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-      this.cache = {};
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return {};
+      throw e;
     }
-    this.checked = Date.now();
-    return this.cache;
+    try {
+      const saved: unknown = JSON.parse(text);
+      if (saved && typeof saved === "object" && !Array.isArray(saved))
+        return saved as Record<string, Credential>;
+    } catch {
+      // The parser's message can quote the file.
+    }
+    throw Error(`${this.path} is damaged; remove it and sign in again`);
   }
-  private async entry(id: string) {
-    if (!/^[a-z0-9-]+$/.test(id)) throw Error("Invalid provider");
-    const { AsyncEntry } = await import("@napi-rs/keyring");
-    return new AsyncEntry("ogma.providers", this.namespace + ":" + id);
+  private async save(all: Record<string, Credential>) {
+    const temp = join(this.home, `.credentials-${randomUUID()}.json`);
+    try {
+      await writeFile(temp, JSON.stringify(all), {
+        mode: 0o600,
+        flag: "wx",
+        flush: true,
+      });
+      await rename(temp, this.path);
+    } catch (e) {
+      await rm(temp, { force: true });
+      throw e;
+    }
   }
   async read(id: string, options?: AuthOperationOptions) {
     options?.signal?.throwIfAborted();
-    if (!(await this.index())[id]) return undefined;
-    const value = await (await this.entry(id)).getPassword(options?.signal);
-    return value ? (JSON.parse(value) as Credential) : undefined;
+    const all = await this.load();
+    return Object.hasOwn(all, id) ? all[id] : undefined;
   }
-  async list(options?: AuthOperationOptions) {
+  async list(options?: AuthOperationOptions): Promise<CredentialInfo[]> {
     options?.signal?.throwIfAborted();
-    return Object.values(await this.index());
+    return Object.entries(await this.load()).map(([providerId, { type }]) => ({
+      providerId,
+      type,
+    }));
   }
   private async locked<T>(fn: () => Promise<T>, signal?: AbortSignal) {
     await mkdir(this.home, { recursive: true, mode: 0o700 });
@@ -89,44 +106,29 @@ export class KeychainCredentials implements CredentialStore {
         mode: 0o600,
         flag: "wx",
       });
-      this.checked = 0;
       return await fn();
     } finally {
       await rm(lock, { recursive: true, force: true });
     }
-  }
-  private async record(id: string, type?: Credential["type"]) {
-    const index = await this.index();
-    if (type) index[id] = { providerId: id, type };
-    else delete index[id];
-    const temp = join(this.home, `.auth-${randomUUID()}.json`);
-    await writeFile(temp, JSON.stringify(index), { mode: 0o600, flag: "wx" });
-    await rename(temp, join(this.home, "auth-index.json"));
-    this.cache = index;
-    this.checked = Date.now();
   }
   async modify(
     id: string,
     fn: (current: Credential | undefined) => Promise<Credential | undefined>,
     options?: AuthOperationOptions,
   ) {
+    if (!/^[a-z0-9-]+$/.test(id)) throw Error("Invalid provider");
     return this.locked(async () => {
       const current = await this.read(id, options);
       const next = await fn(current);
       options?.signal?.throwIfAborted();
-      if (next) {
-        await (
-          await this.entry(id)
-        ).setPassword(JSON.stringify(next), options?.signal);
-        await this.record(id, next.type);
-      }
+      if (next) await this.save({ ...(await this.load()), [id]: next });
       return next ?? current;
     }, options?.signal);
   }
   async delete(id: string, options?: AuthOperationOptions) {
     await this.locked(async () => {
-      await (await this.entry(id)).deletePassword(options?.signal);
-      await this.record(id);
+      const { [id]: removed, ...rest } = await this.load();
+      if (removed) await this.save(rest);
     }, options?.signal);
   }
 }

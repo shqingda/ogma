@@ -332,14 +332,14 @@ async function createAttachedSession(
         owner.preferences(),
         async () => {
           if (!catalog) {
-            const [{ ProviderCatalog }, { KeychainCredentials }] =
+            const [{ ProviderCatalog }, { FileCredentials }] =
               await Promise.all([
                 import("@ogma/provider/catalog"),
                 import("@ogma/provider/credentials"),
               ]);
             catalog = new ProviderCatalog(
               transport.endpoint.home,
-              new KeychainCredentials(transport.endpoint.home),
+              new FileCredentials(transport.endpoint.home),
             );
           }
           return catalog;

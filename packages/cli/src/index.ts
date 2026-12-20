@@ -209,12 +209,12 @@ async function main() {
     const apiKey = process.env[values["endpoint-key-env"]];
     if (!apiKey?.trim())
       throw Error("Endpoint API key environment variable is empty or unset");
-    const { KeychainCredentials } = await import("@ogma/provider/credentials");
+    const { FileCredentials } = await import("@ogma/provider/credentials");
     const { saveEndpointApiKey } = await import("@ogma/provider/endpoint");
     const { homedir } = await import("node:os");
     const { join } = await import("node:path");
     await saveEndpointApiKey(
-      new KeychainCredentials(options.home ?? join(homedir(), ".ogma")),
+      new FileCredentials(options.home ?? join(homedir(), ".ogma")),
       options.baseUrl,
       apiKey,
     );

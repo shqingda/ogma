@@ -217,7 +217,7 @@ try {
     ],
     limitations: [
       "runner environment recorded by CI; local runs use the current developer machine",
-      "real provider and Keychain not exercised",
+      "real provider and sign-in not exercised",
       "not signed/notarized or publicly published",
     ],
     finishedAt: new Date().toISOString(),

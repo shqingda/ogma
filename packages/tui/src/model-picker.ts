@@ -28,7 +28,7 @@ export type ModelPickerOptions = {
   mode?: "models" | "providers" | "login" | "logout";
   provider?: string;
   current?: ModelReference;
-  /** Names the store actually mutated by this adapter, e.g. Local Keychain or Host. */
+  /** Names the store actually mutated by this adapter, e.g. This Mac or Host. */
   ownerLabel?: string;
   saveDefault?: boolean;
   /** Browse remains available while these actions are temporarily unavailable. */
