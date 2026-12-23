@@ -133,6 +133,12 @@ export async function installationId(home: string): Promise<string> {
     await unlink(temp).catch(() => {});
   }
 }
+const subscriptionTTL = 6 * 60 * 60 * 1000;
+// ACP sessions share the same cache. Merge concurrent provider writes in order.
+let pendingSave = Promise.resolve();
+const refreshing = new Map<string, Promise<string | undefined>>();
+const retryAfter = new Map<string, number>();
+
 export class ProviderCatalog {
   private preferences: ModelPreferenceStore;
   constructor(
@@ -182,10 +188,6 @@ export class ProviderCatalog {
     );
   }
   private discoveredLoaded?: Promise<void>;
-  private readonly inFlightRefresh = new Map<
-    string,
-    Promise<string | undefined>
-  >();
   /** Loads the models earlier refreshes found; once per catalog. */
   loadDiscovered() {
     return (this.discoveredLoaded ??= readDiscovered(this.home).then(
@@ -207,21 +209,46 @@ export class ProviderCatalog {
     provider: string,
     signal: AbortSignal,
   ): Promise<string | undefined> {
-    const existing = this.inFlightRefresh.get(provider);
+    const key = JSON.stringify([this.home, provider]);
+    const existing = refreshing.get(key);
     if (existing) return existing;
     const run = this.refresh(provider, signal, true).finally(() => {
-      if (this.inFlightRefresh.get(provider) === run) {
-        this.inFlightRefresh.delete(provider);
-      }
+      refreshing.delete(key);
     });
-    this.inFlightRefresh.set(provider, run);
+    refreshing.set(key, run);
     return run;
+  }
+  private async refreshSubscriptions(provider?: string) {
+    if (process.env.OGMA_OFFLINE === "1") return;
+    if (provider && !builtinProviders[provider]?.oauth?.isSubscription) return;
+    const accounts = (await this.credentials.list()).filter(
+      ({ providerId, type }) =>
+        type === "oauth" &&
+        (!provider || provider === providerId) &&
+        builtinProviders[providerId]?.oauth?.isSubscription,
+    );
+    if (!accounts.length) return;
+    const saved = await readDiscovered(this.home);
+    await Promise.all(
+      accounts.map(async ({ providerId: id }) => {
+        const entry = saved[id];
+        const cached = entry?.live && entry.models?.length;
+        if (cached && Date.now() - entry.fetchedAt < subscriptionTTL) return;
+        const key = JSON.stringify([this.home, id]);
+        if (!refreshing.has(key) && (retryAfter.get(key) ?? 0) > Date.now())
+          return;
+        retryAfter.set(key, Date.now() + 60_000);
+        const run = this.refreshCoalesced(id, AbortSignal.timeout(8000)).catch(
+          () => undefined,
+        );
+        if (!cached) await run;
+      }),
+    );
   }
   async available(provider?: string): Promise<ModelChoice[]> {
     if (provider !== undefined && !isOwn(provider)) return [];
-    // Only the models a login or a manual refresh fetched: listing never
-    // asks the provider on its own (Versta §0.1).
     await this.loadDiscovered();
+    await this.refreshSubscriptions(provider).catch(() => undefined);
     return builtinModels(provider).map((m: ProviderModel) => ({
       provider: m.provider,
       id: m.id,
@@ -239,12 +266,16 @@ export class ProviderCatalog {
     if (!online || !isOwn(provider)) return undefined as string | undefined;
     try {
       const models = await discoverModels(provider, this.credentials, signal);
-      const saved = await readDiscovered(this.home);
-      const now = Date.now();
       if (models.length > 0) {
-        saved[provider] = { fetchedAt: now, live: true, models };
-        await saveDiscovered(this.home, saved);
-        setLiveModels(provider, models);
+        const write = pendingSave.then(async () => {
+          const saved = await readDiscovered(this.home);
+          saved[provider] = { fetchedAt: Date.now(), live: true, models };
+          await saveDiscovered(this.home, saved);
+          setLiveModels(provider, models);
+          retryAfter.delete(JSON.stringify([this.home, provider]));
+        });
+        pendingSave = write.catch(() => {});
+        await write;
       }
       this.discoveredLoaded = Promise.resolve();
       return undefined;

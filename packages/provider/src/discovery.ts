@@ -1,8 +1,4 @@
-// `/model` › Refresh: asks a provider which models it serves, with the user's
-// own credential, and keeps those Ogma's table lacks. Most listings give no
-// prices or limits, so a discovered model gets conservative defaults: no
-// reasoning setting, text only, a 32,000-token window unless the listing says
-// otherwise, and no price (its cost shows as $0). Runs only when the user asks.
+// Provider model lists for sign-in, subscription renewal and manual refresh.
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -71,6 +67,32 @@ const perMillion = (value: unknown) => {
 
 /** OpenAI-style `{ data: [{ id }] }`, with OpenRouter's limits and prices. */
 export function parseOpenAIModels(raw: unknown): Listed[] {
+  // ChatGPT direct OAuth returns a picker catalog instead of API model IDs.
+  const models = record(raw)?.models;
+  if (Array.isArray(models) && !Array.isArray(record(raw)?.data)) {
+    return models.flatMap((value): Listed[] => {
+      const item = record(value);
+      if (
+        typeof item?.slug !== "string" ||
+        !item.slug ||
+        (item.visibility !== undefined && item.visibility !== "list")
+      )
+        return [];
+      return [
+        {
+          id: item.slug,
+          name:
+            typeof item.display_name === "string"
+              ? item.display_name
+              : undefined,
+          contextWindow: positive(item.context_window),
+          images: Array.isArray(item.input_modalities)
+            ? item.input_modalities.includes("image")
+            : undefined,
+        },
+      ];
+    });
+  }
   const data = record(raw)?.data;
   if (!Array.isArray(data)) throw new Error("Invalid models response");
   return data.flatMap((value) => {
@@ -127,7 +149,8 @@ export function parseCopilotModels(raw: unknown): Listed[] {
           limits?.max_context_window_tokens ?? limits?.max_prompt_tokens,
         ),
         maxTokens: positive(limits?.max_output_tokens),
-        images: typeof supports?.vision === "boolean" ? supports.vision : undefined,
+        images:
+          typeof supports?.vision === "boolean" ? supports.vision : undefined,
       },
     ];
   });
@@ -201,9 +224,14 @@ function templateOf(provider: string): ProviderModel | undefined {
 }
 
 /** Command Code serves Claude (and a few others) on Anthropic Messages only. */
-export function commandCodeModel(model: ProviderModel, listed: Listed): ProviderModel {
+export function commandCodeModel(
+  model: ProviderModel,
+  listed: Listed,
+): ProviderModel {
   const routes = listed.endpoints ?? [];
-  const chat = routes.some((r) => /chat\/completions|chat_completions/i.test(r));
+  const chat = routes.some((r) =>
+    /chat\/completions|chat_completions/i.test(r),
+  );
   const messages = routes.some((r) => /messages/i.test(r));
   if (chat || !(messages || /^claude-/i.test(listed.id))) return model;
   const { compat: _compat, ...rest } = model as ProviderModel & {
