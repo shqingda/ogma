@@ -7,17 +7,6 @@ import type { CredentialStore } from "./types.ts";
 import * as z from "zod";
 
 const money = z.number().finite();
-const plans = z.object({
-  plan_type: z.string().optional(),
-  rate_limit: z.object({
-    primary_window: z.object({
-      used_percent: z.number().min(0).max(100),
-      reset_at: z.number().positive().optional(),
-      reset_after_seconds: z.number().nonnegative().optional(),
-      limit_window_seconds: z.number().positive().optional(),
-    }),
-  }),
-});
 const keyLimit = z.object({
   data: z.object({ limit: money.nonnegative(), limit_remaining: money }),
 });
@@ -35,24 +24,6 @@ const balances = z.object({
 });
 
 export function quotaFigures(provider: string, body: unknown) {
-  if (provider === "openai") {
-    const { plan_type, rate_limit } = plans.parse(body);
-    const w = rate_limit.primary_window;
-    const seconds = w.limit_window_seconds;
-    const reset =
-      w.reset_at ??
-      (w.reset_after_seconds === undefined
-        ? undefined
-        : Date.now() / 1000 + w.reset_after_seconds);
-    return {
-      plan: plan_type,
-      remainingPct: Math.round(100 - w.used_percent),
-      resetAt:
-        reset === undefined ? undefined : new Date(reset * 1000).toISOString(),
-      window:
-        seconds && seconds % 3600 === 0 ? seconds / 3600 + "h" : undefined,
-    };
-  }
   if (provider === "openrouter") {
     const parsed = keyLimit.safeParse(body);
     if (!parsed.success) return { status: "unavailable" };
@@ -75,24 +46,6 @@ export function quotaFigures(provider: string, body: unknown) {
   return { status: "unavailable" };
 }
 
-function jwtAccountId(token: string): string | undefined {
-  const parts = token.split(".");
-  if (parts.length !== 3) return undefined;
-  try {
-    const payload = JSON.parse(
-      Buffer.from(parts[1]!, "base64url").toString("utf8"),
-    ) as Record<string, unknown>;
-    const auth = payload["https://api.openai.com/auth"];
-    if (auth && typeof auth === "object") {
-      const id = (auth as Record<string, unknown>).chatgpt_account_id;
-      if (typeof id === "string" && id) return id;
-    }
-  } catch {
-    // not a JWT
-  }
-  return undefined;
-}
-
 export async function accountQuota(
   store: CredentialStore,
   provider: string,
@@ -102,21 +55,19 @@ export async function accountQuota(
 ) {
   // Only built-in providers and their own endpoints. Never follow redirects
   // or return request headers, provider error bodies or credentials to ACP.
+  // ChatGPT direct OAuth documents usage-limit errors and a settings link,
+  // but no remaining-quota endpoint. Never send that token to backend-api.
   const url =
     provider === "openrouter"
       ? "https://openrouter.ai/api/v1/key"
       : provider === "deepseek"
         ? "https://api.deepseek.com/user/balance"
-        : provider === "openai"
-          ? "https://chatgpt.com/backend-api/wham/usage"
-          : undefined;
+        : undefined;
   if (!url) return { status: "unsupported" };
   try {
     const scoped = accountCredentials(store, provider, account);
     const saved = await scoped.read(provider, { signal });
     if (account && !saved) return { status: "unavailable" };
-    if (provider === "openai" && saved?.type !== "oauth")
-      return { status: "unsupported" };
     const key = await resolveApiKey(builtinProviders[provider]!, scoped, {
       signal,
       env: account ? {} : process.env,
@@ -126,11 +77,6 @@ export async function accountQuota(
       Authorization: "Bearer " + key,
       Accept: "application/json",
     };
-    if (provider === "openai") {
-      headers["User-Agent"] = "codex-cli/1.0";
-      const acctId = jwtAccountId(key);
-      if (acctId) headers["ChatGPT-Account-Id"] = acctId;
-    }
     const response = await request(url, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
       redirect: "error",

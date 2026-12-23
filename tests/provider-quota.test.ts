@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../packages/provider/src/types.ts";
 import { accountQuota, quotaFigures } from "../packages/provider/src/quota.ts";
 it("keeps actual zero balances and never fabricates a total", () => {
@@ -15,14 +15,6 @@ it("keeps actual zero balances and never fabricates a total", () => {
       balance_infos: [{ currency: "CNY", total_balance: "2.35" }],
     }),
   ).toEqual({ remainingPct: -1, remaining: 2.35, currency: "CNY" });
-  expect(
-    quotaFigures("openai", {
-      plan_type: "plus",
-      rate_limit: {
-        primary_window: { used_percent: 38, limit_window_seconds: 18000 },
-      },
-    }),
-  ).toMatchObject({ remainingPct: 62, window: "5h", plan: "plus" });
 });
 it("only queries the requested named account and suppresses provider errors", async () => {
   const store = new InMemoryCredentialStore();
@@ -56,4 +48,25 @@ it("only queries the requested named account and suppresses provider errors", as
       throw Error("fixture");
     }),
   ).toEqual({ status: "unavailable" });
+});
+
+it("does not send ChatGPT subscription credentials to a private usage endpoint", async () => {
+  const store = new InMemoryCredentialStore();
+  await store.modify("openai", async () => ({
+    type: "oauth",
+    access: "fixture",
+    refresh: "fixture",
+    expires: Date.now() + 60000,
+  }));
+  const request = vi.fn<typeof fetch>();
+  expect(
+    await accountQuota(
+      store,
+      "openai",
+      undefined,
+      new AbortController().signal,
+      request,
+    ),
+  ).toEqual({ status: "unsupported" });
+  expect(request).not.toHaveBeenCalled();
 });
