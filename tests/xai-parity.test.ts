@@ -841,6 +841,22 @@ describe("xAI through Ogma's provider", () => {
       type: "done",
       message: { text: "Hello" },
     });
+    // An API key is charged; a sign-in is a subscription.
+    expect(events.at(-1)).not.toHaveProperty("subscription");
+    await credentials.modify("xai", async () => ({
+      type: "oauth",
+      access: "token",
+      refresh: "r",
+      expires: Date.now() + 3_600_000,
+    }));
+    for await (const event of provider.stream({
+      system: "test",
+      messages: [{ role: "user", text: "Hi", timestamp: 1 }],
+      tools: [],
+      signal: AbortSignal.timeout(5000),
+    }))
+      events.push(event);
+    expect(events.at(-1)).toMatchObject({ type: "done", subscription: true });
   });
 
   it("logs in through Ogma's flow from the catalog", async () => {

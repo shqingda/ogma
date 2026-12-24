@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Long tasks go on. One prompt stopped after 32 model calls, and a session refused every further prompt after 128 of them or $10 until it was opened again. The limits are now for each prompt, subagents included: 1,000 calls and $10; a subagent has 200 calls. Daily and monthly caps in `budget` are unchanged.
+- Long tasks go on. One prompt stopped after 32 model calls, and a session refused every further prompt after 128 of them or $10 until it was opened again. The limits are now for each prompt, subagents included: 1,000 calls and $10; a subagent has 200 calls. Calls a subscription sign-in covers do not count toward the $10, which is their list price and not money spent. Daily and monthly caps in `budget` are unchanged.
 - Sign-ins and API keys are kept in `credentials.json` in the data directory, readable only by you, and no longer in the system keychain, which asked for its password after each update of a self-contained build. Sign in once more after updating; the old `ogma.providers` keychain entries are no longer used and can be deleted.
 
 ## 0.5.0

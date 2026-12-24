@@ -140,6 +140,15 @@ export async function createProvider(options: {
   const engine = options.codemode ?? "auto";
   const nativeCodemode =
     engine !== "local" && !options.baseUrl && supportsNativeCodemode(selected);
+  const subscription = async () => {
+    if (options.baseUrl || options.apiKey) return false;
+    if (!builtinProviders[options.provider]?.oauth?.isSubscription)
+      return false;
+    const stored = await options.credentials
+      ?.read(options.provider)
+      .catch(() => undefined);
+    return stored?.type === "oauth";
+  };
   return {
     id: options.provider,
     model: options.model,
@@ -226,6 +235,7 @@ export async function createProvider(options: {
           yield {
             type: "done",
             truncated: event.reason === "length",
+            ...((await subscription()) ? { subscription: true } : {}),
             message: {
               role: "assistant",
               text: m.content

@@ -63,6 +63,8 @@ export type ProviderEvent =
       /** `prompt`: every input token the provider reports, cached ones included. */
       usage: Usage & { prompt?: number };
       truncated?: boolean;
+      /** A subscription covers it: `usage.cost` is the list price, not money spent. */
+      subscription?: boolean;
       /** `provider/model` that answered, when a fallback did. */
       answeredBy?: string;
     };

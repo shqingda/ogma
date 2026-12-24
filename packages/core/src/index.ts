@@ -760,6 +760,7 @@ export class Agent implements AgentBackend {
             self.usage.input += event.usage.input;
             self.usage.output += event.usage.output;
             self.usage.cost += event.usage.cost;
+            if (event.subscription) self.budget.maxCost += event.usage.cost;
             if (event.usage.cacheRead)
               self.usage.cacheRead =
                 (self.usage.cacheRead ?? 0) + event.usage.cacheRead;
@@ -1514,6 +1515,8 @@ export class Agent implements AgentBackend {
               this.usage.input += event.usage.input;
               this.usage.output += event.usage.output;
               this.usage.cost += event.usage.cost;
+              // The cost limit guards money; a subscription charges none.
+              if (event.subscription) this.budget.maxCost += event.usage.cost;
               if (event.usage.cacheRead)
                 this.usage.cacheRead =
                   (this.usage.cacheRead ?? 0) + event.usage.cacheRead;
