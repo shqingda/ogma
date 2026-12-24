@@ -197,6 +197,12 @@ async function repositoryBranch(cwd: string) {
  *
  * 会改动会话的操作先确认空闲，再取得会话租约；其他进程正在用同一会话时拒绝。
  */
+/** What one prompt may use, its subagents included, before it stops and says so. */
+const maxRunCalls = 1000;
+const maxRunCost = 10;
+/** The model calls of one subagent. */
+const maxTaskCalls = 200;
+
 export class Runtime {
   readonly tools = new ToolRegistry();
   readonly plugins = new PluginHost(this.tools);
@@ -1258,10 +1264,12 @@ export class Runtime {
       tools: this.tools,
       approve: (request, signal) => this.approve(request, signal),
       depth,
+      maxTurns: depth ? maxTaskCalls : maxRunCalls,
       budget: budget ?? {
         usage: { input: 0, output: 0, cost: 0 },
-        maxCost: 10,
-        modelCallsLeft: 128,
+        maxCost: maxRunCost,
+        modelCallsLeft: maxRunCalls,
+        perRun: { modelCalls: maxRunCalls, cost: maxRunCost },
         ledger: this.spend,
       },
       saveArtifact: async (callId, result) => {

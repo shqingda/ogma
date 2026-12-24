@@ -438,7 +438,7 @@ export async function serveAcp(
         return { stopReason: "cancelled" };
       if (run?.status === "failed") {
         const error = String(run.error ?? "The run failed");
-        if (/Turn limit reached/.test(error))
+        if (/Turn limit reached|Shared model-call budget exhausted/.test(error))
           return { stopReason: "max_turn_requests" };
         throw new RpcError(-32603, error);
       }

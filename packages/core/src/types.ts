@@ -11,6 +11,8 @@ export type RunBudget = {
   usage: Usage;
   maxCost: number;
   modelCallsLeft: number;
+  /** What each prompt to the root agent may use; without it the budget is for all of them. */
+  perRun?: { modelCalls: number; cost: number };
   /** Spend kept across restarts, with daily and monthly caps. */
   ledger?: SpendLedger;
 };

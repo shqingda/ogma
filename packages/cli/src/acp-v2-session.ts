@@ -547,7 +547,7 @@ export class SessionView {
       data.status === "cancelled"
         ? { stopReason: "cancelled" }
         : data.status === "failed"
-          ? /Turn limit reached/.test(error ?? "")
+          ? /Turn limit reached|Shared model-call budget exhausted/.test(error ?? "")
             ? { stopReason: "max_turn_requests" }
             : {
                 stopReason: "error",

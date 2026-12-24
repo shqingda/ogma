@@ -1416,6 +1416,12 @@ export class Agent implements AgentBackend {
     this.controller = controller;
     const { signal } = controller;
     const runId = randomUUID();
+    // The limits stop a run that got out of hand, not a session that is long.
+    const { perRun } = this.budget;
+    if (perRun && !this.options.depth) {
+      this.budget.modelCallsLeft = perRun.modelCalls;
+      this.budget.maxCost = this.usage.cost + perRun.cost;
+    }
     let stopLease: (() => Promise<void>) | undefined;
     let flushFailedStream: (() => Promise<void>) | undefined;
     try {
