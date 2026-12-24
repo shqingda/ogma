@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Ajv } from "ajv";
-import type { Plugin, Tool } from "@ogma/core/types";
+import type { Plugin, Tool, ToolResult } from "@ogma/core/types";
 import { errorMessage } from "@ogma/core/util";
 const Server = z.union([
   z.object({
@@ -123,15 +123,7 @@ export function mcpPlugin(servers: z.infer<typeof MCPConfig>): Plugin {
                     },
                   );
                   current(state, client, context.signal);
-                  return {
-                    text: (Array.isArray(result.content) ? result.content : [])
-                      .filter((c: any) => c.type === "text")
-                      .map((c: any) => String(c.text))
-                      .join("\n")
-                      .slice(0, 60000),
-                    data: result.structuredContent,
-                    isError: result.isError === true,
-                  };
+                  return toolResult(result, context.supportsImages === true);
                 } finally {
                   state.active--;
                 }
@@ -309,6 +301,45 @@ export function mcpPlugin(servers: z.infer<typeof MCPConfig>): Plugin {
   };
 }
 
+/** Pictures of one result, and the base64 characters of each, at most. */
+const maxImages = 4;
+const maxImageChars = 8 * 1024 * 1024;
+
+/** What an MCP tool answered; its pictures only for a model that sees them. */
+function toolResult(
+  result: Awaited<ReturnType<Client["callTool"]>>,
+  pictures: boolean,
+): ToolResult {
+  const content: any[] = Array.isArray(result.content) ? result.content : [];
+  const texts = content
+    .filter((c) => c.type === "text")
+    .map((c) => String(c.text));
+  const found = content.filter(
+    (c) =>
+      c.type === "image" &&
+      typeof c.data === "string" &&
+      /^image\/(png|jpeg|webp|gif)$/.test(String(c.mimeType)),
+  );
+  const images = pictures
+    ? found
+        .filter((c) => c.data.length <= maxImageChars)
+        .slice(0, maxImages)
+        .map((c) => ({ mimeType: String(c.mimeType), data: String(c.data) }))
+    : [];
+  if (images.length < found.length)
+    texts.push(
+      pictures
+        ? `(${found.length - images.length} images left out: too many or too large)`
+        : `(${found.length} images left out: the current model does not accept images)`,
+    );
+  return {
+    text: texts.join("\n").slice(0, 60000),
+    ...(images.length ? { images } : {}),
+    data: result.structuredContent,
+    isError: result.isError === true,
+  };
+}
+
 /** An MCP server a client supplied for one session (ACP `mcpServers`). */
 export type McpEndpoint =
   | {
@@ -420,15 +451,7 @@ export async function connectMcpServers(
                 timeout: 60000,
               },
             );
-            return {
-              text: (Array.isArray(result.content) ? result.content : [])
-                .filter((c: any) => c.type === "text")
-                .map((c: any) => String(c.text))
-                .join("\n")
-                .slice(0, 60000),
-              data: result.structuredContent,
-              isError: result.isError === true,
-            };
+            return toolResult(result, context.supportsImages === true);
           },
         });
       }

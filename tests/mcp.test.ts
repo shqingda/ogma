@@ -120,3 +120,51 @@ it("discovers MCP tools lazily and preserves structured content", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 }, 10000);
+
+it("hands pictures only to a model that sees them", async () => {
+  vi.spyOn(Client.prototype, "connect").mockResolvedValue(undefined);
+  vi.spyOn(Client.prototype, "close").mockResolvedValue(undefined);
+  vi.spyOn(Client.prototype, "listTools").mockResolvedValue({
+    tools: [{ name: "shot", inputSchema: { type: "object" as const } }],
+  });
+  vi.spyOn(Client.prototype, "callTool").mockResolvedValue({
+    content: [
+      { type: "text", text: "Shop" },
+      { type: "image", mimeType: "image/jpeg", data: "anBn" },
+      { type: "image", mimeType: "image/svg+xml", data: "eA==" },
+    ],
+  });
+  const store = await SQLiteStore.open(":memory:");
+  const tools = new ToolRegistry();
+  const host = new PluginHost(tools);
+  try {
+    await host.load(mcpPlugin({ fixture: { url: "http://localhost/mcp" } }));
+    const call = async (supportsImages: boolean, name: string, args = {}) =>
+      new Agent({
+        session: await store.createSession("/tmp"),
+        store,
+        tools,
+        approve: async () => true,
+        provider: {
+          id: "unused",
+          model: "unused",
+          contextWindow: 8000,
+          supportsImages,
+          async *stream() {
+            throw Error("No model calls expected");
+          },
+        },
+      }).invoke(name, args, new AbortController().signal);
+    await call(true, "mcp_connect", { server: "fixture" });
+    const seen = await call(true, "mcp_fixture_shot");
+    expect(seen.text).toBe("Shop");
+    expect(seen.images).toEqual([{ mimeType: "image/jpeg", data: "anBn" }]);
+    const blind = await call(false, "mcp_fixture_shot");
+    expect(blind.images).toBeUndefined();
+    expect(blind.text).toContain("does not accept images");
+  } finally {
+    await host.close();
+    await store.close();
+    vi.restoreAllMocks();
+  }
+});
