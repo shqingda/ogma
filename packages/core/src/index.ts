@@ -30,7 +30,11 @@ import type {
 import { COMMAND_TOOLS, type DetailedAnswer } from "./types.ts";
 import { abortableStream, errorMessage } from "./util.ts";
 import { DeltaBuffer } from "./delta-buffer.ts";
-import { truncatedResult, unresolvedCalls } from "./history-rules.ts";
+import {
+  truncatedResult,
+  unreadableCall,
+  unresolvedCalls,
+} from "./history-rules.ts";
 import {
   REPEATED_CALL,
   REPEATED_THINKING,
@@ -1668,6 +1672,13 @@ export class Agent implements AgentBackend {
                   ? "This tool call already ran before or during compaction. Inspect the existing state instead of replaying it."
                   : undefined;
           if (refused) return { result: { text: refused, isError: true } };
+          // Read as no arguments at all, it could still run and do something
+          // else than was asked.
+          if (call.unreadable)
+            return {
+              result: { text: unreadableCall(call.unreadable), isError: true },
+              ms: 0,
+            };
           executed.add(key);
           const began = performance.now();
           const result: ToolResult = await this.invoke(

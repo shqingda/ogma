@@ -24,6 +24,7 @@ import {
   AbortedError,
   formatProviderError,
   postJson,
+  ProviderError,
   withRetries,
   unavailable,
   retryHint,
@@ -794,7 +795,9 @@ export async function* streamResponses(
         );
     if (request.signal?.aborted) throw new AbortedError("Request was aborted");
     if (output.stopReason === "pending")
-      throw new Error("OpenAI Responses stream ended without a stop reason");
+      throw new ProviderError(
+        "OpenAI Responses stream ended without a stop reason",
+      );
     if (output.stopReason === "aborted" || output.stopReason === "error")
       throw new Error(output.errorMessage || "An unknown error occurred");
     output.durationMs = elapsed(startedAt);

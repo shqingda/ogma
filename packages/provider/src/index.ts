@@ -273,6 +273,9 @@ export async function createProvider(options: {
                     id: c.id,
                     name: c.name,
                     arguments: c.arguments,
+                    ...(c.argumentsError
+                      ? { unreadable: c.argumentsError.split("\n", 1)[0]! }
+                      : {}),
                   })),
                 timestamp: m.timestamp,
                 providerData: m,

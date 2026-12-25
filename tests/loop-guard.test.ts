@@ -113,3 +113,41 @@ it("leaves long thinking alone, and a passage said a few times", () => {
   const thrice = new RepeatedThinking();
   expect(thrice.add(page) || thrice.add(page) || thrice.add(page)).toBe(false);
 });
+
+it("does not run a call whose arguments could not be read", async () => {
+  let calls = 0;
+  let looked = 0;
+  const run = await agent(
+    async function* () {
+      yield {
+        type: "done",
+        message: {
+          role: "assistant",
+          text: calls++ ? "done" : "",
+          timestamp: 1,
+          ...(calls > 1
+            ? {}
+            : {
+                toolCalls: [
+                  {
+                    id: "c",
+                    name: "look",
+                    arguments: {},
+                    unreadable: "Unterminated string",
+                  },
+                ],
+              }),
+        },
+        usage,
+      };
+    },
+    () => `${++looked}`,
+  );
+  await run.agent.prompt("go");
+  expect(looked).toBe(0);
+  const rows = await run.store.messages(run.session.id);
+  expect(rows.find((m) => m.role === "tool")).toMatchObject({
+    isError: true,
+    text: expect.stringContaining("cut off"),
+  });
+});

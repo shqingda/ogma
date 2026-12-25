@@ -31,6 +31,8 @@ type ToolCall = {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  /** Why the arguments the model sent could not be read; the call must not run. */
+  unreadable?: string;
 };
 export type ImageInput = { mimeType: string; data: string };
 /** Saved with the turn for portable export. No provider file transport is implied. */

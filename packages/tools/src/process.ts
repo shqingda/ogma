@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { createWriteStream, type WriteStream } from "node:fs";
+import { createWriteStream, existsSync, type WriteStream } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -178,6 +178,9 @@ export async function runProcess(
   if (!exited) child.unref();
   if (spawnError) {
     output.destroy();
+    // Node blames the command when it is the folder that is gone.
+    if (!existsSync(ctx.cwd))
+      throw Error(`The working directory no longer exists: ${ctx.cwd}`);
     throw spawnError;
   }
   const captured = await output.finish();

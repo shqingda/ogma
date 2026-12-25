@@ -42,6 +42,7 @@ import {
   AbortedError,
   formatProviderError,
   postJson,
+  ProviderError,
   withRetries,
   unavailable,
   retryHint,
@@ -1115,7 +1116,7 @@ export async function* streamChatCompletions(
       (compat.supportsFinishReason && !finished) ||
       output.stopReason === "pending"
     )
-      throw new Error("Stream ended without finish_reason");
+      throw new ProviderError("Stream ended without finish_reason");
     output.durationMs = elapsed(startedAt);
     yield {
       type: "done",

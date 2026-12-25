@@ -1,0 +1,125 @@
+{
+  "permissionCommand": {
+    "call": {
+      "toolCallId": "call-1",
+      "name": "shell",
+      "title": "shell: echo hi",
+      "kind": "execute",
+      "status": "in_progress",
+      "rawInput": {
+        "command": "echo hi",
+        "unrestricted": true
+      },
+      "sessionUpdate": "tool_call_update"
+    },
+    "request": {
+      "sessionId": "session",
+      "title": "Run this command?",
+      "description": "Run unrestricted host command:\necho hi",
+      "subject": {
+        "command": "echo hi",
+        "cwd": "/work",
+        "toolCallId": "call-1",
+        "type": "command"
+      },
+      "options": [
+        {
+          "optionId": "allow_once",
+          "name": "Allow once",
+          "kind": "allow_once"
+        },
+        {
+          "optionId": "reject_once",
+          "name": "Deny",
+          "kind": "reject_once"
+        }
+      ],
+      "_meta": {
+        "dev.ogma/extensions": {
+          "accepts": [
+            "reason",
+            "command"
+          ]
+        }
+      }
+    }
+  },
+  "permissionWrite": {
+    "call": {
+      "toolCallId": "call-5",
+      "name": "write_file",
+      "title": "write_file: out.txt",
+      "kind": "edit",
+      "status": "in_progress",
+      "locations": [
+        {
+          "path": "/work/out.txt"
+        }
+      ],
+      "rawInput": {
+        "path": "out.txt",
+        "content": "hi"
+      },
+      "sessionUpdate": "tool_call_update"
+    },
+    "request": {
+      "sessionId": "session",
+      "title": "Allow changes to out.txt?",
+      "description": "Write /work/out.txt",
+      "subject": {
+        "toolCall": {
+          "toolCallId": "call-5"
+        },
+        "type": "tool_call"
+      },
+      "options": [
+        {
+          "optionId": "allow_once",
+          "name": "Allow once",
+          "kind": "allow_once"
+        },
+        {
+          "optionId": "allow_session",
+          "name": "Allow for this session",
+          "kind": "allow_always"
+        },
+        {
+          "optionId": "reject_once",
+          "name": "Deny",
+          "kind": "reject_once"
+        }
+      ],
+      "_meta": {
+        "dev.ogma/extensions": {
+          "accepts": [
+            "reason"
+          ]
+        }
+      }
+    }
+  },
+  "contextUsage": {
+    "usage": {
+      "contextWindow": 32000,
+      "used": 1,
+      "system": 2,
+      "tools": 3,
+      "messages": 4,
+      "images": 5,
+      "compactAt": 16320
+    }
+  },
+  "compact": {
+    "sessionId": "other",
+    "summary": "Fixture summary of [run! echo hi], write hi"
+  },
+  "retry": {
+    "method": "_ogma/session/retry",
+    "params": {
+      "sessionId": "session",
+      "attempt": 1,
+      "delayMs": 5,
+      "error": "503 busy"
+    }
+  }
+}

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A tool call whose arguments were cut off or are not valid JSON is no longer run with no arguments; the model is told why and asked to send it again.
+- A reply that ends without a finish reason counts as a dropped connection and is asked for again while it has no text yet.
+- Commands and searches in a working directory that is gone say so, instead of "ENOENT: posix_spawn rg".
 - A session near its context limit first clears old tool results when that frees a quarter of its budget or more, and is summarized only when that is not enough. Files read, listings and searches become one line that says how to get them again, and commands keep the start and end of their output. The latest three results and other tools' stay whole, and the session on disk keeps everything.
 - Context summaries are written as a handoff, with what is in progress, constraints, decisions and background. A constraint in the last summary that the next one dropped is put back. Models with a window of 128k or more may use up to 16 KB for it, instead of 8 KB.
 - A model request that fails for a passing reason (rate limit, overload, server error, dropped connection) is sent again, up to 6 times, as long as the reply has no text yet. Waits double from 1 to 30 seconds or follow the server's `retry-after`; a longer request than 60 seconds, or a used-up quota, fails at once. ACP v2 clients get `_ogma/session/retry`.

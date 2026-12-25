@@ -649,7 +649,7 @@ export async function* streamGoogle(
     }
     if (signal?.aborted) throw new Error("Request was aborted");
     if (output.stopReason === "pending")
-      throw new Error("Google stream ended without a finish reason");
+      throw new ProviderError("Google stream ended without a finish reason");
     if (output.stopReason === "aborted" || output.stopReason === "error")
       throw new Error(
         output.rawStopReason

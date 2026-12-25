@@ -189,3 +189,74 @@ it("retries before moving to a fallback model", async () => {
   expect(result.text).toBe("hello");
   expect(requests()).toBe(1 + fast.attempts);
 });
+
+// Replies that break off, each before and after the first word of text.
+const open: RequestListener = (_req, res) => {
+  res.writeHead(200, { "content-type": "text/event-stream" });
+};
+const breaking = {
+  "a dropped connection": (res: Parameters<RequestListener>[1]) =>
+    void setTimeout(() => res.destroy(), 20),
+  "an end without a finish": (res: Parameters<RequestListener>[1]) =>
+    void res.end(),
+};
+it.each(Object.entries(breaking))(
+  "asks again after %s, but never says text twice",
+  async (_name, end) => {
+    const early = await serve((req, res) => {
+      open(req, res);
+      res.write(chunk({ role: "assistant" }));
+      end(res);
+    }, answer);
+    const again = await run(withRetry(early.provider, fast));
+    expect(again.error).toBeUndefined();
+    expect(again.text).toBe("hello");
+    expect(again.retries).toHaveLength(1);
+
+    const late = await serve((req, res) => {
+      open(req, res);
+      res.write(chunk({ content: "half" }));
+      end(res);
+    }, answer);
+    const cut = await run(withRetry(late.provider, fast));
+    expect(cut.text).toBe("half");
+    expect(cut.error).toBeDefined();
+    expect(late.requests()).toBe(1);
+  },
+);
+
+const calling = (args: string) =>
+  chunk({
+    tool_calls: [
+      { index: 0, id: "c1", function: { name: "shell", arguments: args } },
+    ],
+  });
+
+it("does not run a call whose arguments were cut off", async () => {
+  // Lost with the connection: asked for again.
+  const lost = await serve((req, res) => {
+    open(req, res);
+    res.write(calling('{"command":"rm -rf bui'));
+    setTimeout(() => res.destroy(), 20);
+  }, answer);
+  const again = await run(withRetry(lost.provider, fast));
+  expect(again.text).toBe("hello");
+  expect(again.retries).toHaveLength(1);
+
+  // Cut by the output limit: the call arrives marked as unusable.
+  const { provider } = await serve((req, res) => {
+    open(req, res);
+    res.end(
+      calling('{"command":"rm -rf bui') +
+        chunk({}, "length") +
+        "data: [DONE]\n\n",
+    );
+  });
+  const { events } = await run(provider);
+  expect(events.at(-1)).toMatchObject({
+    truncated: true,
+    message: {
+      toolCalls: [{ arguments: {}, unreadable: expect.any(String) }],
+    },
+  });
+});

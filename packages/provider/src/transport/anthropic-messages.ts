@@ -1333,7 +1333,7 @@ export async function* streamAnthropic(
     }
     if (signal?.aborted) throw new AbortedError("Request was aborted");
     if (output.stopReason === "pending")
-      throw new Error("Anthropic stream ended without a stop reason");
+      throw new ProviderError("Anthropic stream ended without a stop reason");
     if (output.stopReason === "aborted" || output.stopReason === "error")
       throw new Error(output.errorMessage || "An unknown error occurred");
     if (sent.thread)

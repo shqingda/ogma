@@ -46,3 +46,17 @@ it("finishes cancelling descendants even when the process leader exits first", a
     await rm(root, { recursive: true, force: true });
   }
 }, 10000);
+
+it("says that the folder is gone, not the command", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ogma-process-gone-"));
+  const run = (command: string) =>
+    runProcess(command, [], {
+      cwd: root,
+      signal: new AbortController().signal,
+    });
+  await expect(run("ogma-no-such-command")).rejects.toThrow("ENOENT");
+  await rm(root, { recursive: true });
+  await expect(run("/bin/pwd")).rejects.toThrow(
+    `The working directory no longer exists: ${root}`,
+  );
+});
