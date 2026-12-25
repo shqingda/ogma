@@ -8,6 +8,26 @@ export const sha256Hex = (value: string | Uint8Array) =>
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * Text shortened to about `limit` characters: 30% from its start and 70% from
+ * its end, where commands put their conclusion, with a line between them
+ * saying how much is missing.
+ */
+export function clipMiddle(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const head = Math.floor(limit * 0.3);
+  return joinClipped(
+    text.slice(0, head),
+    text.slice(text.length - (limit - head)),
+    text.length - limit,
+  );
+}
+
+/** The two ends of a longer text, neither of which may split a character. */
+export function joinClipped(head: string, tail: string, omitted: number) {
+  return `${head.replace(/[\uD800-\uDBFF]$/, "")}\n[… ${omitted} characters omitted …]\n${tail.replace(/^[\uDC00-\uDFFF]/, "")}`;
+}
+
 export const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 

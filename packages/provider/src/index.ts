@@ -1,4 +1,8 @@
-import { unavailableOutputs } from "./transport/http.ts";
+import {
+  stalled,
+  STREAM_LIMITS,
+  unavailableOutputs,
+} from "./transport/http.ts";
 import {
   modelCapabilities,
   validateModelSettings,
@@ -175,6 +179,10 @@ export async function createProvider(options: {
         messages: input.messages.map((m) => toTranscript(m, selected)),
         tools: input.tools as any,
       };
+      // Keepalives keep the connection alive but do not count as an answer.
+      const silence = new AbortController();
+      const signal = AbortSignal.any([input.signal, silence.signal]);
+      const { contentMs } = STREAM_LIMITS;
       const speed = preferences.speed && preferences.speed !== "default";
       const stream: AsyncIterable<TransportEvent> = options.baseUrl
         ? streamEndpoint({
@@ -185,7 +193,7 @@ export async function createProvider(options: {
             apiKey: options.apiKey,
             credentials: options.credentials,
             sessionId: input.sessionId,
-            signal: input.signal,
+            signal,
             maxTokens: maxOutputTokens,
             reasoning:
               preferences.reasoning === "off"
@@ -203,7 +211,7 @@ export async function createProvider(options: {
             apiKey: options.apiKey,
             credentials: options.credentials,
             sessionId: input.sessionId,
-            signal: input.signal,
+            signal,
             maxTokens: maxOutputTokens,
             reasoning:
               preferences.reasoning === "off"
@@ -220,53 +228,68 @@ export async function createProvider(options: {
                 }
               : {}),
           });
-      for await (const event of stream) {
-        if (event.type === "text_delta")
-          yield { type: "text", text: event.delta };
-        else if (event.type === "thinking_delta")
-          yield { type: "thinking", text: event.delta };
-        else if (event.type === "error")
-          throw Object.assign(
-            Error(event.error.errorMessage ?? `Provider ${event.reason}`),
-            { unavailable: unavailableOutputs.has(event.error) },
-          );
-        else if (event.type === "done") {
-          const m = event.message;
-          yield {
-            type: "done",
-            truncated: event.reason === "length",
-            ...((await subscription()) ? { subscription: true } : {}),
-            message: {
-              role: "assistant",
-              text: m.content
-                .filter((c) => c.type === "text")
-                .map((c) => c.text)
-                .join(""),
-              thinking:
-                m.content
-                  .filter((c) => c.type === "thinking")
-                  .map((c) => c.thinking)
-                  .join("") || undefined,
-              toolCalls: m.content
-                .filter((c) => c.type === "toolCall")
-                .map((c) => ({
-                  id: c.id,
-                  name: c.name,
-                  arguments: c.arguments,
-                })),
-              timestamp: m.timestamp,
-              providerData: m,
-            },
-            usage: {
-              input: m.usage.input,
-              output: m.usage.output,
-              cost: m.usage.cost.total,
-              cacheRead: m.usage.cacheRead,
-              cacheWrite: m.usage.cacheWrite,
-              prompt: m.usage.input + m.usage.cacheRead + m.usage.cacheWrite,
-            },
-          };
+      let timer = setTimeout(() => silence.abort(), contentMs);
+      try {
+        for await (const event of stream) {
+          clearTimeout(timer);
+          timer = setTimeout(() => silence.abort(), contentMs);
+          if (event.type === "text_delta")
+            yield { type: "text", text: event.delta };
+          else if (event.type === "thinking_delta")
+            yield { type: "thinking", text: event.delta };
+          else if (event.type === "error") {
+            if (silence.signal.aborted && !input.signal.aborted)
+              throw Object.assign(stalled("sent no content", contentMs), {
+                unavailable: true,
+                retryable: true,
+              });
+            throw Object.assign(
+              Error(event.error.errorMessage ?? `Provider ${event.reason}`),
+              {
+                unavailable: unavailableOutputs.has(event.error),
+                ...unavailableOutputs.get(event.error),
+              },
+            );
+          } else if (event.type === "done") {
+            const m = event.message;
+            yield {
+              type: "done",
+              truncated: event.reason === "length",
+              ...((await subscription()) ? { subscription: true } : {}),
+              message: {
+                role: "assistant",
+                text: m.content
+                  .filter((c) => c.type === "text")
+                  .map((c) => c.text)
+                  .join(""),
+                thinking:
+                  m.content
+                    .filter((c) => c.type === "thinking")
+                    .map((c) => c.thinking)
+                    .join("") || undefined,
+                toolCalls: m.content
+                  .filter((c) => c.type === "toolCall")
+                  .map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    arguments: c.arguments,
+                  })),
+                timestamp: m.timestamp,
+                providerData: m,
+              },
+              usage: {
+                input: m.usage.input,
+                output: m.usage.output,
+                cost: m.usage.cost.total,
+                cacheRead: m.usage.cacheRead,
+                cacheWrite: m.usage.cacheWrite,
+                prompt: m.usage.input + m.usage.cacheRead + m.usage.cacheWrite,
+              },
+            };
+          }
         }
+      } finally {
+        clearTimeout(timer);
       }
     },
   };

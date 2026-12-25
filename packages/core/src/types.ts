@@ -57,6 +57,8 @@ export type Message = {
 export type ProviderEvent =
   | { type: "text"; text: string }
   | { type: "thinking"; text: string }
+  /** The request failed and is sent again after `delayMs`; see `withRetry`. */
+  | { type: "retry"; attempt: number; delayMs: number; error: string }
   | {
       type: "done";
       message: Message;

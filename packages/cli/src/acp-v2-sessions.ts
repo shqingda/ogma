@@ -13,7 +13,7 @@ import type { ProviderCatalog } from "@ogma/provider/catalog";
 import { askUser, requestApproval } from "./acp-v2-asks.ts";
 import { clientHooks } from "./acp-v2-hooks.ts";
 import type { Connection, TopSession } from "./acp-v2-connection.ts";
-import { OGMA_FALLBACK, OGMA_STEERED } from "./acp-v2-ogma.ts";
+import { OGMA_FALLBACK, OGMA_RETRY, OGMA_STEERED } from "./acp-v2-ogma.ts";
 import { SessionView, type ViewContext } from "./acp-v2-session.ts";
 import type { SessionSetup } from "./acp-v2-setup.ts";
 
@@ -356,6 +356,13 @@ export function createSessions(
       connection.notifyOgma(OGMA_FALLBACK, {
         sessionId: event.sessionId,
         model: event.data.model,
+      });
+    if (event.type === "model.retry")
+      connection.notifyOgma(OGMA_RETRY, {
+        sessionId: event.sessionId,
+        attempt: event.data.attempt,
+        delayMs: event.data.delayMs,
+        error: event.data.error,
       });
     if (event.type === "context.summary_model_failed")
       log(

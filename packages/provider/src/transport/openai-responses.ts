@@ -26,6 +26,7 @@ import {
   postJson,
   withRetries,
   unavailable,
+  retryHint,
   unavailableOutputs,
 } from "./http.ts";
 import {
@@ -805,7 +806,8 @@ export async function* streamResponses(
   } catch (error) {
     const aborted = !!request.signal?.aborted;
     output.stopReason = aborted ? "aborted" : "error";
-    if (!aborted && unavailable(error)) unavailableOutputs.add(output);
+    if (!aborted && unavailable(error))
+      unavailableOutputs.set(output, retryHint(error));
     const message =
       aborted && !(error instanceof AbortedError)
         ? "Request was aborted."

@@ -280,9 +280,76 @@ export async function withRetries<T>(
 
 /**
  * Failed outputs another model might answer, kept apart from the pi-ai
- * shaped message itself.
+ * shaped message itself, with what is known about asking the same one again.
  */
-export const unavailableOutputs = new WeakSet<object>();
+export const unavailableOutputs = new WeakMap<
+  object,
+  { retryable: boolean; retryAfterMs?: number }
+>();
+
+const PASSING =
+  /overloaded|rate.?limit|server_error|internal|unavailable|timeout|temporar/i;
+
+/**
+ * Whether the same model may answer a moment later, and when the server says.
+ * A used-up quota is not waited for unless the server names a short wait.
+ */
+export function retryHint(error: unknown) {
+  if (!(error instanceof ProviderError))
+    return { retryable: error instanceof TypeError };
+  const retryAfterMs = serverDelay(error);
+  // An error inside the stream has no status; most of those are about the
+  // request, so only the ones that say otherwise are tried again.
+  if (error.status === undefined && error.body !== undefined)
+    return { retryable: PASSING.test(`${safeJson(error.body)}`) };
+  return {
+    retryable:
+      retryable(error) && (!exhausted(error) || retryAfterMs !== undefined),
+    ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+  };
+}
+
+/** How long a reply may be silent before it counts as lost. */
+export const STREAM_LIMITS = {
+  /** Before the first byte: a local model may still be reading the prompt. */
+  firstByteMs: DEFAULT_TIMEOUT_MS,
+  /** Between any two bytes, keepalives included. */
+  silenceMs: 5 * 60_000,
+  /** Keepalives but no content; long hidden thinking looks like this too. */
+  contentMs: 20 * 60_000,
+};
+
+/** A body reader whose reads fail when the server stops sending. */
+export function watchedReader(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader();
+  let limit = STREAM_LIMITS.firstByteMs;
+  return {
+    cancel: () => reader.cancel(),
+    async read() {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          reader.read(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(stalled("sent nothing", limit)),
+              limit,
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+        limit = STREAM_LIMITS.silenceMs;
+      }
+    },
+  };
+}
+
+export function stalled(what: string, ms: number) {
+  return new ProviderError(
+    `The model stopped responding: it ${what} for ${Math.round(ms / 1000)} s.`,
+  );
+}
 
 /**
  * Whether another model might answer where this request failed: rate limits,
@@ -330,17 +397,22 @@ function retryDelay(
       );
     return ms;
   };
-  const ms = Number.parseFloat(error.headers?.get("retry-after-ms") ?? "");
-  if (Number.isFinite(ms)) return check(ms);
-  const after = error.headers?.get("retry-after");
-  if (after) {
-    const seconds = Number.parseFloat(after);
-    const delay = Number.isNaN(seconds)
-      ? Date.parse(after) - Date.now()
-      : seconds * 1000;
-    if (Number.isFinite(delay)) return check(delay);
-  }
+  const asked = serverDelay(error);
+  if (asked !== undefined) return check(asked);
   return Math.min(0.5 * 2 ** attempt, 8) * 1000 * (1 - Math.random() * 0.25);
+}
+
+/** The wait the server asked for: `retry-after-ms`, else `retry-after`. */
+function serverDelay(error: ProviderError): number | undefined {
+  const ms = Number.parseFloat(error.headers?.get("retry-after-ms") ?? "");
+  if (Number.isFinite(ms)) return ms;
+  const after = error.headers?.get("retry-after");
+  if (!after) return undefined;
+  const seconds = Number.parseFloat(after);
+  const delay = Number.isNaN(seconds)
+    ? Date.parse(after) - Date.now()
+    : seconds * 1000;
+  return Number.isFinite(delay) ? delay : undefined;
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {

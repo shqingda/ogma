@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { ToolContext, ToolResult } from "@ogma/core/types";
 import { ProcessGroup } from "./process-group.ts";
 import { ProcessObservation } from "./process-observation.ts";
-import { errorMessage } from "@ogma/core/util";
+import { errorMessage, joinClipped } from "@ogma/core/util";
 import { withRoots, type SandboxPolicy } from "./sandbox-policy.ts";
 export function cleanProcessEnv() {
   return Object.fromEntries(
@@ -46,11 +46,13 @@ export function runWorkspaceCommand(
     ? runProcess("/bin/zsh", ["-f", "-c", command], ctx, {
         timeout: options.timeout,
         observe: options.observe,
+        keepEnd: true,
       })
     : runProcess(process.execPath, sandboxRunnerArgs(command), ctx, {
         timeout: options.timeout,
         env: sandboxProcessEnv(withRoots(options.sandbox, ctx.roots)),
         observe: options.observe,
+        keepEnd: true,
       });
 }
 export async function runProcess(
@@ -60,6 +62,9 @@ export async function runProcess(
   options: {
     timeout?: number;
     limit?: number;
+    /** Over `limit`, keep the start and the end; otherwise only the start,
+     * for callers that parse the output. */
+    keepEnd?: boolean;
     env?: NodeJS.ProcessEnv;
     input?: string | Buffer;
     observe?: boolean;
@@ -153,6 +158,7 @@ export async function runProcess(
     child,
     options.limit ?? 48000,
     ctx.outputDirectory,
+    options.keepEnd,
   );
   void observation?.sample();
   await lifecycle;
@@ -230,9 +236,17 @@ function captureProcessOutput(
   child: ChildProcessWithoutNullStreams,
   limit: number,
   outputDirectory?: string,
+  keepEnd = false,
 ) {
   let text = "",
     truncated = false;
+  // With `keepEnd`, `text` becomes the start once the limit is passed and
+  // `tail` collects the end. The 1000 spare characters are for the notes
+  // around the output, so the result is not shortened a second time.
+  const headSize = Math.floor(limit * 0.3);
+  const tailSize = Math.max(0, limit - headSize - 1000);
+  let tail = "",
+    total = 0;
   let writer: WriteStream | undefined,
     artifact: string | undefined,
     archiveError: string | undefined;
@@ -266,6 +280,22 @@ function captureProcessOutput(
       archive(text);
     }
     if (writer) archive(value);
+    total += value.length;
+    if (keepEnd && (truncated || value.length > room)) {
+      if (!truncated) {
+        tail = text.slice(headSize);
+        const missing = headSize - text.length;
+        text = text.slice(0, headSize);
+        if (missing > 0) {
+          text += value.slice(0, missing);
+          value = value.slice(missing);
+        }
+      }
+      tail += value;
+      if (tail.length > 2 * tailSize) tail = tail.slice(-tailSize);
+      truncated = true;
+      return;
+    }
     if (room > 0) text += value.slice(0, room);
     if (value.length > room) truncated = true;
   };
@@ -291,6 +321,10 @@ function captureProcessOutput(
         if (!flushed && !archiveError) archiveError = "Log flush timed out";
       }
       writer?.destroy();
+      if (truncated && keepEnd) {
+        if (tail.length > tailSize) tail = tail.slice(tail.length - tailSize);
+        text = joinClipped(text, tail, total - text.length - tail.length);
+      }
       return {
         text:
           text +

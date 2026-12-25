@@ -1913,6 +1913,10 @@ export class OgmaView {
       this.liveText = "";
       this.thinkingDraft = undefined;
       this.thinkingText = "";
+    } else if (event.type === "model.retry") {
+      this.activity = `Retrying in ${Math.ceil(Number(event.data.delayMs) / 1000)}s (attempt ${event.data.attempt}): ${event.data.error}`;
+      this.thinkingDraft = undefined;
+      this.thinkingText = "";
     } else if (event.type === "context.compacting") {
       this.activity = "Compacting";
     } else if (event.type === "context.checkpoint" || event.type === "context.compaction_skipped") {

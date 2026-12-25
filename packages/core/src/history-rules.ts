@@ -1,4 +1,5 @@
 import type { Message, ToolResult } from "./types.ts";
+import { clipMiddle } from "./util.ts";
 
 /**
  * 历史里有调用、没有结果的工具，按调用 ID 给出工具名。
@@ -15,7 +16,7 @@ export function unresolvedCalls(messages: readonly Message[]) {
   return unresolved;
 }
 
-/** 过长结果在历史里的样子：保留开头，指向完整文件，只带上足够小的普通数据。 */
+/** 过长结果在历史里的样子：保留头尾，指向完整文件，只带上足够小的普通数据。 */
 export function truncatedResult(
   result: ToolResult,
   artifact: string | undefined,
@@ -33,7 +34,7 @@ export function truncatedResult(
   return {
     images: result.images,
     text:
-      result.text.slice(0, 48000) +
+      clipMiddle(result.text, 48000) +
       `\n[Output truncated${artifact ? `; complete result: ${artifact}` : ""}]`,
     isError: result.isError,
     data: artifact ? { ...data, artifact } : data,

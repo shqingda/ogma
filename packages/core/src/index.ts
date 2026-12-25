@@ -1510,6 +1510,14 @@ export class Agent implements AgentBackend {
               await deltas.text(event.text);
             } else if (event.type === "thinking") {
               await deltas.thinking(event.text);
+            } else if (event.type === "retry") {
+              await deltas.flush();
+              await this.emit("model.retry", {
+                ...(this.runId ? { runId: this.runId } : {}),
+                attempt: event.attempt,
+                delayMs: event.delayMs,
+                error: event.error,
+              });
             } else if (event.type === "done") {
               final = event.message;
               this.usage.input += event.usage.input;

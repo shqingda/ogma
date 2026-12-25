@@ -158,6 +158,8 @@ v2 的 `usage_update` 只带总数；这个方法给出明细。
 
 回退发生时，agent 发通知 `_ogma/session/fallback`，参数 `{ sessionId, model }`，`model` 是实际回答的模型名。
 
+模型请求遇到限流、过载、服务器错误、断网或长时间没有回应，并且还没说出正文时，Ogma 会自动重试：最多 6 次，间隔从 1 秒翻倍到 30 秒，服务端给了等待时间就照它的，超过 60 秒则直接失败。每次等待前发通知 `_ogma/session/retry`，参数 `{ sessionId, attempt, delayMs, error }`。配置了 `fallback` 时，先重试再换模型。
+
 ## 资源
 
 | 方法                     | 参数                | 结果                                                                  |

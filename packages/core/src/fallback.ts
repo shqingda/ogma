@@ -34,7 +34,7 @@ export function withFallback(
         let spoke = false;
         try {
           for await (const event of adapter.stream(input)) {
-            spoke = true;
+            if (event.type !== "retry") spoke = true;
             yield index >= 0 && event.type === "done"
               ? {
                   ...event,

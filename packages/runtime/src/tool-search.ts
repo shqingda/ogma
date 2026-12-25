@@ -18,7 +18,17 @@ export function toolSearchTool(
       const matches = tools
         .search(query)
         .filter((tool) => visible(tool.name, ctx.sessionId));
-      return { text: JSON.stringify(matches), data: matches };
+      if (matches.length)
+        return { text: JSON.stringify(matches), data: matches };
+      const others = tools
+        .deferredNames()
+        .filter((name) => visible(name, ctx.sessionId));
+      return {
+        text: others.length
+          ? `No tool matches. Not shown yet: ${others.slice(0, 50).join(", ")}${others.length > 50 ? `, and ${others.length - 50} more` : ""}`
+          : "[]",
+        data: matches,
+      };
     },
   };
 }

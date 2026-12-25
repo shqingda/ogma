@@ -56,6 +56,8 @@ export const OGMA_METHODS = [
 ] as const;
 /** Agent → client notification: a fallback model answered in a session. */
 export const OGMA_FALLBACK = "_ogma/session/fallback";
+/** Agent → client notification: a failed model request is tried again. */
+export const OGMA_RETRY = "_ogma/session/retry";
 /** Agent → client notification: the next piece of a side question's answer. */
 export const OGMA_SIDE_CHUNK = "_ogma/session/side_question_chunk";
 /** Agent → client notification: what became of a steering message. */

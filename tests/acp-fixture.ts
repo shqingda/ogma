@@ -80,6 +80,13 @@ export default {id:"acp-fixture",apiVersion:1,setup(host){
     }}));
   host.registerProvider("spent",async()=>({id:"spent",model:"x",contextWindow:32000,
     async *stream(){throw Object.assign(Error("402 insufficient credits"),{unavailable:true});}}));
+  let asked=0;
+  host.registerProvider("flaky",async()=>({id:"flaky",model:"x",contextWindow:32000,
+    async *stream(){
+      if(!asked++) throw Object.assign(Error("503 <b>busy</b>"),{unavailable:true,retryable:true,retryAfterMs:5});
+      yield {type:"text",text:"back"};
+      yield {type:"done",message:{role:"assistant",text:"back",timestamp:1},usage:{input:0,output:0,cost:0}};
+    }}));
 }};`;
 
 const cleanup: Array<() => Promise<unknown>> = [];
@@ -208,6 +215,7 @@ export async function connectV2(
   for (const method of [
     "_ogma/session/side_question_chunk",
     "_ogma/session/fallback",
+    "_ogma/session/retry",
     "_ogma/session/steered",
   ])
     app.onNotification(

@@ -91,6 +91,19 @@ it("falls back when the quota is used up, and says so", async () => {
   ]);
 }, 30_000);
 
+it("says that a failed request is tried again", async () => {
+  const c = await connectV2({ provider: "flaky", model: "x" });
+  const { sessionId } = await c.agent.request(acp.methods.agent.session.new, {
+    cwd: c.cwd,
+  });
+  expect(await c.turn(sessionId, "hi")).toBe("back");
+  await c.until(() => c.extensions.length > 0, "retry notification");
+  expect(c.extensions[0]).toEqual({
+    method: "_ogma/session/retry",
+    params: { sessionId, attempt: 1, delayMs: 5, error: "503 busy" },
+  });
+}, 30_000);
+
 it("counts payment and quota errors as unavailable", () => {
   expect(unavailable(new ProviderError("payment required", 402))).toBe(true);
   expect(

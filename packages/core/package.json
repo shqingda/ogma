@@ -11,6 +11,7 @@
     "./file-references": "./src/file-references.ts",
     "./jobs": "./src/jobs.ts",
     "./pending-prompts": "./src/pending-prompts.ts",
+    "./retry": "./src/retry.ts",
     "./spend": "./src/spend.ts",
     "./steering-queue": "./src/steering-queue.ts",
     "./task-graph": "./src/task-graph.ts",

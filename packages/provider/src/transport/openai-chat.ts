@@ -44,6 +44,7 @@ import {
   postJson,
   withRetries,
   unavailable,
+  retryHint,
   unavailableOutputs,
 } from "./http.ts";
 
@@ -283,7 +284,8 @@ function normalizeToolCallId(model: ChatModel, id: string): string {
 const ALNUM = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 function mistralToolCallId(id: string): string {
   // Two FNV-1a passes give 64 bits, plenty for 9 characters of 62.
-  let a = 0x811c9dc5, b = 0x01000193;
+  let a = 0x811c9dc5,
+    b = 0x01000193;
   for (let i = 0; i < id.length; i++) {
     const c = id.charCodeAt(i);
     a = Math.imul(a ^ c, 0x01000193) >>> 0;
@@ -1125,7 +1127,8 @@ export async function* streamChatCompletions(
       if (block.type === "thinking") applyReasoningDetails(block);
     const aborted = !!request.signal?.aborted;
     output.stopReason = aborted ? "aborted" : "error";
-    if (!aborted && unavailable(error)) unavailableOutputs.add(output);
+    if (!aborted && unavailable(error))
+      unavailableOutputs.set(output, retryHint(error));
     output.errorMessage =
       aborted && !(error instanceof AbortedError)
         ? "Request was aborted."

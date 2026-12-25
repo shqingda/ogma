@@ -36,6 +36,7 @@ import {
   withCauseDetail,
   withRetries,
   unavailable,
+  retryHint,
   unavailableOutputs,
 } from "./http.ts";
 import {
@@ -965,7 +966,8 @@ async function* readMessageEvents(
     flushTrailing: true,
     keepRaw: true,
   })) {
-    if (sse.event === "error") throw new Error(sse.data);
+    if (sse.event === "error")
+      throw new ProviderError(sse.data, undefined, undefined, sse.data);
     if (!MESSAGE_EVENTS.has(sse.event ?? "")) continue;
     let event: Record<string, any>;
     try {
@@ -1363,7 +1365,8 @@ export async function* streamAnthropic(
   } catch (error) {
     const aborted = !!signal?.aborted;
     output.stopReason = aborted ? "aborted" : "error";
-    if (!aborted && unavailable(error)) unavailableOutputs.add(output);
+    if (!aborted && unavailable(error))
+      unavailableOutputs.set(output, retryHint(error));
     output.errorMessage =
       aborted && !(error instanceof AbortedError)
         ? "Request was aborted."

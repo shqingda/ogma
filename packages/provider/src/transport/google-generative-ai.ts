@@ -29,7 +29,9 @@ import {
   postJson,
   ProviderError,
   unavailable,
+  retryHint,
   unavailableOutputs,
+  watchedReader,
 } from "./http.ts";
 import {
   calculateCost,
@@ -426,7 +428,7 @@ const DELIMITERS = ["\n\n", "\r\r", "\r\n\r\n"] as const;
 export async function* readGooglePayloads(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<string> {
-  const reader = body.getReader();
+  const reader = watchedReader(body);
   const decoder = new TextDecoder();
   let buffer = "";
   try {
@@ -663,7 +665,7 @@ export async function* streamGoogle(
   } catch (error) {
     output.stopReason = signal?.aborted ? "aborted" : "error";
     if (!(signal?.aborted ?? false) && unavailable(error))
-      unavailableOutputs.add(output);
+      unavailableOutputs.set(output, retryHint(error));
     output.errorMessage = formatProviderError(error);
     output.durationMs = elapsed(startedAt);
     yield { type: "error", reason: output.stopReason, error: output };

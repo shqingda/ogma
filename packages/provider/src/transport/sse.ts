@@ -8,7 +8,7 @@
 // 导读：各 Provider 共用。网络分块的边界是任意的，一行或一个汉字都可能被切开，
 // 所以先凑成完整的行，再凑成完整的事件。
 
-import { ProviderError, errorText } from "./http.ts";
+import { ProviderError, errorText, watchedReader } from "./http.ts";
 
 export type ServerSentEvent = {
   event: string | null;
@@ -24,7 +24,7 @@ export async function* readServerSentEvents(
 ): AsyncGenerator<ServerSentEvent> {
   const decoder = new TextDecoder();
   const parser = new SseParser(options.keepRaw);
-  const reader = body.getReader();
+  const reader = watchedReader(body);
   try {
     for (;;) {
       const { value, done } = await reader.read();

@@ -88,6 +88,7 @@ import {
   type SandboxPolicy,
 } from "@ogma/tools/sandbox-policy";
 import { withFallback } from "@ogma/core/fallback";
+import { withRetry } from "@ogma/core/retry";
 import { PersistentSpendLedger, type SpendCaps } from "@ogma/core/spend";
 import { JobScheduler } from "@ogma/core/jobs";
 import { randomUUID } from "node:crypto";
@@ -1156,7 +1157,7 @@ export class Runtime {
     const outputDirectory = join(this.options.home!, "outputs", session.id);
     await mkdir(outputDirectory, { recursive: true, mode: 0o700 });
     this.lifecycle.signal.throwIfAborted();
-    const primary = await this.provider(session.modelSelection);
+    const primary = withRetry(await this.provider(session.modelSelection));
     const provider = withFallback(
       primary,
       this.fallbackModels
