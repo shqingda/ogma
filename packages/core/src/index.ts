@@ -29,6 +29,12 @@ import { COMMAND_TOOLS, type DetailedAnswer } from "./types.ts";
 import { abortableStream, errorMessage } from "./util.ts";
 import { DeltaBuffer } from "./delta-buffer.ts";
 import { truncatedResult, unresolvedCalls } from "./history-rules.ts";
+import {
+  REPEATED_CALL,
+  REPEATED_THINKING,
+  RepeatedCalls,
+  RepeatedThinking,
+} from "./loop-guard.ts";
 import type { ToolRegistry } from "./tool-registry.ts";
 export * from "./types.ts";
 export { ToolRegistry } from "./tool-registry.ts";
@@ -1457,6 +1463,7 @@ export class Agent implements AgentBackend {
       // A provider may echo an already executed call after its result has
       // left the visible context. Never dispatch that same call again.
       const executed = new Set<string>();
+      const repeated = new RepeatedCalls();
       let rolled = false;
       let turns = 0;
       while (turns < (this.options.maxTurns ?? 32)) {
@@ -1497,6 +1504,7 @@ export class Agent implements AgentBackend {
           if (this.steering.ready && !this.queueHolds) sampling.abort();
         };
         const streamSignal = AbortSignal.any([signal, sampling.signal]);
+        const thinking = new RepeatedThinking();
         try {
           const stream = this.options.provider.stream({
             system,
@@ -1510,6 +1518,7 @@ export class Agent implements AgentBackend {
               await deltas.text(event.text);
             } else if (event.type === "thinking") {
               await deltas.thinking(event.text);
+              if (thinking.add(event.text)) throw Error(REPEATED_THINKING);
             } else if (event.type === "retry") {
               await deltas.flush();
               await this.emit("model.retry", {
@@ -1599,6 +1608,7 @@ export class Agent implements AgentBackend {
         // finishes, the rest of this batch is skipped with paired results so
         // the next turn sees the instruction before doing more work.
         let skip = false;
+        let spinning = false;
         for (const call of final.toolCalls) {
           skip ||= this.steering.ready && !this.queueHolds;
           const key = createHash("sha256")
@@ -1612,6 +1622,8 @@ export class Agent implements AgentBackend {
               text: "Skipped: the user sent a new instruction",
               isError: true,
             };
+          else if (spinning)
+            result = { text: `Skipped. ${REPEATED_CALL}`, isError: true };
           else if (rolled && executed.has(key))
             result = {
               text: "This tool call already ran before or during compaction. Inspect the existing state instead of replaying it.",
@@ -1619,11 +1631,18 @@ export class Agent implements AgentBackend {
             };
           else {
             executed.add(key);
+            const began = performance.now();
             result = await this.invoke(
               call.name,
               call.arguments,
               signal,
               call.id,
+            );
+            spinning = repeated.add(
+              call.name,
+              call.arguments,
+              result,
+              performance.now() - began,
             );
           }
           await this.message({
@@ -1636,6 +1655,10 @@ export class Agent implements AgentBackend {
             timestamp: Date.now(),
           });
         }
+        signal.throwIfAborted();
+        // A new instruction may get the model out of it.
+        if (spinning && !(this.steering.ready && !this.queueHolds))
+          throw Error(REPEATED_CALL);
       }
       throw Error("Turn limit reached");
     } catch (e) {
