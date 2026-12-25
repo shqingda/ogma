@@ -6,6 +6,8 @@ import {
   checkpointMessage,
   fitContext,
   summarizeHistory,
+  summaryBytes,
+  textTokens,
   tokenScale,
 } from "./context.ts";
 import type {
@@ -36,6 +38,7 @@ import {
   RepeatedThinking,
 } from "./loop-guard.ts";
 import { mapParallel } from "./parallel.ts";
+import { clearResults, oldResults } from "./old-results.ts";
 import type { ToolRegistry } from "./tool-registry.ts";
 export * from "./types.ts";
 export { ToolRegistry } from "./tool-registry.ts";
@@ -85,6 +88,8 @@ class CommandChanged extends Error {
  */
 export class Agent implements AgentBackend {
   private listeners = new Set<(e: AgentEvent) => void>();
+  /** Old tool results no longer sent to the model whole; see clearResults. */
+  private cleared: ReadonlySet<string> = new Set();
   private controller?: AbortController;
   private steering: SteeringQueue;
   private queueWaiters = new Set<() => void>();
@@ -842,13 +847,17 @@ export class Agent implements AgentBackend {
     const messages = history.checkpoint
       ? [checkpointMessage(session.id, history.checkpoint), ...history.messages]
       : history.messages;
-    const { estimate, budget } = fitContext(messages, provider.contextWindow, {
-      system,
-      tools,
-      outputTokens: provider.maxOutputTokens,
-      omitted: history.omitted,
-      scale: tokenScale(`${provider.id}/${provider.model}`),
-    });
+    const { estimate, budget } = fitContext(
+      clearResults(messages, this.cleared),
+      provider.contextWindow,
+      {
+        system,
+        tools,
+        outputTokens: provider.maxOutputTokens,
+        omitted: history.omitted,
+        scale: tokenScale(`${provider.id}/${provider.model}`),
+      },
+    );
     return {
       provider: provider.id,
       model: provider.model,
@@ -877,13 +886,14 @@ export class Agent implements AgentBackend {
     const { store, provider, session } = this.options;
     const { system, tools } = await this.requestInputs();
     const history = await store.contextHistory(session.id, { active: true });
-    const fit = (messages: Message[], omitted = 0) =>
-      fitContext(messages, provider.contextWindow, {
+    const scale = tokenScale(`${provider.id}/${provider.model}`);
+    const fit = (messages: Message[], omitted = 0, cleared = this.cleared) =>
+      fitContext(clearResults(messages, cleared), provider.contextWindow, {
         system,
         tools,
         outputTokens: provider.maxOutputTokens,
         omitted,
-        scale: tokenScale(`${provider.id}/${provider.model}`),
+        scale,
       });
     const messages = history.checkpoint
       ? [checkpointMessage(session.id, history.checkpoint), ...history.messages]
@@ -896,6 +906,35 @@ export class Agent implements AgentBackend {
     const previous = history.checkpoint;
     const required = context.overflow || context.omitted > 0;
     if (!pressure) return { system, tools, context };
+    if (!history.omitted) {
+      // Old tool results go first: that loses nothing the model said or was
+      // told, and costs no request. But each time breaks the provider's cache,
+      // and a summary reads the results after all. So it has to free a quarter
+      // of the budget at once; clearing one by one costs more than it saves.
+      const old = oldResults(
+        messages,
+        Math.min(40_000, context.budget * 0.25),
+        (text) => textTokens(text) * scale,
+      );
+      const cleared = new Set([...this.cleared, ...old]);
+      if (cleared.size > this.cleared.size) {
+        const lighter = fit(messages, 0, cleared);
+        const inputTokens = lighter.estimate.originalInputTokens;
+        const freed = context.estimate.originalInputTokens - inputTokens;
+        if (
+          inputTokens < lighter.budget * 0.85 &&
+          freed >= lighter.budget * 0.25
+        ) {
+          await this.emit("context.results_cleared", {
+            results: cleared.size - this.cleared.size,
+            freed,
+            estimate: lighter.estimate,
+          });
+          this.cleared = cleared;
+          return { system, tools, context: lighter };
+        }
+      }
+    }
     const budgetFailure = async (
       reason: string,
       detail: string,
@@ -941,8 +980,7 @@ export class Agent implements AgentBackend {
       const result = fit(tail.messages);
       return result.budget - result.estimate.originalInputTokens;
     };
-    const reserve =
-      Math.min(8192, Math.floor(provider.contextWindow * 0.15)) + 256;
+    const reserve = summaryBytes(provider.contextWindow) + 256;
     if (remaining(current) < reserve) {
       const rolling = await store.contextHistory(session.id, {
         rollingFrom: currentUserSeq,
@@ -1000,7 +1038,7 @@ export class Agent implements AgentBackend {
             ? Math.min(
                 rewrite
                   ? Math.floor(Buffer.byteLength(rewrite.summary) / 2)
-                  : 8192,
+                  : summaryBytes(provider.contextWindow),
                 Math.max(
                   128,
                   Math.floor(

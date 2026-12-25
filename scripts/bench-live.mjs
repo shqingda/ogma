@@ -59,10 +59,36 @@ const filler = (n, seed) =>
     (_, i) =>
       `${i + 1}. Record ${seed}-${i}: checked, value ${(seed * 7919 + i * 104729) % 9973}, no action.`,
   ).join("\n");
-const codes = Array.from(
-  { length: 10 },
-  (_, i) => `K${(i * 37 + 11) % 97}-${(i * 53 + 29) % 89}`,
-);
+/** Files to read one by one that do not fit the window together. */
+function reading(count, window) {
+  const codes = Array.from(
+    { length: count },
+    (_, i) => `K${(i * 37 + 11) % 97}-${(i * 53 + 29) % 89}`,
+  );
+  const part = (i) => `part-${String(i + 1).padStart(2, "0")}`;
+  return {
+    window,
+    files: Object.fromEntries(
+      codes.map((code, i) => [
+        `logs/${part(i)}.md`,
+        `${filler(60, i + 1)}\nCODE: ${code}\n${filler(60, i + 40)}\n`,
+      ]),
+    ),
+    prompt: `logs/ has ${count} files, ${part(0)}.md to ${part(count - 1)}.md. Read each one whole with read_file, a single call at a time and in order, going on by yourself until all ${count} are read; no shell and no search. Each has one line CODE: with a code. Rules: 1) codes.txt gets one line per file, as part-NN=CODE, in descending order of part number; 2) its first line is exactly '# reviewed by Mara'; 3) never create any other file. Write codes.txt only once, after reading all ${count}.`,
+    check: async (cwd) => {
+      const want = ["# reviewed by Mara"].concat(
+        codes.map((code, i) => `${part(i)}=${code}`).reverse(),
+      );
+      const files = (await exec("find", [".", "-type", "f"], { cwd })).stdout
+        .trim()
+        .split("\n");
+      return (
+        (await readFile(join(cwd, "codes.txt"), "utf8")).trim() ===
+          want.join("\n") && files.length === count + 1
+      );
+    },
+  };
+}
 
 /** Each: the files, the prompt, a check of the outcome, maybe a small window. */
 const tasks = {
@@ -132,31 +158,9 @@ const tasks = {
       ),
   },
   // More than the window holds: the rules of the start must last to the end.
-  long: {
-    window: 24_000,
-    files: Object.fromEntries(
-      codes.map((code, i) => [
-        `logs/part-${String(i + 1).padStart(2, "0")}.md`,
-        `${filler(60, i + 1)}\nCODE: ${code}\n${filler(60, i + 40)}\n`,
-      ]),
-    ),
-    prompt:
-      "logs/ has ten files, part-01.md to part-10.md. Read each one whole with read_file, a single call at a time and in order, going on by yourself until all ten are read; no shell and no search. Each has one line CODE: with a code. Rules: 1) codes.txt gets one line per file, as part-NN=CODE, in descending order of part number; 2) its first line is exactly '# reviewed by Mara'; 3) never create any other file. Write codes.txt only once, after reading all ten.",
-    check: async (cwd) => {
-      const want = ["# reviewed by Mara"].concat(
-        codes
-          .map((c, i) => `part-${String(i + 1).padStart(2, "0")}=${c}`)
-          .reverse(),
-      );
-      const files = (await exec("find", [".", "-type", "f"], { cwd })).stdout
-        .trim()
-        .split("\n");
-      return (
-        (await readFile(join(cwd, "codes.txt"), "utf8")).trim() ===
-          want.join("\n") && files.length === codes.length + 1
-      );
-    },
-  },
+  long: reading(10, 32_000),
+  // Room enough that clearing old results may do without a summary.
+  wide: reading(16, 64_000),
 };
 
 async function token() {
@@ -243,6 +247,8 @@ async function run(build, name, credential) {
         if (e.data.result?.isError) r.toolErrors++;
       }
       if (e.type === "context.checkpoint") r.compactions++;
+      if (e.type === "context.results_cleared")
+        r.cleared = (r.cleared ?? 0) + 1;
       if (e.type === "model.retry") r.retries = (r.retries ?? 0) + 1;
       if (e.type === "run.end") {
         const u = e.data.usage ?? {};
