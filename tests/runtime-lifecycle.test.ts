@@ -135,7 +135,7 @@ it("does not start a child cancelled while its provider initializes", async () =
   expect(await runtime.store.messages(childSession!.id)).toEqual([]);
 });
 
-it("reserves the subagent limit before asynchronous initialization", async () => {
+it("has a fifth subagent wait for a sibling, reserving places before initialization", async () => {
   const { runtime, provider, calls } = await fixture();
   const parent = await runtime.agent(await runtime.session());
   const initialized = deferred(),
@@ -143,7 +143,7 @@ it("reserves the subagent limit before asynchronous initialization", async () =>
   let starts = 0,
     settled = 0;
   const checkpoint = () => {
-    if (starts + settled === 5) initialized.resolve();
+    if (starts + settled === 4) initialized.resolve();
   };
   runtime.plugins.providers.set(provider.id, async () => {
     starts++;
@@ -165,12 +165,12 @@ it("reserves the subagent limit before asynchronous initialization", async () =>
       }),
   );
   await initialized.promise;
+  await new Promise((done) => setTimeout(done, 20));
+  expect(starts).toBe(4);
   release.resolve();
   const results = await Promise.all(children);
-  expect(
-    results.filter((result) => result.isError).map((result) => result.text),
-  ).toEqual(["Agent concurrency limit reached"]);
-  expect(calls).toHaveLength(4);
+  expect(results.filter((result) => result.isError)).toEqual([]);
+  expect(calls).toHaveLength(5);
   expect(
     (
       await parent.invoke(

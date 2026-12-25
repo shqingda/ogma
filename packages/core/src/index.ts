@@ -35,6 +35,7 @@ import {
   RepeatedCalls,
   RepeatedThinking,
 } from "./loop-guard.ts";
+import { mapParallel } from "./parallel.ts";
 import type { ToolRegistry } from "./tool-registry.ts";
 export * from "./types.ts";
 export { ToolRegistry } from "./tool-registry.ts";
@@ -53,6 +54,9 @@ type PublishContinuation = (
   lease: SessionLease,
   signal: AbortSignal,
 ) => Promise<{ session: Session; event: AgentEvent }>;
+
+/** Tool calls of one reply that run at the same time. */
+const PARALLEL_CALLS = 6;
 
 /** Unwinds a tool whose command the user changed, so it starts over. */
 class CommandChanged extends Error {
@@ -1609,51 +1613,66 @@ export class Agent implements AgentBackend {
         // the next turn sees the instruction before doing more work.
         let skip = false;
         let spinning = false;
-        for (const call of final.toolCalls) {
+        const run = async (
+          call: NonNullable<Message["toolCalls"]>[number],
+        ): Promise<{ result: ToolResult; ms?: number }> => {
           skip ||= this.steering.ready && !this.queueHolds;
           const key = createHash("sha256")
             .update(JSON.stringify([call.id, call.name, call.arguments]))
             .digest("hex");
-          let result: ToolResult;
-          if (signal.aborted)
-            result = { text: "Cancelled before execution", isError: true };
-          else if (skip)
-            result = {
-              text: "Skipped: the user sent a new instruction",
-              isError: true,
-            };
-          else if (spinning)
-            result = { text: `Skipped. ${REPEATED_CALL}`, isError: true };
-          else if (rolled && executed.has(key))
-            result = {
-              text: "This tool call already ran before or during compaction. Inspect the existing state instead of replaying it.",
-              isError: true,
-            };
-          else {
-            executed.add(key);
-            const began = performance.now();
-            result = await this.invoke(
-              call.name,
-              call.arguments,
-              signal,
-              call.id,
-            );
-            spinning = repeated.add(
-              call.name,
-              call.arguments,
-              result,
-              performance.now() - began,
-            );
+          const refused = signal.aborted
+            ? "Cancelled before execution"
+            : skip
+              ? "Skipped: the user sent a new instruction"
+              : spinning
+                ? `Skipped. ${REPEATED_CALL}`
+                : rolled && executed.has(key)
+                  ? "This tool call already ran before or during compaction. Inspect the existing state instead of replaying it."
+                  : undefined;
+          if (refused) return { result: { text: refused, isError: true } };
+          executed.add(key);
+          const began = performance.now();
+          const result: ToolResult = await this.invoke(
+            call.name,
+            call.arguments,
+            signal,
+            call.id,
+          );
+          return { result, ms: performance.now() - began };
+        };
+        // Neighbouring calls that may run in parallel start together; the
+        // others wait their turn. Results enter history in the order asked.
+        const calls = final.toolCalls;
+        for (let at = 0; at < calls.length;) {
+          let end = at + 1;
+          if (this.options.tools.get(calls[at]!.name)?.parallel)
+            while (
+              end < calls.length &&
+              this.options.tools.get(calls[end]!.name)?.parallel
+            )
+              end++;
+          const group = calls.slice(at, end);
+          at = end;
+          const running = mapParallel(group, PARALLEL_CALLS, run);
+          try {
+            for (const [i, call] of group.entries()) {
+              const { result, ms } = await running[i]!;
+              if (ms !== undefined)
+                spinning = repeated.add(call.name, call.arguments, result, ms);
+              await this.message({
+                role: "tool",
+                text: result.text,
+                callId: call.id,
+                name: call.name,
+                images: result.images,
+                isError: result.isError,
+                timestamp: Date.now(),
+              });
+            }
+          } finally {
+            // Nothing of this run may still be working after it ends.
+            await Promise.allSettled(running);
           }
-          await this.message({
-            role: "tool",
-            text: result.text,
-            callId: call.id,
-            name: call.name,
-            images: result.images,
-            isError: result.isError,
-            timestamp: Date.now(),
-          });
         }
         signal.throwIfAborted();
         // A new instruction may get the model out of it.

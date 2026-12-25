@@ -165,6 +165,11 @@ export interface ToolContext {
 }
 export interface Tool {
   deferred?: boolean;
+  /**
+   * May run beside its neighbours of the same reply that say so too: it
+   * changes nothing itself, or, as a subagent, was told not to overlap.
+   */
+  parallel?: boolean;
   name: string;
   description: string;
   schema: z.ZodType;

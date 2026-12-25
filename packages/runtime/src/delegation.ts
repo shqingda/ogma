@@ -26,6 +26,8 @@ export class Delegations {
   /** 子任务可用的工具。没有记录表示不限制。 */
   readonly tools = new Map<string, ReadonlySet<string>>();
   readonly roles = new Map<string, AgentRole>();
+  /** 每个父会话正在运行的子任务，值在它结束时完成。 */
+  readonly running = new Map<string, Set<Promise<void>>>();
   /** 已经占用名额、Agent 还没开始忙的子任务数。 */
   pending = 0;
 
@@ -94,6 +96,7 @@ export function subagentTool(
 ): Tool {
   return {
     name: "subagent",
+    parallel: true,
     description:
       "Delegate an independent bounded task to a child agent. Child shares the workspace and approval policy. Do not delegate overlapping writes. Optional: role names a definition the user keeps in ~/.ogma/agents or .ogma/agents (an unknown role lists the defined ones); model is provider/model for the child; tools limits the child to those tool names.",
     schema: z.object({
@@ -134,9 +137,19 @@ export function subagentTool(
       const modelName = model ?? role?.model ?? host.defaultModel();
       if (modelName && !MODEL_NAME.test(modelName))
         throw Error("model must be provider/model");
-      if (host.busyAgents() + delegations.pending >= 4)
-        throw Error("Agent concurrency limit reached");
+      // Several calls of one reply run side by side. Past the limit, one waits
+      // for a sibling; without any, nothing says when a place comes free.
+      const siblings = delegations.running.get(ctx.sessionId) ?? new Set();
+      while (host.busyAgents() + delegations.pending >= 4) {
+        if (!siblings.size) throw Error("Agent concurrency limit reached");
+        await Promise.race(siblings);
+        ctx.signal.throwIfAborted();
+      }
       delegations.pending++;
+      let end!: () => void;
+      const ended = new Promise<void>((resolve) => (end = resolve));
+      siblings.add(ended);
+      delegations.running.set(ctx.sessionId, siblings);
       let pending = true;
       let session: Session | undefined;
       try {
@@ -225,6 +238,9 @@ export function subagentTool(
           host.forgetAgent(session.id);
           delegations.end(session.id);
         }
+        siblings.delete(ended);
+        if (!siblings.size) delegations.running.delete(ctx.sessionId);
+        end();
       }
     },
   };

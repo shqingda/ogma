@@ -202,6 +202,7 @@ export function indexPlugin(
       });
       host.registerTool({
         name: "semantic_search",
+        parallel: true,
         description:
           "Search the local code index with source paths and line numbers. Rejects stale results. Run index_codebase first.",
         schema: z.object({ query: z.string().min(1).max(2000) }),

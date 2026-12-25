@@ -106,6 +106,7 @@ export function codingPlugin(options: {
       };
       host.registerTool({
         name: "read_file",
+        parallel: true,
         description:
           "Read a UTF-8 text file with numbered lines. Use offset and limit for large files. PDF files return their text layer with page markers. PNG, JPEG, GIF and WebP images are returned as images when the model accepts images. Other binary files and invalid UTF-8 are rejected; output truncation is reported explicitly.",
         schema: z.object({
@@ -293,6 +294,7 @@ export function codingPlugin(options: {
       });
       host.registerTool({
         name: "list_files",
+        parallel: true,
         description: "List project files with ripgrep; respects ignore files.",
         schema: z.object({ glob: z.string().optional() }),
         async execute({ glob }, ctx) {
@@ -318,6 +320,7 @@ export function codingPlugin(options: {
       });
       host.registerTool({
         name: "search",
+        parallel: true,
         description:
           "Search project text with ripgrep; respects ignore files. Returns at most 30 matching lines per file and 48000 characters overall; narrow the pattern or glob for more focused results.",
         schema: z.object({ pattern: z.string(), glob: z.string().optional() }),
@@ -436,6 +439,7 @@ export function codingPlugin(options: {
       });
       host.registerTool({
         name: "git_status",
+        parallel: true,
         description: "Read Git status and diff summary.",
         schema: z.object({}),
         async execute(_, ctx) {
@@ -454,6 +458,7 @@ export function codingPlugin(options: {
       });
       host.registerTool({
         name: "git_diff",
+        parallel: true,
         description:
           "Read Git diff without external diff helpers. Set staged for the index, or base to a branch or commit for every change since this branch left it (committed and uncommitted).",
         schema: z.object({
